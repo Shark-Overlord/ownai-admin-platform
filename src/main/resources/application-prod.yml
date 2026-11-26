@@ -71,18 +71,6 @@ alipay:
   frontend-return-url: ${ALIPAY_FRONTEND_RETURN_URL:https://ownai.icu/#/pricing/payment-result}
   pending-order-timeout-minutes: ${ALIPAY_PENDING_ORDER_TIMEOUT_MINUTES:15}
   pending-order-timeout-scan-interval-ms: ${ALIPAY_PENDING_ORDER_TIMEOUT_SCAN_INTERVAL_MS:60000}
-yuque:
-  base-url: ${YUQUE_BASE_URL:https://www.yuque.com/api/v2}
-  token: ${YUQUE_TOKEN:}
-  sync-enabled: ${YUQUE_SYNC_ENABLED:false}
-  sync-cron: "${YUQUE_SYNC_CRON:0 */10 * * * ?}"
-  connect-timeout-ms: ${YUQUE_CONNECT_TIMEOUT_MS:5000}
-  read-timeout-ms: ${YUQUE_READ_TIMEOUT_MS:15000}
-  default-visibility: ${YUQUE_DEFAULT_VISIBILITY:public}
-  min-request-interval-ms: ${YUQUE_MIN_REQUEST_INTERVAL_MS:1200}
-  max-retries: ${YUQUE_MAX_RETRIES:3}
-  retry-base-sleep-ms: ${YUQUE_RETRY_BASE_SLEEP_MS:3000}
-  retry-max-sleep-ms: ${YUQUE_RETRY_MAX_SLEEP_MS:20000}
 # 接口文档配置
 knife4j:
   enable: true

@@ -169,4 +169,48 @@ class OwnAiDesignToolsTest {
         assertEquals("StatusBar", codeResult.components().get(0).tag());
         assertNotNull(codeResult.designSpec());
     }
+
+    @Test
+    void anonymousCaller_allowsArtworkPreviewAndMotionPresets_butRedactsMemberSourceCode() {
+        McpUserContext.clear();
+        sampleArtwork.setMemberOnly(1);
+
+        List<OwnAiDesignTools.ArtworkSearchResult> previews = tools.find_design_artworks(
+                "社交", "app", "暗黑", null, 1, null, 5
+        );
+        assertEquals(1, previews.size());
+        assertEquals("Claude iOS 聊天客户端", previews.get(0).title());
+
+        List<OwnAiDesignTools.MotionPresetResult> presets = tools.find_motion_presets(
+                "灵动岛弹簧展开", "framer-motion", "app"
+        );
+        assertFalse(presets.isEmpty());
+
+        OwnAiDesignTools.ArtworkCodeResult redactedCode = tools.get_artwork_code("Claude", "all");
+        assertNotNull(redactedCode);
+        assertTrue(redactedCode.prototypeHtml().contains("🔒"));
+        assertFalse(redactedCode.prototypeHtml().contains("Claude Chat App"));
+        assertTrue(redactedCode.components().get(0).code().contains("🔒"));
+        assertTrue(redactedCode.designSpec().contains("🔒"));
+
+        List<OwnAiDesignTools.DesignComponentResult> components = tools.find_design_components(
+                "社交", "app", "暗黑", "状态栏", "spring", null, true, "all", 5
+        );
+        assertFalse(components.isEmpty());
+        assertTrue(components.get(0).code().contains("🔒"));
+
+        // 免登录版 4 个核心工具必须 100% 返回完整真实内容，不含任何 🔒 截断提示
+        OwnAiFreeDesignTools freeTools = new OwnAiFreeDesignTools(tools);
+        OwnAiDesignTools.DesignSystemSpec freeSpec = freeTools.get_design_system("SaaS", "website", "暗黑极简", "仪表盘");
+        assertNotNull(freeSpec);
+        assertNotNull(freeSpec.systemPrompt());
+        assertFalse(freeSpec.systemPrompt().contains("🔒"));
+
+        List<OwnAiDesignTools.MotionPresetResult> universalMotions = freeTools.find_motion_presets("任意自定义页面切换动画", null, "website");
+        assertFalse(universalMotions.isEmpty());
+
+        List<OwnAiDesignTools.PromptTemplateResult> freePrompts = freeTools.find_prompts_for_creation("极简科技", "网页Hero", "极简科技网页Hero", "frontend-ui", 5);
+        assertFalse(freePrompts.isEmpty());
+        assertFalse(freePrompts.get(0).promptContent().contains("🔒"));
+    }
 }

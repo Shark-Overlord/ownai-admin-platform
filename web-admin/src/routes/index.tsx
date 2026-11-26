@@ -24,7 +24,6 @@ import PromptAssetReview from '../pages/PromptAssetReview';
 import PromptAssetAiTaggingManage from '../pages/PromptAssetAiTaggingManage';
 import ImageGenerationMessageManage from '../pages/ImageGenerationMessageManage';
 import ImageGenerationConfigManage from '../pages/ImageGenerationConfigManage';
-import YuqueDocsManage from '../pages/YuqueDocsManage';
 import SiteAnalytics from '../pages/SiteAnalytics';
 import BlogManage from '../pages/BlogManage';
 import BlogBookManage from '../pages/BlogBookManage';
@@ -107,11 +106,6 @@ export const routes = [
       {
         path: 'ai-config',
         element: <AiConfigManage />,
-        meta: { requiresAdmin: true },
-      },
-      {
-        path: 'yuque-docs',
-        element: <YuqueDocsManage />,
         meta: { requiresAdmin: true },
       },
       {
@@ -279,11 +273,6 @@ export const menuRoutes = [
         path: '/prompt-asset-ai-tagging',
         name: 'AI 标签重标注',
         icon: 'TagOutlined',
-      },
-      {
-        path: '/yuque-docs',
-        name: '语雀教程',
-        icon: 'BookOutlined',
       },
       {
         path: '/category',

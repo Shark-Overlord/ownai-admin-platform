@@ -1,7 +1,52 @@
-import { useEffect, useRef, useState } from "react";
-import { ArrowRight, Database, GraduationCap, ImageOff } from "lucide-react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import { ArrowRight, ChevronRight, Database, FileText, GraduationCap, ImageOff } from "lucide-react";
+import { Link } from "react-router-dom";
 import type { HomeContentVO, HomeVideoItem } from "@/lib/home-content";
+import { getArtworkHomeOverview, getArtworkPromptContent, getPromptAssetPromptContent, listHomeArtworks } from "@/lib/artwork";
+import { getArtworkAccessState } from "@/lib/artwork-display-rules";
+import { subscribeArtworkFavoriteChange } from "@/lib/favorite";
+import { subscribePromptAccess } from "@/lib/prompt-unlock";
+import { RequestError } from "@/lib/request";
+import { trackResource, useResourceView } from "@/lib/resource-analytics";
+import { usePromptUnlock } from "@/components/prompt/PromptUnlockProvider";
+import { PromptMasonry } from "@/components/frontend-prompts/PromptMasonry";
+import { RequestErrorToast } from "@/components/ui/RequestErrorToast";
+import {
+  PromptCard,
+  PromptCardSkeleton,
+  PromptDetailDialog,
+  getPromptCardEstimatedHeight,
+  isVerticalCategoryPromptCard,
+  type PromptDetailState,
+} from "@/pages/FrontendPromptLibraryPage";
+import type { SiteItem } from "@/lib/types";
 import { HomeMcpSection } from "@/components/home/HomeMcpSection";
+
+function SmartNavLink({
+  href,
+  className,
+  style,
+  children,
+}: {
+  href: string;
+  className?: string;
+  style?: React.CSSProperties;
+  children: ReactNode;
+}) {
+  const trimmed = (href || "").trim() || "/";
+  if (trimmed.startsWith("/") && !trimmed.startsWith("//")) {
+    return (
+      <Link to={trimmed} className={className} style={style}>
+        {children}
+      </Link>
+    );
+  }
+  return (
+    <a href={trimmed} className={className} style={style}>
+      {children}
+    </a>
+  );
+}
 
 function shuffleArray<T>(array: T[]): T[] {
   const copy = [...array];
@@ -146,26 +191,33 @@ export function DiagonalVideoGallery({
               >
                 {[0, 1].map((group) => (
                   <div key={group} className="flex flex-col gap-3 pb-3 sm:gap-4 sm:pb-4" aria-hidden={group === 1}>
-                    {laneCovers.map((cover, itemIndex) => {
-                      // 动态随机点亮：每条轨道当前随机位置激活视频，播放完或定时接力给下一张
-                      // disableVideo=true（认证页）时强制不播放视频，只展示封面
-                      const shouldPlayVideo =
-                        !disableVideo &&
-                        group === 0 &&
-                        Boolean(cover.videoUrl) &&
-                        itemIndex === activeVideoPerLane[laneIndex] % Math.max(1, laneLength);
+                    {laneCovers.length === 0
+                      ? [0, 1, 2, 3].map((placeholderIdx) => (
+                          <div
+                            key={`placeholder-${group}-${laneIndex}-${placeholderIdx}`}
+                            className="h-[150px] w-full shrink-0 rounded-[12px] border border-white/[0.06] bg-[linear-gradient(145deg,#10131c,#07090e)] sm:h-[190px] lg:h-[220px]"
+                          />
+                        ))
+                      : laneCovers.map((cover, itemIndex) => {
+                          // 动态随机点亮：每条轨道当前随机位置激活视频，播放完或定时接力给下一张
+                          // disableVideo=true（认证页）时强制不播放视频，只展示封面
+                          const shouldPlayVideo =
+                            !disableVideo &&
+                            group === 0 &&
+                            Boolean(cover.videoUrl) &&
+                            itemIndex === activeVideoPerLane[laneIndex] % Math.max(1, laneLength);
 
-                      return (
-                        <LoopMediaCard
-                          key={`${group}-${laneIndex}-${cover.id}-${itemIndex}`}
-                          videoUrl={shouldPlayVideo ? cover.videoUrl : undefined}
-                          poster={cover.posterUrl}
-                          label={cover.alt}
-                          priority={hero && group === 0 && laneIndex < 3 && itemIndex < 2}
-                          onVideoEnded={() => rotateLaneVideo(laneIndex, laneLength)}
-                        />
-                      );
-                    })}
+                          return (
+                            <LoopMediaCard
+                              key={`${group}-${laneIndex}-${cover.id}-${itemIndex}`}
+                              videoUrl={shouldPlayVideo ? cover.videoUrl : undefined}
+                              poster={cover.posterUrl}
+                              label={cover.alt}
+                              priority={hero && group === 0 && laneIndex < 2 && itemIndex === 0}
+                              onVideoEnded={() => rotateLaneVideo(laneIndex, laneLength)}
+                            />
+                          );
+                        })}
                   </div>
                 ))}
               </div>
@@ -249,26 +301,274 @@ function LoopMediaCard({
   );
 }
 
+const HOME_SHOWCASE_COUNT = 10;
+
+function HomePromptShowcaseSection() {
+  const requestUnlock = usePromptUnlock();
+  const [items, setItems] = useState<SiteItem[]>([]);
+  const [totalCount, setTotalCount] = useState(0);
+  const [isLoading, setIsLoading] = useState(true);
+  const [message, setMessage] = useState<string | null>(null);
+  const [promptDetail, setPromptDetail] = useState<PromptDetailState | null>(null);
+
+  useResourceView(
+    promptDetail?.item.sourceType === "artwork" ? "artwork" : "image_prompt",
+    promptDetail?.item.id,
+  );
+
+  useEffect(() => {
+    const controller = new AbortController();
+    setIsLoading(true);
+
+    async function loadShowcase() {
+      try {
+        const overview = await getArtworkHomeOverview({ signal: controller.signal });
+        let latestItems: SiteItem[] = overview.items;
+        if (latestItems.length === 0) {
+          const fallback = await listHomeArtworks({
+            current: 1,
+            pageSize: HOME_SHOWCASE_COUNT,
+            hotDays: 0,
+            signal: controller.signal,
+          });
+          latestItems = fallback.items;
+        }
+        if (controller.signal.aborted) {
+          return;
+        }
+        setItems(latestItems.slice(0, HOME_SHOWCASE_COUNT));
+        setTotalCount(overview.totalCount ?? latestItems.length);
+      } catch {
+        // Ignore showcase fetch error on landing page
+      } finally {
+        if (!controller.signal.aborted) {
+          setIsLoading(false);
+        }
+      }
+    }
+
+    void loadShowcase();
+
+    return () => controller.abort();
+  }, []);
+
+  useEffect(
+    () =>
+      subscribeArtworkFavoriteChange((change) => {
+        setItems((current) =>
+          current.map((item) =>
+            item.sourceType === "artwork" && String(item.id) === String(change.artworkId)
+              ? {
+                  ...item,
+                  favorited: change.isFavorited,
+                  favoriteCount: change.favoriteCount ?? item.favoriteCount,
+                }
+              : item,
+          ),
+        );
+      }),
+    [],
+  );
+
+  useEffect(
+    () =>
+      subscribePromptAccess((unlocked) => {
+        const update = (item: SiteItem): SiteItem =>
+          item.sourceType === "artwork" && item.id === String(unlocked.id)
+            ? {
+                ...item,
+                canAccess: unlocked.canAccessPrompt,
+                permanentlyUnlocked: unlocked.permanentlyUnlocked,
+                pointsPrice: unlocked.pointsPrice,
+              }
+            : item;
+        setItems((current) => current.map(update));
+        setPromptDetail((current) =>
+          current && current.item.sourceType === "artwork" && current.item.id === String(unlocked.id)
+            ? {
+                ...current,
+                item: update(current.item),
+                promptContent: unlocked.promptContent ?? "",
+              }
+            : current,
+        );
+      }),
+    [],
+  );
+
+  const loadPromptContent = async (item: SiteItem) =>
+    item.sourceType === "artwork"
+      ? getArtworkPromptContent(item.id)
+      : getPromptAssetPromptContent(item.id);
+
+  const handlePromptOpen = async (item: SiteItem, imageAspectRatio: number) => {
+    const isVertical = imageAspectRatio < 1;
+
+    if (getArtworkAccessState(item) === "locked") {
+      setPromptDetail({ imageAspectRatio, isVertical, item, promptContent: "" });
+      return true;
+    }
+
+    try {
+      const promptContent = await loadPromptContent(item);
+      setPromptDetail({ imageAspectRatio, isVertical, item, promptContent });
+      return true;
+    } catch (error) {
+      if (
+        item.sourceType === "artwork" &&
+        error instanceof RequestError &&
+        [40101, 40300].includes(error.code ?? 0)
+      ) {
+        setPromptDetail({
+          imageAspectRatio,
+          isVertical,
+          item: { ...item, canAccess: false },
+          promptContent: "",
+        });
+        return true;
+      }
+      setMessage(error instanceof RequestError ? error.message : "提示词加载失败");
+      return false;
+    }
+  };
+
+  const handlePromptCopy = async (item: SiteItem) => {
+    if (item.sourceType === "artwork" && getArtworkAccessState(item) === "locked") {
+      await requestUnlock(item.id);
+      return false;
+    }
+    try {
+      const promptContent = await loadPromptContent(item);
+      await navigator.clipboard.writeText(promptContent);
+      void trackResource(
+        item.sourceType === "artwork" ? "artwork" : "image_prompt",
+        item.id,
+        "copy",
+      );
+      return true;
+    } catch (error) {
+      if (
+        item.sourceType === "artwork" &&
+        error instanceof RequestError &&
+        [40101, 40300].includes(error.code ?? 0)
+      ) {
+        await requestUnlock(item.id);
+      } else {
+        setMessage(error instanceof RequestError ? error.message : "提示词复制失败");
+      }
+      return false;
+    }
+  };
+
+  return (
+    <section className="border-t border-[var(--hero-border)] px-4 py-10 sm:px-6 sm:py-12 lg:px-8 lg:py-14">
+      <div className="frontend-prompt-page mx-auto w-full max-w-[1720px]">
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <div>
+            <h2 className="text-[20px] font-semibold tracking-[-0.02em] text-[var(--chat-ink)] sm:text-[22px]">
+              最新上架组件
+            </h2>
+            <p className="mt-1 text-[13px] text-[var(--chat-muted)]">
+              最新发布的组件和对应提示词会优先展示在这里
+            </p>
+          </div>
+
+          <Link
+            to="/frontend-prompts"
+            className="inline-flex h-8 shrink-0 items-center gap-1 self-start rounded-[8px] border border-[var(--chat-control-border)] bg-[var(--chat-control-soft)] px-3 text-[12px] font-semibold text-[var(--chat-ink)] transition-colors hover:border-[var(--chat-control-border-strong)] hover:bg-[var(--chat-control-hover)] sm:self-auto"
+          >
+            <span>浏览全部资源</span>
+            <ChevronRight className="h-3.5 w-3.5" aria-hidden="true" />
+          </Link>
+        </div>
+
+        <div className="mt-5">
+          {isLoading ? (
+            <PromptMasonry
+              maxColumnCount={5}
+              preferredColumnWidth={280}
+              getItemHeight={(index) => (isVerticalCategoryPromptCard(index) ? 2 : 1)}
+            >
+              {Array.from({ length: HOME_SHOWCASE_COUNT }).map((_, index) => (
+                <PromptCardSkeleton key={index} index={index} />
+              ))}
+            </PromptMasonry>
+          ) : items.length ? (
+            <>
+              <PromptMasonry
+                maxColumnCount={5}
+                preferredColumnWidth={280}
+                getItemHeight={(index) => getPromptCardEstimatedHeight(items[index], index)}
+              >
+                {items.map((item, index) => (
+                  <PromptCard
+                    key={item.id}
+                    item={item}
+                    index={index}
+                    onCopy={handlePromptCopy}
+                    onMessage={setMessage}
+                    onOpen={handlePromptOpen}
+                  />
+                ))}
+              </PromptMasonry>
+
+              <div className="mt-7 flex justify-center">
+                <Link
+                  to="/frontend-prompts"
+                  className="inline-flex h-10 cursor-pointer items-center gap-2 rounded-[10px] border border-[var(--chat-control-border)] bg-[var(--chat-control-soft)] px-5 text-[13px] font-semibold text-[var(--chat-ink)] transition-colors hover:border-[var(--chat-control-border-strong)] hover:bg-[var(--chat-control-hover)]"
+                >
+                  <span>
+                    浏览全部 {totalCount > 0 ? `${totalCount.toLocaleString("zh-CN")} 个` : ""}组件资源
+                  </span>
+                  <ChevronRight className="h-4 w-4" aria-hidden="true" />
+                </Link>
+              </div>
+            </>
+          ) : null}
+        </div>
+      </div>
+
+      {message ? (
+        <RequestErrorToast
+          message={message}
+          onClose={() => setMessage(null)}
+          variant="chat"
+        />
+      ) : null}
+
+      {promptDetail ? (
+        <PromptDetailDialog
+          detail={promptDetail}
+          onClose={() => setPromptDetail(null)}
+          onMessage={setMessage}
+        />
+      ) : null}
+    </section>
+  );
+}
+
 export function HomeLandingSections({ content }: { content: HomeContentVO }) {
   const { design, course } = content;
 
   return (
     <>
+      <HomePromptShowcaseSection />
+
       <section className="border-y border-[var(--hero-border)] px-4 py-12 sm:px-6 sm:py-14 lg:px-8 lg:py-16">
         <div className="mx-auto max-w-[1120px]">
           <div className="mx-auto max-w-[760px] text-center">
             <h2 className="text-[30px] font-semibold tracking-[-0.045em] sm:text-[40px]">{design.title}</h2>
-            <p className="mx-auto mt-4 text-[14px] leading-7 text-[var(--hero-muted)] md:whitespace-nowrap">
+            <p className="mx-auto mt-4 text-[14px] leading-7 text-[var(--hero-muted)]">
               {design.description}
             </p>
-            <a
+            <SmartNavLink
               href={design.ctaPath}
               className="mt-5 inline-flex h-8 items-center gap-1.5 rounded-full bg-white px-3 text-[12px] font-medium text-[#171717] transition-opacity hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/45"
               style={{ color: "#111111" }}
             >
               {design.ctaText}
               <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
-            </a>
+            </SmartNavLink>
           </div>
 
           <div className="mx-auto mt-10 max-w-[1040px] overflow-hidden rounded-[18px] border border-[var(--hero-border)] bg-[var(--hero-surface)] shadow-[0_30px_80px_-64px_rgba(0,0,0,0.78)]">
@@ -305,18 +605,18 @@ export function HomeLandingSections({ content }: { content: HomeContentVO }) {
               <p className="mt-4 max-w-[440px] text-[14px] leading-7 text-[var(--hero-muted)]">
                 {course.description}
               </p>
-              <a
+              <SmartNavLink
                 href={course.ctaPath}
                 className="mt-6 inline-flex h-9 items-center gap-2 rounded-[9px] bg-[var(--hero-ink)] px-3.5 text-[12px] font-medium text-[var(--hero-bg)] transition-opacity hover:opacity-86 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--hero-ink)]/20"
               >
                 {course.ctaText}
                 <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
-              </a>
+              </SmartNavLink>
             </div>
 
             <div className="border-t border-[var(--hero-border)]">
               {course.itemList.map((item, index) => (
-                <a
+                <SmartNavLink
                   key={item.id}
                   href={item.targetPath}
                   className="group grid w-full cursor-pointer grid-cols-[112px_minmax(0,1fr)] items-center gap-4 border-b border-[var(--hero-border)] py-5 text-left transition-colors hover:bg-[var(--hero-ink)]/[0.025] sm:grid-cols-[240px_minmax(0,1fr)_auto] sm:gap-6"
@@ -343,7 +643,7 @@ export function HomeLandingSections({ content }: { content: HomeContentVO }) {
                     <ArrowRight className="h-3.5 w-3.5 text-[var(--hero-muted)] transition-transform group-hover:translate-x-0.5" aria-hidden="true" />
                     <span className="text-[11px] font-medium tracking-[0.12em] text-[var(--hero-muted)]">0{index + 1}</span>
                   </span>
-                </a>
+                </SmartNavLink>
               ))}
             </div>
           </div>
