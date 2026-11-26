@@ -39,7 +39,6 @@ const categoryIcons: Record<string, typeof LayoutGrid> = {
   "布局": Layout,
   "组件": Component,
   "动效": Zap,
-  "样式/主题": Palette,
   "落地页": FileText,
   "图像提示词": Image,
   "image2.0提示词": Image,

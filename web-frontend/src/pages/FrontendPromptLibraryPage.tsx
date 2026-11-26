@@ -90,6 +90,7 @@ import type {
 const FRONTEND_PROMPT_CATEGORY_ID = "2071608263790104578";
 const IMAGE_PROMPT_CATEGORY_ID = "2057283059198771201";
 const VIDEO_BACKGROUND_CATEGORY_ID = "2086654566127300610";
+const STYLE_THEME_CATEGORY_ID = "2045428928093962242";
 const PAGE_SIZE = 20;
 const MAX_VISIBLE_AUTOPLAY_VIDEOS = 1; // 降低 COS 视频流量：视口内最多 1 路自动播放
 
@@ -404,7 +405,9 @@ async function listFrontendCategoryNavigation(options?: { signal?: AbortSignal }
       (category) =>
         category.filter.categoryId !== IMAGE_PROMPT_CATEGORY_ID &&
         category.filter.categoryId !== VIDEO_BACKGROUND_CATEGORY_ID &&
-        normalizeCategoryName(category.name) !== "视频背景素材",
+        category.filter.categoryId !== STYLE_THEME_CATEGORY_ID &&
+        normalizeCategoryName(category.name) !== "视频背景素材" &&
+        normalizeCategoryName(category.name) !== "样式/主题",
     );
 
   return dedupeCategories(remoteCategories);

@@ -170,7 +170,7 @@ public class ContentExternalService {
         result.put("resources", resources);
         result.put("taxonomyRead", Arrays.asList("siteCategories", "siteTags", "blogCategories", "blogTags",
                 "communityCategories", "communityTags"));
-        result.put("categoryManage", Arrays.asList("list", "add", "update", "addTag", "reorderTags", "unbindTag"));
+        result.put("categoryManage", Arrays.asList("list", "add", "update", "delete", "addTag", "reorderTags", "unbindTag"));
         result.put("publishByApiKey", false);
         return result;
     }
@@ -673,6 +673,42 @@ public class ContentExternalService {
         boolean result = categoryService.updateById(category);
         if (!result) {
             throw new BusinessException(ErrorCode.OPERATION_ERROR, "更新分类失败");
+        }
+        return true;
+    }
+
+    @Transactional(rollbackFor = Exception.class)
+    public Boolean deleteCategory(Long id) {
+        if (id == null || id <= 0) {
+            throw new BusinessException(ErrorCode.PARAMS_ERROR, "分类 ID 不合法");
+        }
+        Category existing = categoryService.getById(id);
+        if (existing == null) {
+            throw new BusinessException(ErrorCode.NOT_FOUND_ERROR, "分类不存在");
+        }
+        long artworkCount = artworkService.count(new QueryWrapper<Artwork>().eq("categoryId", id));
+        if (artworkCount > 0) {
+            throw new BusinessException(ErrorCode.OPERATION_ERROR, "该分类下仍有关联作品，请先迁移作品后再删除");
+        }
+        long promptCount = promptAssetService.count(new QueryWrapper<PromptAsset>().eq("categoryId", id));
+        if (promptCount > 0) {
+            throw new BusinessException(ErrorCode.OPERATION_ERROR, "该分类下仍有关联 Prompt 资产，请先迁移后再删除");
+        }
+        List<CategoryTag> categoryTagList = categoryTagMapper.selectList(
+                new QueryWrapper<CategoryTag>().eq("categoryId", id));
+        categoryTagMapper.delete(new QueryWrapper<CategoryTag>().eq("categoryId", id));
+        if (categoryTagList != null && !categoryTagList.isEmpty()) {
+            for (CategoryTag ct : categoryTagList) {
+                Long refCount = categoryTagMapper.selectCount(
+                        new QueryWrapper<CategoryTag>().eq("tagId", ct.getTagId()));
+                if (refCount == null || refCount == 0) {
+                    tagService.removeById(ct.getTagId());
+                }
+            }
+        }
+        boolean removed = categoryService.removeById(id);
+        if (!removed) {
+            throw new BusinessException(ErrorCode.OPERATION_ERROR, "删除分类失败");
         }
         return true;
     }

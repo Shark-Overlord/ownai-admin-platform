@@ -199,6 +199,15 @@ public class ContentExternalController {
         return ResultUtils.success(contentExternalService.updateCategory(id, categoryUpdateRequest));
     }
 
+    @DeleteMapping("/categories/{id}")
+    @OperationLog(module = "content_external", action = "delete_category")
+    @ApiOperation("使用密钥删除空作品分类及其未复用二级标签")
+    public BaseResponse<Boolean> deleteCategory(@PathVariable Long id, HttpServletRequest request) {
+        contentApiKeyService.requireRequestKey(request,
+                Collections.singletonList(ContentApiKeyService.SCOPE_CATEGORY_MANAGE));
+        return ResultUtils.success(contentExternalService.deleteCategory(id));
+    }
+
     @PostMapping("/categories/{id}/tags")
     @OperationLog(module = "content_external", action = "add_category_tag")
     @ApiOperation("使用密钥为分类添加二级标签")

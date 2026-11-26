@@ -150,6 +150,16 @@ class ContentExternalControllerTest {
     }
 
     @Test
+    void deleteCategoryShouldSucceed() throws Exception {
+        when(contentExternalService.deleteCategory(eq(888L))).thenReturn(true);
+
+        mockMvc.perform(delete("/content/v1/categories/888"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.code").value(0))
+                .andExpect(jsonPath("$.data").value(true));
+    }
+
+    @Test
     void removeTagFromCategoryShouldSucceed() throws Exception {
         when(contentExternalService.removeTagFromCategory(eq(888L), eq(999L))).thenReturn(true);
 
