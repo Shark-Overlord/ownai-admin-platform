@@ -208,6 +208,15 @@ public class ContentExternalController {
         return ResultUtils.success(contentExternalService.deleteCategory(id));
     }
 
+    @PostMapping("/categories/reclassify-artworks")
+    @OperationLog(module = "content_external", action = "reclassify_artworks")
+    @ApiOperation("使用密钥批量无损迁移作品所属分类与二级标签（保持原发布状态与更新时间）")
+    public BaseResponse<Integer> reclassifyArtworks(@RequestBody JsonNode fields, HttpServletRequest request) {
+        contentApiKeyService.requireRequestKey(request,
+                Collections.singletonList(ContentApiKeyService.SCOPE_CATEGORY_MANAGE));
+        return ResultUtils.success(contentExternalService.reclassifyArtworks(fields));
+    }
+
     @PostMapping("/categories/{id}/tags")
     @OperationLog(module = "content_external", action = "add_category_tag")
     @ApiOperation("使用密钥为分类添加二级标签")

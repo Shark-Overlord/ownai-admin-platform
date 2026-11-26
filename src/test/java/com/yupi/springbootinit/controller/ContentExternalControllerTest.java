@@ -160,6 +160,18 @@ class ContentExternalControllerTest {
     }
 
     @Test
+    void reclassifyArtworksShouldSucceed() throws Exception {
+        when(contentExternalService.reclassifyArtworks(any())).thenReturn(2);
+
+        mockMvc.perform(post("/content/v1/categories/reclassify-artworks")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"items\":[{\"artworkId\":1,\"categoryId\":2,\"tagId\":3}]}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.code").value(0))
+                .andExpect(jsonPath("$.data").value(2));
+    }
+
+    @Test
     void removeTagFromCategoryShouldSucceed() throws Exception {
         when(contentExternalService.removeTagFromCategory(eq(888L), eq(999L))).thenReturn(true);
 

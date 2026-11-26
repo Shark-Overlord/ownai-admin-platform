@@ -47,9 +47,11 @@ import com.yupi.springbootinit.model.vo.videobackground.VideoBackgroundVO;
 import com.yupi.springbootinit.service.community.CommunityPostService;
 import com.yupi.springbootinit.service.community.CommunityTaxonomyService;
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
+import com.yupi.springbootinit.mapper.ArtworkTagMapper;
 import com.yupi.springbootinit.mapper.CategoryTagMapper;
 import com.yupi.springbootinit.model.dto.category.CategoryAddRequest;
 import com.yupi.springbootinit.model.dto.category.CategoryUpdateRequest;
+import com.yupi.springbootinit.model.entity.ArtworkTag;
 import com.yupi.springbootinit.model.entity.Category;
 import com.yupi.springbootinit.model.entity.CategoryTag;
 import com.yupi.springbootinit.model.entity.Tag;
@@ -110,6 +112,7 @@ public class ContentExternalService {
     @Resource private CategoryService categoryService;
     @Resource private TagService tagService;
     @Resource private CategoryTagMapper categoryTagMapper;
+    @Resource private ArtworkTagMapper artworkTagMapper;
     @Resource private CommunityPostService communityPostService;
     @Resource private CommunityTaxonomyService communityTaxonomyService;
     @Resource private TrafficTagService trafficTagService;
@@ -170,7 +173,7 @@ public class ContentExternalService {
         result.put("resources", resources);
         result.put("taxonomyRead", Arrays.asList("siteCategories", "siteTags", "blogCategories", "blogTags",
                 "communityCategories", "communityTags"));
-        result.put("categoryManage", Arrays.asList("list", "add", "update", "delete", "addTag", "reorderTags", "unbindTag"));
+        result.put("categoryManage", Arrays.asList("list", "add", "update", "delete", "addTag", "reorderTags", "unbindTag", "reclassifyArtworks"));
         result.put("publishByApiKey", false);
         return result;
     }
@@ -711,6 +714,58 @@ public class ContentExternalService {
             throw new BusinessException(ErrorCode.OPERATION_ERROR, "删除分类失败");
         }
         return true;
+    }
+
+    @Transactional(rollbackFor = Exception.class)
+    public Integer reclassifyArtworks(JsonNode fields) {
+        if (fields == null || !fields.isObject() || !fields.has("items") || !fields.get("items").isArray()) {
+            throw new BusinessException(ErrorCode.PARAMS_ERROR, "请求体必须包含数组字段 items");
+        }
+        JsonNode items = fields.get("items");
+        if (items.isEmpty() || items.size() > 500) {
+            throw new BusinessException(ErrorCode.PARAMS_ERROR, "单批迁移数量需在 1 ~ 500 之间");
+        }
+        Set<String> verifiedPairs = new LinkedHashSet<>();
+        int updatedCount = 0;
+        for (JsonNode item : items) {
+            long artworkId = item.path("artworkId").asLong(0L);
+            long categoryId = item.path("categoryId").asLong(0L);
+            long tagId = item.path("tagId").asLong(0L);
+            if (artworkId <= 0 || categoryId <= 0 || tagId <= 0) {
+                throw new BusinessException(ErrorCode.PARAMS_ERROR, "artworkId、categoryId、tagId 均必须大于 0");
+            }
+            String pairKey = categoryId + ":" + tagId;
+            if (!verifiedPairs.contains(pairKey)) {
+                if (categoryService.getById(categoryId) == null) {
+                    throw new BusinessException(ErrorCode.NOT_FOUND_ERROR, "目标分类不存在: " + categoryId);
+                }
+                if (tagService.getById(tagId) == null) {
+                    throw new BusinessException(ErrorCode.NOT_FOUND_ERROR, "目标二级标签不存在: " + tagId);
+                }
+                Long rel = categoryTagMapper.selectCount(new QueryWrapper<CategoryTag>()
+                        .eq("categoryId", categoryId)
+                        .eq("tagId", tagId));
+                if (rel == null || rel <= 0) {
+                    throw new BusinessException(ErrorCode.PARAMS_ERROR,
+                            "二级标签 " + tagId + " 未绑定在目标分类 " + categoryId + " 下");
+                }
+                verifiedPairs.add(pairKey);
+            }
+            // 仅修改 categoryId 并显式保持原 updateTime 与 status 发布状态不变
+            int rows = jdbcTemplate.update(
+                    "UPDATE artwork SET categoryId = ?, updateTime = updateTime WHERE id = ? AND isDelete = 0",
+                    categoryId, artworkId);
+            if (rows <= 0) {
+                throw new BusinessException(ErrorCode.NOT_FOUND_ERROR, "作品不存在或已删除: " + artworkId);
+            }
+            artworkTagMapper.delete(new QueryWrapper<ArtworkTag>().eq("artworkId", artworkId));
+            ArtworkTag binding = new ArtworkTag();
+            binding.setArtworkId(artworkId);
+            binding.setTagId(tagId);
+            artworkTagMapper.insert(binding);
+            updatedCount++;
+        }
+        return updatedCount;
     }
 
     public Boolean addTagToCategory(Long categoryId, String tagName) {
