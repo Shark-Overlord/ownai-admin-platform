@@ -190,4 +190,96 @@ class McpAuthFilterTest {
         assertTrue(passed.get());
         assertEquals(200, resp.getStatus());
     }
+
+    @Test
+    void uninitializedSessionId_isRejectedBeforeEnteringBlockingTransport() throws Exception {
+        UserMcpKeyService keyService = mock(UserMcpKeyService.class);
+        McpAuthFilter filter = new McpAuthFilter(keyService, new McpRateLimiter(), true);
+
+        MockHttpServletRequest req = new MockHttpServletRequest("POST", "/api/mcp/message");
+        req.setParameter("sessionId", "sess-never-initialized");
+        req.setContent("{\"jsonrpc\":\"2.0\",\"id\":10,\"method\":\"tools/list\"}".getBytes(StandardCharsets.UTF_8));
+        MockHttpServletResponse resp = new MockHttpServletResponse();
+        FilterChain neverCalled = mock(FilterChain.class);
+
+        filter.doFilter(req, resp, neverCalled);
+
+        assertEquals(400, resp.getStatus());
+        assertTrue(resp.getContentAsString(StandardCharsets.UTF_8).contains("-32002"));
+        verify(neverCalled, never()).doFilter(any(), any());
+    }
+
+    @Test
+    void sessionSkippingInitializedNotification_autoCompletesHandshakeWithoutHanging() throws Exception {
+        UserMcpKeyService keyService = mock(UserMcpKeyService.class);
+        McpAuthFilter filter = new McpAuthFilter(keyService, new McpRateLimiter(), true);
+        String sessionId = "sess-skip-initialized";
+
+        // 1. 客户端只发送 initialize
+        MockHttpServletRequest initReq = new MockHttpServletRequest("POST", "/api/mcp/message");
+        initReq.setParameter("sessionId", sessionId);
+        initReq.setContent("{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"initialize\",\"params\":{}}"
+                .getBytes(StandardCharsets.UTF_8));
+        MockHttpServletResponse initResp = new MockHttpServletResponse();
+        filter.doFilter(initReq, initResp, (r, s) -> {});
+        assertEquals(200, initResp.getStatus());
+
+        // 2. 客户端跳过 notifications/initialized 直接发送 tools/list：过滤器应先自动注入 initialized 再放行原请求
+        java.util.List<String> downstreamBodies = new java.util.ArrayList<>();
+        FilterChain recordingChain = (r, s) -> {
+            byte[] bytes = org.springframework.util.StreamUtils.copyToByteArray(r.getInputStream());
+            downstreamBodies.add(new String(bytes, StandardCharsets.UTF_8));
+        };
+
+        MockHttpServletRequest listReq = new MockHttpServletRequest("POST", "/api/mcp/message");
+        listReq.setParameter("sessionId", sessionId);
+        listReq.setContent("{\"jsonrpc\":\"2.0\",\"id\":2,\"method\":\"tools/list\"}".getBytes(StandardCharsets.UTF_8));
+        MockHttpServletResponse listResp = new MockHttpServletResponse();
+        filter.doFilter(listReq, listResp, recordingChain);
+
+        assertEquals(200, listResp.getStatus());
+        assertEquals(2, downstreamBodies.size());
+        assertTrue(downstreamBodies.get(0).contains("notifications/initialized"));
+        assertTrue(downstreamBodies.get(1).contains("tools/list"));
+    }
+
+    @Test
+    void concurrencyBulkhead_rejectsExcessHangingRequestsWith503() throws Exception {
+        UserMcpKeyService keyService = mock(UserMcpKeyService.class);
+        // 极限配置：仅允许 1 个并发 MCP 消息处理
+        McpAuthFilter filter = new McpAuthFilter(keyService, new McpRateLimiter(), true, 1);
+
+        java.util.concurrent.CountDownLatch entered = new java.util.concurrent.CountDownLatch(1);
+        java.util.concurrent.CountDownLatch release = new java.util.concurrent.CountDownLatch(1);
+
+        Thread holder = new Thread(() -> {
+            try {
+                MockHttpServletRequest r1 = new MockHttpServletRequest("POST", "/api/mcp/message");
+                r1.setContent("{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"initialize\"}".getBytes(StandardCharsets.UTF_8));
+                MockHttpServletResponse s1 = new MockHttpServletResponse();
+                filter.doFilter(r1, s1, (req, res) -> {
+                    entered.countDown();
+                    try {
+                        release.await(10, java.util.concurrent.TimeUnit.SECONDS);
+                    } catch (InterruptedException ignored) {
+                        Thread.currentThread().interrupt();
+                    }
+                });
+            } catch (Exception ignored) {
+            }
+        });
+        holder.start();
+        assertTrue(entered.await(2, java.util.concurrent.TimeUnit.SECONDS));
+
+        try {
+            MockHttpServletRequest r2 = new MockHttpServletRequest("POST", "/api/mcp/message");
+            r2.setContent("{\"jsonrpc\":\"2.0\",\"id\":2,\"method\":\"initialize\"}".getBytes(StandardCharsets.UTF_8));
+            MockHttpServletResponse s2 = new MockHttpServletResponse();
+            filter.doFilter(r2, s2, mock(FilterChain.class));
+            assertEquals(503, s2.getStatus());
+        } finally {
+            release.countDown();
+            holder.join(2000);
+        }
+    }
 }
