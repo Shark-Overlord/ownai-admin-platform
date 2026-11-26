@@ -603,6 +603,31 @@ public class McpAuthFilter extends OncePerRequestFilter {
         }
 
         @Override
+        public String getHeader(String name) {
+            if ("Content-Length".equalsIgnoreCase(name)) {
+                return String.valueOf(this.cachedBody.length);
+            }
+            return super.getHeader(name);
+        }
+
+        @Override
+        public java.util.Enumeration<String> getHeaders(String name) {
+            if ("Content-Length".equalsIgnoreCase(name)) {
+                return java.util.Collections.enumeration(
+                        java.util.Collections.singletonList(String.valueOf(this.cachedBody.length)));
+            }
+            return super.getHeaders(name);
+        }
+
+        @Override
+        public int getIntHeader(String name) {
+            if ("Content-Length".equalsIgnoreCase(name)) {
+                return this.cachedBody.length;
+            }
+            return super.getIntHeader(name);
+        }
+
+        @Override
         public ServletInputStream getInputStream() {
             ByteArrayInputStream bais = new ByteArrayInputStream(this.cachedBody);
             return new ServletInputStream() {

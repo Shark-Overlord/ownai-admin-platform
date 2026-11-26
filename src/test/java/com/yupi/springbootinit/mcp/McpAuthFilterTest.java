@@ -224,16 +224,20 @@ class McpAuthFilterTest {
         filter.doFilter(initReq, initResp, (r, s) -> {});
         assertEquals(200, initResp.getStatus());
 
-        // 2. 客户端跳过 notifications/initialized 直接发送 tools/list：过滤器应先自动注入 initialized 再放行原请求
+        // 2. 客户端跳过 notifications/initialized 直接发送更短的 tools/list（验证 Content-Length Header 同步覆盖）
         java.util.List<String> downstreamBodies = new java.util.ArrayList<>();
         FilterChain recordingChain = (r, s) -> {
-            byte[] bytes = org.springframework.util.StreamUtils.copyToByteArray(r.getInputStream());
+            jakarta.servlet.http.HttpServletRequest hr = (jakarta.servlet.http.HttpServletRequest) r;
+            int headerLen = Integer.parseInt(hr.getHeader("Content-Length"));
+            byte[] bytes = hr.getInputStream().readNBytes(headerLen);
             downstreamBodies.add(new String(bytes, StandardCharsets.UTF_8));
         };
 
+        byte[] shortBody = "{\"jsonrpc\":\"2.0\",\"id\":2,\"method\":\"tools/list\"}".getBytes(StandardCharsets.UTF_8);
         MockHttpServletRequest listReq = new MockHttpServletRequest("POST", "/api/mcp/message");
         listReq.setParameter("sessionId", sessionId);
-        listReq.setContent("{\"jsonrpc\":\"2.0\",\"id\":2,\"method\":\"tools/list\"}".getBytes(StandardCharsets.UTF_8));
+        listReq.addHeader("Content-Length", String.valueOf(shortBody.length));
+        listReq.setContent(shortBody);
         MockHttpServletResponse listResp = new MockHttpServletResponse();
         filter.doFilter(listReq, listResp, recordingChain);
 
