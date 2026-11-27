@@ -1,42 +1,66 @@
-import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from "react";
+import { createContext, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import * as Dialog from "@radix-ui/react-dialog";
-import { useLocation, useNavigate } from "react-router-dom";
-import { Check, LockKeyhole, LoaderCircle, RefreshCw, X, Zap } from "lucide-react";
+import { Link, useLocation, useNavigate } from "react-router-dom";
+import { Check, Crown, LoaderCircle, RefreshCw, X } from "lucide-react";
 import "./PromptUnlockProvider.css";
 import { openAlipayCheckoutWindow, submitAlipayPaymentForm } from "@/lib/alipay-checkout";
 import { getArtworkDetail } from "@/lib/artwork";
-import { getAuthSessionEventName, getPersistedLoginUser, updatePersistedLoginUser } from "@/lib/auth-session";
+import { getAuthSessionEventName, getPersistedLoginUser } from "@/lib/auth-session";
 import {
   createMemberAlipayPayment,
   getMemberAlipayPaymentStatus,
-  getPointRechargeConfig,
+  listMemberPricePlans,
   resumeMemberAlipayPayment,
-  type PointRechargeConfig,
 } from "@/lib/member";
-import { notifyPromptAccess, redeemPrompt, refreshPointBalance } from "@/lib/prompt-unlock";
+import { getCurrentLoginUser } from "@/lib/profile";
+import { notifyPromptAccess } from "@/lib/prompt-unlock";
 import { RequestErrorToast } from "@/components/ui/RequestErrorToast";
-import type { ArtworkDetailVO } from "@/lib/types";
+import type { ArtworkDetailVO, MemberPriceConfigPlan } from "@/lib/types";
 
 const Context = createContext<(id: string) => Promise<boolean>>(async () => false);
 export const usePromptUnlock = () => useContext(Context);
+
+const MODAL_PLAN_META: Record<
+  MemberPriceConfigPlan["planType"],
+  { title: string; subtitle: string; badge?: string; originalPrice?: string }
+> = {
+  month: {
+    title: "月费会员",
+    subtitle: "30 天畅享全站源码与提示词，随用随走",
+  },
+  year: {
+    title: "年费会员",
+    subtitle: "365 天无限下载 + MCP 插件接入（折合 ¥0.35/天）",
+    badge: "推荐",
+  },
+  lifetime: {
+    title: "永久会员",
+    subtitle: "一次买断终身有效 + 核心会员专属微信群",
+    badge: "早鸟",
+    originalPrice: "¥598",
+  },
+};
+
+function formatPrice(value?: number | null) {
+  return Number(value || 0).toFixed(2).replace(/\.00$/, "");
+}
 
 export function PromptUnlockProvider({ children }: { children: ReactNode }) {
   const navigate = useNavigate();
   const location = useLocation();
   const [id, setId] = useState<string | null>(null);
   const [detail, setDetail] = useState<ArtworkDetailVO | null>(null);
-  const [balance, setBalance] = useState<number | null>(null);
-  const [busy, setBusy] = useState(false);
+  const [plans, setPlans] = useState<MemberPriceConfigPlan[]>([]);
+  const [selectedPlan, setSelectedPlan] = useState<MemberPriceConfigPlan["planType"]>("year");
+  const [agreed, setAgreed] = useState(true);
   const [loading, setLoading] = useState(false);
+  const [paying, setPaying] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
   const [success, setSuccess] = useState(false);
-  const [rechargeConfig, setRechargeConfig] = useState<PointRechargeConfig | null>(null);
-  const [paying, setPaying] = useState(false);
   const activeOrderNo = useRef<string | null>(null);
   const pollTimer = useRef<number | null>(null);
   const resolveRef = useRef<((unlocked: boolean) => void) | null>(null);
   const ownerRef = useRef<string | null>(null);
-  const submitting = useRef(false);
   const triggerRef = useRef<HTMLElement | null>(null);
   const generationRef = useRef(0);
 
@@ -65,38 +89,42 @@ export function PromptUnlockProvider({ children }: { children: ReactNode }) {
     };
   }, []);
 
+  const orderedPlans = useMemo(() => {
+    const order = { month: 1, year: 2, lifetime: 3 };
+    return [...plans].sort((a, b) => order[a.planType] - order[b.planType]);
+  }, [plans]);
+
   const load = async (nextId: string) => {
     setLoading(true);
     const owner = ownerRef.current;
     const generation = generationRef.current;
     try {
-      const next = await getArtworkDetail(nextId, { signal: AbortSignal.timeout(15_000) });
+      const [next, loadedPlans] = await Promise.all([
+        getArtworkDetail(nextId, { signal: AbortSignal.timeout(15_000) }),
+        plans.length ? Promise.resolve(plans) : listMemberPricePlans({ signal: AbortSignal.timeout(15_000) }),
+      ]);
       if (generation !== generationRef.current || owner !== ownerRef.current || !resolveRef.current) return;
       if (!next) throw new Error("作品详情加载失败");
       setDetail(next);
+      if (loadedPlans.length) {
+        setPlans(loadedPlans);
+      }
       if (next.canAccessPrompt === true) {
         notifyPromptAccess(next);
         finish(true);
         return;
       }
-      const nextBalance = await refreshPointBalance();
-      if (generation === generationRef.current) setBalance(nextBalance);
-      if (!rechargeConfig) {
-        getPointRechargeConfig().then((cfg) => {
-          if (generation === generationRef.current) setRechargeConfig(cfg);
-        }).catch(() => undefined);
-      }
     } catch (error) {
       if (generation !== generationRef.current) return;
       setSuccess(false);
-      setMessage(error instanceof Error ? error.message : "解锁信息加载失败");
+      setMessage(error instanceof Error ? error.message : "会员方案加载失败");
     } finally {
       if (generation === generationRef.current) setLoading(false);
     }
   };
 
   const requestUnlock = (nextId: string): Promise<boolean> => {
-    if (resolveRef.current || submitting.current) return Promise.resolve(false);
+    if (resolveRef.current) return Promise.resolve(false);
     const user = getPersistedLoginUser();
     if (!user) {
       const query = new URLSearchParams(location.search);
@@ -109,8 +137,11 @@ export function PromptUnlockProvider({ children }: { children: ReactNode }) {
     triggerRef.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     setId(nextId);
     setDetail(null);
-    setBalance(null);
-    const pending = new Promise<boolean>((resolve) => { resolveRef.current = resolve; });
+    setSelectedPlan("year");
+    setAgreed(true);
+    const pending = new Promise<boolean>((resolve) => {
+      resolveRef.current = resolve;
+    });
     void load(nextId);
     return pending;
   };
@@ -141,60 +172,35 @@ export function PromptUnlockProvider({ children }: { children: ReactNode }) {
     }
   }, [location.pathname, location.search]);
 
-  const confirm = async () => {
-    if (!id || !detail || submitting.current) return;
-    const owner = ownerRef.current;
-    submitting.current = true;
-    setBusy(true);
-    try {
-      const current = await getArtworkDetail(id, { signal: AbortSignal.timeout(15_000) });
-      if (owner !== ownerRef.current) return;
-      if (!current) throw new Error("作品详情加载失败");
-      let unlocked = current;
-      if (current.canAccessPrompt !== true) {
-        if (current.pointsPrice !== detail.pointsPrice) {
-          setDetail(current);
-          throw new Error("积分价格已变化，请重新确认");
-        }
-        unlocked = await redeemPrompt(id, detail.pointsPrice!);
-      }
-      if (owner !== ownerRef.current) return;
-      notifyPromptAccess(unlocked);
-      finish(true);
-      setSuccess(true);
-      setMessage(unlocked.permanentlyUnlocked ? "已永久解锁，可复制提示词和下载源码" : "已获得访问权限");
-      try { await refreshPointBalance(); } catch { setMessage("已解锁，积分余额暂未刷新"); }
-    } catch (error) {
-      setSuccess(false);
-      setMessage(error instanceof Error ? error.message : "暂未确认兑换结果，请重试查询");
-      try { setBalance(await refreshPointBalance()); } catch { /* Keep the last confirmed balance. */ }
-    } finally {
-      submitting.current = false;
-      setBusy(false);
-    }
-  };
-
   const verifyOrder = async (orderNo: string) => {
+    if (!id) return;
     try {
       const status = await getMemberAlipayPaymentStatus(orderNo);
       if (status.orderStatus === "completed") {
         stopPolling();
-        if (typeof status.pointBalance === "number") {
-          setBalance(status.pointBalance);
-          updatePersistedLoginUser({ pointBalance: status.pointBalance });
-        } else {
-          try {
-            const nextBal = await refreshPointBalance();
-            setBalance(nextBal);
-          } catch { /* ignore */ }
+        try {
+          await getCurrentLoginUser();
+        } catch {
+          // Keep proceeding to artwork entitlement verification.
         }
-        await confirm();
+        const unlocked = await getArtworkDetail(id, { signal: AbortSignal.timeout(15_000) });
+        if (unlocked && unlocked.canAccessPrompt === true) {
+          notifyPromptAccess(unlocked);
+          finish(true);
+          setSuccess(true);
+          setMessage("会员已开通生效，已为你解锁全站提示词与源码");
+        } else {
+          finish(true);
+          setSuccess(true);
+          setMessage("会员支付成功，请刷新页面获取最新权限");
+        }
       } else if (status.orderStatus === "cancelled" || status.orderStatus === "expired" || status.orderStatus === "failed") {
         stopPolling();
-        setMessage(status.failureReason || "支付未完成或已关闭");
+        setSuccess(false);
+        setMessage(status.failureReason || "支付未完成或订单已关闭");
       }
     } catch {
-      // transient network failure during polling, keep polling
+      // Transient network error while polling; retry on next tick.
     }
   };
 
@@ -205,35 +211,21 @@ export function PromptUnlockProvider({ children }: { children: ReactNode }) {
     }, 2500);
   };
 
-  const handleQuickPay = async () => {
-    if (paying || busy || submitting.current || !id || !detail) return;
+  const handleSubscribe = async () => {
+    if (paying || loading || !id || !agreed) return;
     const checkoutWindow = openAlipayCheckoutWindow();
     if (!checkoutWindow) {
+      setSuccess(false);
       setMessage("支付窗口被浏览器拦截，请允许本站弹出窗口后重试");
       return;
     }
     setPaying(true);
     try {
-      let config = rechargeConfig;
-      if (!config) {
-        config = await getPointRechargeConfig();
-        setRechargeConfig(config);
-      }
-      if (!config || config.status !== 1) {
-        throw new Error("积分充值暂未开放");
-      }
-      const count = Math.max(1, Math.ceil(shortage / config.pointsPerUnit));
-      const quote = {
-        quantity: count,
-        expectedUnitPrice: config.unitPrice,
-        expectedPointsPerUnit: config.pointsPerUnit,
-      };
       const requestId = globalThis.crypto?.randomUUID?.()
         ?? `pay_${Date.now()}_${Math.random().toString(36).slice(2)}`;
-
       let checkout: Awaited<ReturnType<typeof createMemberAlipayPayment>>;
       try {
-        checkout = await createMemberAlipayPayment("points", requestId, quote);
+        checkout = await createMemberAlipayPayment(selectedPlan, requestId);
       } catch (err: unknown) {
         const msg = err instanceof Error ? err.message : "";
         if (/unfinished membership order exists/i.test(msg)) {
@@ -253,18 +245,14 @@ export function PromptUnlockProvider({ children }: { children: ReactNode }) {
     } catch (err: unknown) {
       checkoutWindow.window.close();
       setPaying(false);
-      setMessage(err instanceof Error ? err.message : "创建支付失败，请重试");
+      setSuccess(false);
+      setMessage(err instanceof Error ? err.message : "创建会员支付订单失败，请重试");
     }
   };
 
-  const price = detail?.pointsPrice ?? 0;
-  const shortage = balance === null ? 0 : Math.max(price - balance, 0);
-  const pointsPerUnit = rechargeConfig?.pointsPerUnit || 100;
-  const unitPrice = rechargeConfig?.unitPrice || 1.0;
-  const neededUnits = Math.max(1, Math.ceil(shortage / pointsPerUnit));
-  const rechargeCost = (neededUnits * unitPrice).toFixed(2);
-  const rechargePoints = neededUnits * pointsPerUnit;
-  const buttonClass = "prompt-unlock-button";
+  const activePlanObj = orderedPlans.find((p) => p.planType === selectedPlan);
+  const selectedPriceText = activePlanObj ? formatPrice(activePlanObj.cashPrice) : "";
+  const returnPath = `${location.pathname}${location.search}`;
 
   return (
     <Context.Provider value={requestUnlock}>
@@ -272,7 +260,7 @@ export function PromptUnlockProvider({ children }: { children: ReactNode }) {
       <Dialog.Root
         open={id !== null}
         onOpenChange={(open) => {
-          if (!open && !submitting.current) finish(false);
+          if (!open && !paying) finish(false);
         }}
       >
         <Dialog.Portal>
@@ -286,79 +274,90 @@ export function PromptUnlockProvider({ children }: { children: ReactNode }) {
           >
             <header className="prompt-unlock-header">
               <span className="prompt-unlock-icon">
-                <LockKeyhole size={18} aria-hidden="true" />
+                <Crown size={18} aria-hidden="true" />
               </span>
               <div>
-                <Dialog.Title className="text-[18px] font-semibold">永久解锁作品</Dialog.Title>
+                <Dialog.Title className="text-[18px] font-semibold">开通会员，解锁全站资源</Dialog.Title>
                 <Dialog.Description className="mt-1 text-[13px] text-[var(--hero-muted)]">
-                  一次兑换，持续使用与获取更新
+                  一次开通，畅享 920+ 商业级组件源码、Shader 与解构提示词
                 </Dialog.Description>
               </div>
             </header>
             <Dialog.Close
-              disabled={busy || paying}
-              aria-label="关闭解锁弹窗"
+              disabled={paying}
+              aria-label="关闭会员解锁弹窗"
               className="prompt-unlock-close"
             >
               <X size={16} />
             </Dialog.Close>
+
             <div className="prompt-unlock-body" aria-busy={loading}>
-              <p className="text-[12px] text-[var(--hero-muted)]">即将解锁</p>
-              <p className="mt-2 break-words text-[15px] font-medium">
-                {detail?.title || "正在读取作品"}
+              <p className="text-[12px] text-[var(--hero-muted)]">当前请求解锁作品</p>
+              <p className="mt-1.5 break-words text-[15px] font-medium">
+                {detail?.title || "正在读取作品信息..."}
               </p>
               <div className="prompt-unlock-benefits">
-                {["完整提示词", "代码与源码包", "后续更新"].map((label) => (
+                {["全站完整提示词", "可运行源码包下载", "MCP 官方插件接入"].map((label) => (
                   <span key={label}>
                     <Check size={13} aria-hidden="true" />
                     {label}
                   </span>
                 ))}
               </div>
-              <div className="prompt-unlock-summary" aria-live="polite">
-                <div>
-                  <span>兑换所需</span>
-                  <strong>
-                    {detail ? (price > 0 ? `${price} 积分` : "暂不支持兑换") : "查询中"}
-                  </strong>
-                </div>
-                <div>
-                  <span>当前余额</span>
-                  <span>{loading ? "查询中" : `${balance ?? "待刷新"} 积分`}</span>
-                </div>
-                {!loading && balance !== null && price > 0 && (
-                  <div className="prompt-unlock-total">
-                    <span>{shortage > 0 ? "还需积累" : "兑换后剩余"}</span>
-                    <strong>{shortage > 0 ? shortage : balance - price} 积分</strong>
-                  </div>
-                )}
-              </div>
 
-              {shortage > 0 && !loading && !busy && !paying && (
-                <div className="prompt-unlock-quickpay">
-                  <div className="prompt-unlock-quickpay-header">
-                    <div className="flex items-center gap-1.5 text-[13px] font-semibold text-emerald-400">
-                      <Zap size={14} className="fill-emerald-400 text-emerald-400" />
-                      <span>快捷直充解锁</span>
-                    </div>
-                    <span className="text-[12px] font-semibold text-emerald-400">
-                      ¥{rechargeCost} / +{rechargePoints} 积分
-                    </span>
-                  </div>
-                  <p className="mt-1.5 text-[12px] leading-5 text-[var(--hero-muted)]">
-                    当前积分不足（还差 {shortage} 积分），可直接快捷支付，到账后自动为你解锁源码与提示词。
-                  </p>
+              {loading && !orderedPlans.length ? (
+                <div className="mt-5 flex items-center justify-center py-6 text-[13px] text-[var(--hero-muted)]">
+                  <LoaderCircle size={16} className="mr-2 animate-spin" />
+                  正在加载会员方案...
+                </div>
+              ) : (
+                <div className="prompt-unlock-plan-list" role="radiogroup" aria-label="选择会员方案">
+                  {orderedPlans.map((plan) => {
+                    const meta = MODAL_PLAN_META[plan.planType];
+                    const selected = selectedPlan === plan.planType;
+                    return (
+                      <button
+                        key={plan.id}
+                        type="button"
+                        role="radio"
+                        aria-checked={selected}
+                        disabled={paying}
+                        onClick={() => setSelectedPlan(plan.planType)}
+                        className={`prompt-unlock-plan-option${selected ? " is-selected" : ""}`}
+                      >
+                        <div className="min-w-0 text-left">
+                          <div className="flex items-center gap-2">
+                            <span className="text-[14px] font-semibold text-[var(--hero-ink)]">{meta.title}</span>
+                            {meta.badge ? (
+                              <span className="prompt-unlock-plan-badge">{meta.badge}</span>
+                            ) : null}
+                          </div>
+                          <p className="mt-0.5 text-[12px] leading-5 text-[var(--hero-muted)]">{meta.subtitle}</p>
+                        </div>
+                        <div className="shrink-0 text-right">
+                          <div className="text-[18px] font-semibold tabular-nums text-[var(--hero-ink)]">
+                            ¥{formatPrice(plan.cashPrice)}
+                          </div>
+                          {meta.originalPrice ? (
+                            <div className="text-[11px] text-[var(--hero-muted)] line-through">
+                              {meta.originalPrice}
+                            </div>
+                          ) : null}
+                        </div>
+                      </button>
+                    );
+                  })}
                 </div>
               )}
 
               {paying && (
                 <div className="prompt-unlock-paying">
-                  <div className="flex items-center gap-2 text-[14px] font-medium text-amber-300">
-                    <LoaderCircle size={16} className="animate-spin text-amber-400" />
-                    <span>已调起支付宝收银台，等待支付...</span>
+                  <div className="flex items-center gap-2 text-[14px] font-medium text-amber-500">
+                    <LoaderCircle size={16} className="animate-spin" />
+                    <span>已调起支付宝收银台，等待支付确认...</span>
                   </div>
                   <p className="mt-2 text-[12px] leading-5 text-[var(--hero-muted)]">
-                    请在打开的页面完成扫码支付。支付成功后系统将自动完成核验并展示源码。
+                    请在打开的窗口扫码完成支付，成功后将自动刷新权限并解锁当前作品。
                   </p>
                   <div className="mt-3 flex items-center gap-3">
                     <button
@@ -368,7 +367,7 @@ export function PromptUnlockProvider({ children }: { children: ReactNode }) {
                         if (activeOrderNo.current) void verifyOrder(activeOrderNo.current);
                       }}
                     >
-                      <RefreshCw size={12} className="inline mr-1" />
+                      <RefreshCw size={12} className="mr-1 inline" />
                       已完成支付？点击立即核验
                     </button>
                     <button
@@ -376,63 +375,70 @@ export function PromptUnlockProvider({ children }: { children: ReactNode }) {
                       className="text-[12px] text-[var(--hero-muted)] hover:underline"
                       onClick={stopPolling}
                     >
-                      取消
+                      取消等待
                     </button>
                   </div>
                 </div>
               )}
 
-              <p className="prompt-unlock-note">解锁包含后续更新，作品下线期间暂停访问</p>
+              <label className="mt-4 flex cursor-pointer items-start gap-2 text-[12px] leading-5 text-[var(--hero-muted)]">
+                <input
+                  type="checkbox"
+                  checked={agreed}
+                  disabled={paying}
+                  onChange={(e) => setAgreed(e.target.checked)}
+                  className="mt-1 h-3.5 w-3.5 shrink-0 rounded accent-[var(--hero-ink)]"
+                />
+                <span>
+                  一次性支付不自动续费，开通即代表同意
+                  <Link
+                    to="/legal/consumer"
+                    target="_blank"
+                    className="mx-0.5 font-medium text-[var(--hero-ink)] underline underline-offset-2"
+                  >
+                    《会员服务与退款规则》
+                  </Link>
+                  与
+                  <Link
+                    to="/legal/terms"
+                    target="_blank"
+                    className="ml-0.5 font-medium text-[var(--hero-ink)] underline underline-offset-2"
+                  >
+                    《用户协议》
+                  </Link>
+                </span>
+              </label>
             </div>
+
             <div className="prompt-unlock-footer">
               <button
                 type="button"
-                className={buttonClass}
-                disabled={busy || paying}
+                className="prompt-unlock-button"
+                disabled={paying}
                 onClick={() => {
                   finish(false);
-                  navigate("/pricing");
+                  navigate(`/pricing?returnTo=${encodeURIComponent(returnPath)}`);
                 }}
               >
-                查看会员方案
+                查看完整权益对比
               </button>
-              {!loading && !busy && (balance === null || !detail) ? (
-                <button
-                  type="button"
-                  className={`${buttonClass} prompt-unlock-primary`}
-                  onClick={() => id && void load(id)}
-                >
-                  重新查询
-                </button>
-              ) : shortage > 0 ? (
-                <button
-                  type="button"
-                  className={`${buttonClass} prompt-unlock-pay-action`}
-                  disabled={busy || paying || loading}
-                  onClick={() => void handleQuickPay()}
-                >
-                  {paying ? (
-                    <>
-                      <LoaderCircle size={14} className="mr-1.5 animate-spin" />
-                      <span>等待支付确认...</span>
-                    </>
-                  ) : (
-                    <>
-                      <Zap size={14} className="mr-1.5 fill-current" />
-                      <span>支付宝 ¥{rechargeCost} 立即补齐并解锁</span>
-                    </>
-                  )}
-                </button>
-              ) : (
-                <button
-                  type="button"
-                  className={`${buttonClass} prompt-unlock-primary`}
-                  disabled={loading || busy || balance === null || price <= 0}
-                  onClick={() => void confirm()}
-                >
-                  {busy ? "正在确认解锁" : loading ? "正在查询" : `确认扣除 ${price} 积分`}
-                </button>
-              )}
+              <button
+                type="button"
+                className="prompt-unlock-button prompt-unlock-pay-action"
+                disabled={loading || paying || !orderedPlans.length || !agreed}
+                onClick={() => void handleSubscribe()}
+              >
+                {paying ? (
+                  <>
+                    <LoaderCircle size={14} className="mr-1.5 animate-spin" />
+                    <span>等待支付确认...</span>
+                  </>
+                ) : (
+                  <span>
+                    支付宝 {selectedPriceText ? `¥${selectedPriceText} ` : ""}立即开通解锁
+                  </span>
+                )}
+              </button>
             </div>
           </Dialog.Content>
         </Dialog.Portal>
@@ -447,4 +453,3 @@ export function PromptUnlockProvider({ children }: { children: ReactNode }) {
     </Context.Provider>
   );
 }
-

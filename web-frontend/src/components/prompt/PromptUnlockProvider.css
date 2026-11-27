@@ -1,36 +1,36 @@
-.prompt-unlock-backdrop { position: fixed; inset: 0; z-index: 300; background: rgb(0 0 0 / 32%); backdrop-filter: blur(3px); }
-.prompt-unlock-dialog { position: fixed; left: 50%; top: 50%; z-index: 301; transform: translate(-50%, -50%); width: min(460px, calc(100vw - 32px)); max-height: calc(100dvh - 32px); overflow-y: auto; border: 1px solid var(--hero-border-strong); border-radius: 14px; background: var(--hero-surface); color: var(--hero-ink); box-shadow: 0 12px 40px rgb(0 0 0 / 18%); }
-.prompt-unlock-header { display: flex; align-items: center; gap: 12px; padding: 24px 52px 20px 24px; border-bottom: 1px solid var(--hero-border); }
-.prompt-unlock-icon { display: flex; align-items: center; justify-content: center; flex-shrink: 0; width: 38px; height: 38px; border: 1px solid var(--hero-border); border-radius: 10px; background: color-mix(in srgb, var(--hero-surface), var(--hero-ink) 5%); }
-.prompt-unlock-close { position: absolute; top: 20px; right: 16px; display: grid; place-items: center; width: 30px; height: 30px; border-radius: 6px; color: var(--hero-muted); }
-.prompt-unlock-body { padding: 22px 24px 20px; }
-.prompt-unlock-benefits { display: flex; flex-wrap: wrap; gap: 8px 16px; margin-top: 12px; color: var(--hero-muted); font-size: 12px; }
+.prompt-unlock-backdrop { position: fixed; inset: 0; z-index: 300; background: rgb(0 0 0 / 38%); backdrop-filter: blur(4px); }
+.prompt-unlock-dialog { position: fixed; left: 50%; top: 50%; z-index: 301; transform: translate(-50%, -50%); width: min(480px, calc(100vw - 32px)); max-height: calc(100dvh - 32px); overflow-y: auto; border: 1px solid var(--hero-border-strong); border-radius: 16px; background: var(--hero-surface); color: var(--hero-ink); box-shadow: 0 18px 48px rgb(0 0 0 / 22%); }
+.prompt-unlock-header { display: flex; align-items: center; gap: 12px; padding: 22px 52px 18px 24px; border-bottom: 1px solid var(--hero-border); }
+.prompt-unlock-icon { display: flex; align-items: center; justify-content: center; flex-shrink: 0; width: 38px; height: 38px; border: 1px solid var(--hero-border); border-radius: 10px; background: color-mix(in srgb, var(--hero-surface), var(--hero-ink) 6%); }
+.prompt-unlock-close { position: absolute; top: 18px; right: 16px; display: grid; place-items: center; width: 30px; height: 30px; border-radius: 6px; color: var(--hero-muted); }
+.prompt-unlock-body { padding: 20px 24px 18px; }
+.prompt-unlock-benefits { display: flex; flex-wrap: wrap; gap: 8px 16px; margin-top: 10px; color: var(--hero-muted); font-size: 12px; }
 .prompt-unlock-benefits span { display: inline-flex; align-items: center; gap: 5px; }
-.prompt-unlock-summary { margin-top: 22px; padding: 16px; border: 1px solid var(--hero-border); border-radius: 9px; background: color-mix(in srgb, var(--hero-surface), var(--hero-ink) 4%); font-size: 13px; font-variant-numeric: tabular-nums; }
-.prompt-unlock-summary > div { display: flex; justify-content: space-between; gap: 16px; align-items: baseline; }
-.prompt-unlock-summary > div + div { margin-top: 12px; }
-.prompt-unlock-summary > div > span:first-child { color: var(--hero-muted); }
-.prompt-unlock-summary strong { font-size: 15px; font-weight: 600; }
-.prompt-unlock-summary .prompt-unlock-total { border-top: 1px solid var(--hero-border); padding-top: 12px; }
-.prompt-unlock-note { margin-top: 18px; color: var(--hero-muted); font-size: 12px; line-height: 1.7; }
-.prompt-unlock-footer { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: 10px; padding: 16px 24px; border-top: 1px solid var(--hero-border); }
-.prompt-unlock-button { display: inline-flex; align-items: center; justify-content: center; height: 36px; padding: 0 14px; border: 1px solid var(--hero-border-strong); border-radius: 7px; color: var(--hero-ink); font-size: 13px; font-weight: 500; }
+
+.prompt-unlock-plan-list { display: grid; gap: 10px; margin-top: 18px; }
+.prompt-unlock-plan-option { display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; padding: 12px 14px; border: 1px solid var(--hero-border); border-radius: 11px; background: color-mix(in srgb, var(--hero-surface), var(--hero-ink) 2.5%); cursor: pointer; transition: border-color 150ms ease, background-color 150ms ease, box-shadow 150ms ease; }
+.prompt-unlock-plan-option:hover:not(:disabled) { border-color: var(--hero-border-strong); background: color-mix(in srgb, var(--hero-surface), var(--hero-ink) 5%); }
+.prompt-unlock-plan-option.is-selected { border-color: var(--hero-ink); background: color-mix(in srgb, var(--hero-surface), var(--hero-ink) 7%); box-shadow: 0 0 0 1px var(--hero-ink); }
+.prompt-unlock-plan-badge { display: inline-flex; align-items: center; height: 19px; padding: 0 7px; border-radius: 999px; background: var(--hero-ink); color: var(--hero-bg); font-size: 11px; font-weight: 600; }
+
+.prompt-unlock-footer { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: 10px; padding: 15px 24px; border-top: 1px solid var(--hero-border); }
+.prompt-unlock-button { display: inline-flex; align-items: center; justify-content: center; height: 38px; padding: 0 15px; border: 1px solid var(--hero-border-strong); border-radius: 8px; color: var(--hero-ink); font-size: 13px; font-weight: 500; }
 .prompt-unlock-dialog button { cursor: pointer; transition: background-color 150ms ease, color 150ms ease; }
 .prompt-unlock-dialog button:focus-visible { outline: 2px solid var(--hero-muted); outline-offset: 3px; }
-.prompt-unlock-button:hover, .prompt-unlock-close:hover { background: color-mix(in srgb, var(--hero-surface), var(--hero-ink) 7%); }
-.prompt-unlock-dialog .prompt-unlock-primary { border-color: transparent; background: var(--hero-ink); color: var(--hero-bg); }
-.prompt-unlock-dialog .prompt-unlock-primary:hover { background: color-mix(in srgb, var(--hero-ink), var(--hero-surface) 12%); }
-.prompt-unlock-dialog button:disabled { cursor: not-allowed; }
-.prompt-unlock-dialog .prompt-unlock-primary:disabled { border-color: var(--hero-border); background: color-mix(in srgb, var(--hero-surface), var(--hero-ink) 7%); color: var(--hero-muted); }
+.prompt-unlock-button:hover:not(:disabled), .prompt-unlock-close:hover:not(:disabled) { background: color-mix(in srgb, var(--hero-surface), var(--hero-ink) 7%); }
+.prompt-unlock-dialog button:disabled { cursor: not-allowed; opacity: 0.55; }
 
-.prompt-unlock-quickpay { margin-top: 16px; padding: 12px 14px; border: 1px solid rgba(16, 185, 129, 0.28); border-radius: 9px; background: rgba(16, 185, 129, 0.05); }
-.prompt-unlock-quickpay-header { display: flex; align-items: center; justify-content: space-between; }
-.prompt-unlock-paying { margin-top: 16px; padding: 14px 16px; border: 1px solid rgba(59, 130, 246, 0.3); border-radius: 9px; background: rgba(59, 130, 246, 0.06); }
+.prompt-unlock-paying { margin-top: 14px; padding: 13px 15px; border: 1px solid rgba(59, 130, 246, 0.3); border-radius: 10px; background: rgba(59, 130, 246, 0.06); }
 .prompt-unlock-verify-link { font-size: 12px; color: #3b82f6; background: none; border: none; padding: 0; cursor: pointer; display: inline-flex; align-items: center; }
 .prompt-unlock-verify-link:hover { text-decoration: underline; }
-.prompt-unlock-dialog .prompt-unlock-pay-action { border-color: transparent; background: linear-gradient(135deg, #1677ff 0%, #0958d9 100%); color: #ffffff !important; font-weight: 600; box-shadow: 0 4px 14px rgba(22, 119, 255, 0.35); }
-.prompt-unlock-dialog .prompt-unlock-pay-action:hover:not(:disabled) { background: linear-gradient(135deg, #4096ff 0%, #1677ff 100%); box-shadow: 0 6px 18px rgba(22, 119, 255, 0.45); }
-.prompt-unlock-dialog .prompt-unlock-pay-action:disabled { opacity: 0.65; cursor: wait; }
+.prompt-unlock-dialog .prompt-unlock-pay-action { border-color: transparent; background: linear-gradient(135deg, #1677ff 0%, #0958d9 100%); color: #ffffff !important; font-weight: 600; box-shadow: 0 4px 14px rgba(22, 119, 255, 0.32); }
+.prompt-unlock-dialog .prompt-unlock-pay-action:hover:not(:disabled) { background: linear-gradient(135deg, #4096ff 0%, #1677ff 100%); box-shadow: 0 6px 18px rgba(22, 119, 255, 0.42); }
+.prompt-unlock-dialog .prompt-unlock-pay-action:disabled { opacity: 0.55; cursor: not-allowed; }
 
-@media (max-width: 480px) { .prompt-unlock-header { padding-left: 20px; } .prompt-unlock-body { padding: 20px; } .prompt-unlock-footer { padding: 16px 20px; } }
+@media (max-width: 480px) {
+  .prompt-unlock-header { padding: 18px 46px 15px 18px; }
+  .prompt-unlock-body { padding: 16px 18px; }
+  .prompt-unlock-footer { padding: 14px 18px; }
+  .prompt-unlock-footer .prompt-unlock-button { width: 100%; }
+}
 @media (prefers-reduced-motion: reduce) { .prompt-unlock-dialog button { transition: none; } }

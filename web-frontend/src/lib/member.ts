@@ -14,25 +14,13 @@ export async function listMemberPricePlans(options?: { signal?: AbortSignal }) {
   return result.data ?? [];
 }
 
-export interface PointRechargeConfig {
-  unitPrice: number;
-  pointsPerUnit: number;
-  maxQuantity: number;
-  status: number;
-}
-
-export async function getPointRechargeConfig(options?: { signal?: AbortSignal }) {
-  const result = await getJson<PointRechargeConfig>("/point/recharge-config", { ...options, includeAuthToken: false });
-  if (result.code !== 0 || !result.data) throw new RequestError(result.message || '积分充值配置加载失败', { code: result.code });
-  return result.data;
-}
-
-export async function createMemberAlipayPayment(planType: "month" | "year" | "lifetime" | "points", requestId: string,
-  quote?: { quantity: number; expectedUnitPrice: number; expectedPointsPerUnit: number }) {
+export async function createMemberAlipayPayment(
+  planType: "month" | "year" | "lifetime",
+  requestId: string,
+) {
   const result = await postJson<MemberPaymentCreateResult>("/member/payment/create", {
     planType,
     requestId,
-    ...quote,
   });
   if (result.code !== 0 || !result.data) {
     throw new RequestError(result.message || "Unable to create Alipay checkout", { code: result.code });

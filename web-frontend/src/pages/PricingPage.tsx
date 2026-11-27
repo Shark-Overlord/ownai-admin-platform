@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import * as DialogPrimitive from "@radix-ui/react-dialog";
 import { motion } from "framer-motion";
-import { Check, CheckCircle2, Clock, Copy, LoaderCircle, MessageCircle, X } from "lucide-react";
+import { Check, CheckCircle2, Copy, LoaderCircle, MessageCircle, X } from "lucide-react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { Navbar } from "@/components/home/Navbar";
 import { Footer } from "@/components/home/Footer";
@@ -11,8 +11,7 @@ import {
   getPersistedAuthToken,
   getPersistedLoginUser,
 } from "@/lib/auth-session";
-import { createMemberAlipayPayment, listMemberPricePlans, getPointRechargeConfig, type PointRechargeConfig } from "@/lib/member";
-import { PointRechargeCard } from "@/components/prompt/PointRechargeCard";
+import { createMemberAlipayPayment, listMemberPricePlans } from "@/lib/member";
 import { clearMemberReturnPath, normalizeMemberReturnPath, persistMemberReturnPath } from "@/lib/member-return";
 import { easeOutExpo, revealVariants, staggerContainer } from "@/lib/motion";
 import { getCurrentLoginUser } from "@/lib/profile";
@@ -23,13 +22,13 @@ const PLAN_COPY = {
   month: {
     name: "月费会员",
     billing: "一次性开通，30 天有效，不自动续费",
-    description: "适合短期急需交付项目、选型组件库的开发者，30 天全站资源自由下载。",
+    description: "适合短期冲刺交付项目、选型组件库的开发者，30 天全站资源畅享。",
     tone: "standard",
     features: [
-      "解锁全部会员专享 Prompt 完整提示词",
-      "商业级高阶组件完整源码包下载",
-      "访问持续更新的前端设计资产与视频背景",
-      "单月随用随走，无任何自动续费风险",
+      "解锁全站会员专享 Prompt 完整提示词与解构说明",
+      "商业级高阶组件、落地页与 Shader 完整源码包下载",
+      "访问持续更新的前端设计资产与高清视频背景",
+      "单月随用随走，一次性支付无任何自动续费风险",
     ],
   },
   year: {
@@ -38,10 +37,10 @@ const PLAN_COPY = {
     description: "专为独立开发者与前端工程师打造，365 天持续同步最新商业级 UI 资产。",
     tone: "recommended",
     features: [
-      "包含月费会员全部资源下载特权",
-      "赠送 OwnAI Design 官方插件（1年无限次调用）",
-      "全年每周上新组件与提示词第一时间优先体验",
-      "折合每天仅需 ¥0.35，成本近乎为零",
+      "包含月费会员全部全站源码与提示词下载特权",
+      "解锁 OwnAI Design 官方 MCP 插件全年源码级检索接入",
+      "全年每周上新组件、Shader 与提示词第一时间优先体验",
+      "折合每天仅需 ¥0.35，高性价比主力之选",
     ],
   },
   lifetime: {
@@ -51,10 +50,10 @@ const PLAN_COPY = {
     tone: "professional",
     features: [
       "终身免费下载全站现存及未来新增全部源码资产",
-      "终身无限使用 OwnAI Design 官方设计插件",
-      "加入【OwnAI 核心会员专属微信群】（资源互通、优先同步）",
-      "新组件与提示词需求优先排期开发",
-      "永久买断，彻底告别后续任何续费支出",
+      "终身解锁 OwnAI Design 插件全库检索与源码接入（不含第三方大模型算力消耗）",
+      "加入【OwnAI 核心会员专属微信群】（资源互通、前沿同步）",
+      "新组件与提示词许愿池投票及优先体验权",
+      "一次买断永久有效，彻底告别后续任何续费支出",
     ],
   },
 } as const;
@@ -73,7 +72,7 @@ const PLAN_RANK = { month: 1, year: 2, lifetime: 3 } as const;
 function PricingCard({ plan, activePlanType, creatingPlanType, onPurchase }: {
   plan: MemberPriceConfigPlan;
   activePlanType: MemberPriceConfigPlan["planType"] | null;
-  creatingPlanType: MemberPriceConfigPlan["planType"] | "points" | null;
+  creatingPlanType: MemberPriceConfigPlan["planType"] | null;
   onPurchase: (planType: MemberPriceConfigPlan["planType"]) => void;
 }) {
   const copy = PLAN_COPY[plan.planType];
@@ -161,20 +160,12 @@ export function PricingPage() {
   const [plans, setPlans] = useState<MemberPriceConfigPlan[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
-  const [creatingPlanType, setCreatingPlanType] = useState<MemberPriceConfigPlan["planType"] | "points" | null>(null);
-  const [rechargeConfig, setRechargeConfig] = useState<PointRechargeConfig | null>(null);
-  const [rechargeError, setRechargeError] = useState("");
-  const [quantity, setQuantity] = useState("1");
+  const [creatingPlanType, setCreatingPlanType] = useState<MemberPriceConfigPlan["planType"] | null>(null);
   const paymentInFlight = useRef(false);
-  const loadRechargeConfig = async () => {
-    try { setRechargeConfig(await getPointRechargeConfig()); setRechargeError(""); }
-    catch { setRechargeError("积分充值配置加载失败，请重试"); }
-  };
-  useEffect(() => { void loadRechargeConfig(); }, []);
   const [loginUser, setLoginUser] = useState(() => getPersistedLoginUser());
   const [supportOpen, setSupportOpen] = useState(false);
   const [wechatCopied, setWechatCopied] = useState(false);
-  const [pendingPurchaseType, setPendingPurchaseType] = useState<MemberPriceConfigPlan["planType"] | "points" | null>(null);
+  const [pendingPurchaseType, setPendingPurchaseType] = useState<MemberPriceConfigPlan["planType"] | null>(null);
   const [purchaseRulesAccepted, setPurchaseRulesAccepted] = useState(false);
 
   useEffect(() => {
@@ -250,11 +241,8 @@ export function PricingPage() {
     return expiresAt > Date.now() ? planType : null;
   }, [loginUser]);
 
-  const handlePurchase = async (planType: MemberPriceConfigPlan["planType"] | "points") => {
+  const handlePurchase = async (planType: MemberPriceConfigPlan["planType"]) => {
     if (paymentInFlight.current) return;
-    const count = Number(quantity);
-    const quote = planType === "points" && rechargeConfig ? { quantity: count, expectedUnitPrice: rechargeConfig.unitPrice, expectedPointsPerUnit: rechargeConfig.pointsPerUnit } : undefined;
-    if (planType === "points" && (!quote || rechargeConfig?.status !== 1 || !Number.isInteger(count) || count < 1 || count > rechargeConfig.maxQuantity)) return;
     if (!getPersistedAuthToken()) {
       const redirectTo = memberReturnPath
         ? `/pricing?returnTo=${encodeURIComponent(memberReturnPath)}`
@@ -270,30 +258,27 @@ export function PricingPage() {
     setError("");
     paymentInFlight.current = true;
     setCreatingPlanType(planType);
-    const requestKey = `ownai:alipay:checkout:${planType}${quote ? `:${quote.quantity}:${quote.expectedUnitPrice}:${quote.expectedPointsPerUnit}` : ''}`;
+    const requestKey = `ownai:alipay:checkout:${planType}`;
     try {
       let requestId = sessionStorage.getItem(requestKey) ?? createPaymentRequestId();
       sessionStorage.setItem(requestKey, requestId);
       let checkout: Awaited<ReturnType<typeof createMemberAlipayPayment>>;
       try {
-        checkout = await createMemberAlipayPayment(planType, requestId, quote);
+        checkout = await createMemberAlipayPayment(planType, requestId);
       } catch (paymentError) {
         const message = paymentError instanceof Error ? paymentError.message : "";
         if (!/payment request has (?:already finished|expired)/i.test(message)) {
           throw paymentError;
         }
-
-        // Keep the completed attempt immutable, then retry once with a new idempotency key.
         requestId = createPaymentRequestId();
         sessionStorage.setItem(requestKey, requestId);
-        checkout = await createMemberAlipayPayment(planType, requestId, quote);
+        checkout = await createMemberAlipayPayment(planType, requestId);
       }
       sessionStorage.setItem(`ownai:alipay:order:${checkout.orderNo}`, requestKey);
       submitAlipayPaymentForm(checkout.paymentFormHtml, checkoutWindow.name);
     } catch (paymentError) {
       checkoutWindow.window.close();
       const message = paymentError instanceof Error ? paymentError.message : "";
-      if (planType === "points") void loadRechargeConfig();
       if (/unfinished membership order exists/i.test(message)) {
         const orderNo = message.match(/MEM\d+/)?.[0];
         setError(`当前存在待支付订单${orderNo ? ` ${orderNo}` : ""}，请先在我的社区的订单页继续支付或取消`);
@@ -306,7 +291,7 @@ export function PricingPage() {
     }
   };
 
-  const handlePurchaseIntent = (planType: MemberPriceConfigPlan["planType"] | "points") => {
+  const handlePurchaseIntent = (planType: MemberPriceConfigPlan["planType"]) => {
     if (!getPersistedAuthToken()) {
       const redirectTo = memberReturnPath
         ? `/pricing?returnTo=${encodeURIComponent(memberReturnPath)}`
@@ -323,12 +308,10 @@ export function PricingPage() {
       <Navbar />
       <main className="relative z-10 px-4 pb-14 pt-12 sm:px-6 lg:px-8">
         <motion.section className="mx-auto w-full max-w-[1180px]" initial="hidden" animate="visible" variants={staggerContainer}>
-          <PointRechargeCard config={rechargeConfig} error={rechargeError} quantity={quantity} onQuantityChange={setQuantity}
-            busy={creatingPlanType !== null} creating={creatingPlanType === 'points'} onRetry={() => void loadRechargeConfig()} onPurchase={() => handlePurchaseIntent('points')} />
           <motion.div variants={revealVariants} className="mx-auto max-w-[720px] text-center">
             <h1 className="font-display text-[clamp(1.9rem,3.6vw,3.1rem)] font-semibold leading-tight">开通 OwnAI 会员，全站资产无限畅享</h1>
             <p className="mx-auto mt-4 max-w-[620px] text-[14px] leading-7 text-[var(--hero-muted)]">
-              解锁 1,000+ 商业级高阶组件源码、VibeCoding 实战提示词与专属设计插件，告别重复造轮子。
+              解锁全站商业级高阶组件源码、Shader 动态背景、VibeCoding 实战提示词与专属设计插件，告别重复造轮子。
             </p>
           </motion.div>
           {error ? <p role="alert" className="mx-auto mt-6 max-w-[720px] text-center text-[14px] text-red-500">{error}</p> : null}
@@ -347,8 +330,8 @@ export function PricingPage() {
             </motion.div>
           ) : null}
           <p className="mx-auto mt-6 max-w-[760px] text-center text-[12px] leading-6 text-[var(--hero-muted)]">
-            会员和积分均为一次性支付，不自动续费。支付前请阅读
-            <Link className="mx-1 font-medium text-[var(--hero-ink)] underline underline-offset-4" to="/legal/consumer">《会员、积分与退款规则》</Link>
+            所有会员方案均为一次性支付，不自动续费。支付前请阅读
+            <Link className="mx-1 font-medium text-[var(--hero-ink)] underline underline-offset-4" to="/legal/consumer">《会员服务与退款规则》</Link>
             和
             <Link className="ml-1 font-medium text-[var(--hero-ink)] underline underline-offset-4" to="/legal/terms">《用户协议》</Link>。
           </p>
@@ -370,19 +353,19 @@ export function PricingPage() {
           <DialogPrimitive.Content className="fixed left-1/2 top-1/2 z-[100] w-[calc(100%-32px)] max-w-[460px] -translate-x-1/2 -translate-y-1/2 rounded-[16px] border border-white/10 bg-[#171717] p-5 text-white shadow-[0_24px_70px_rgba(0,0,0,0.48)] focus:outline-none">
             <DialogPrimitive.Title className="text-[16px] font-semibold">确认购买规则</DialogPrimitive.Title>
             <DialogPrimitive.Description className="mt-2 text-[13px] leading-6 text-white/62">
-              {pendingPurchaseType === "points" ? "本次购买为积分充值" : "本次购买为会员服务"}，一次性支付且不自动续费。
+              本次购买为会员服务，一次性支付且不自动续费。
             </DialogPrimitive.Description>
             <ul className="mt-4 list-disc space-y-2 pl-5 text-[13px] leading-6 text-white/62">
-              <li>支付成功并到账后开始履行；下载、复制、解锁或消耗积分表示对应数字服务已经开始使用。</li>
+              <li>支付成功并到账后立即生效；下载源码或复制受保护提示词表示对应数字服务已开始履行。</li>
               <li>重复付款、未到账、系统错误扣费及依法应退款的情形，可联系官方邮箱申请核查。</li>
               <li>退款结合实际履行情况处理；发票可凭订单号通过官方邮箱申请。</li>
             </ul>
             <Link className="mt-3 inline-block text-[12px] font-medium text-white underline underline-offset-4" to="/legal/consumer" target="_blank">
-              查看完整会员、积分与退款规则
+              查看完整会员服务与退款规则
             </Link>
             <label className="mt-4 flex cursor-pointer items-start gap-2.5 rounded-[10px] border border-white/10 bg-white/[0.045] px-3 py-3">
               <input className="mt-1 h-4 w-4 accent-white" type="checkbox" checked={purchaseRulesAccepted} onChange={(event) => setPurchaseRulesAccepted(event.target.checked)} />
-              <span className="text-[12px] leading-5 text-white/78">我已阅读并同意用户协议及会员、积分与退款规则</span>
+              <span className="text-[12px] leading-5 text-white/78">我已阅读并同意用户协议及会员服务与退款规则</span>
             </label>
             <div className="mt-4 flex justify-end gap-2.5">
               <DialogPrimitive.Close className="inline-flex h-9 items-center justify-center rounded-[8px] border border-white/12 px-4 text-[13px] font-medium text-white/72 hover:bg-white/8">取消</DialogPrimitive.Close>
@@ -435,7 +418,7 @@ export function PricingPage() {
               联系站长
             </DialogPrimitive.Title>
             <DialogPrimitive.Description className="mt-2 text-[13px] leading-6 text-white/58">
-              遇到支付问题、咨询定制需求，或加微信进入核心会员专属交流群。
+              遇到支付问题、咨询合作需求，或加微信进入核心会员专属交流群。
             </DialogPrimitive.Description>
             <div className="mt-5 flex items-center justify-between gap-3 rounded-[10px] border border-white/10 bg-white/[0.045] px-4 py-3">
               <div>

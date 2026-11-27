@@ -13,15 +13,12 @@ import com.yupi.springbootinit.service.impl.*;
 import java.lang.reflect.Field;
 import java.lang.reflect.Modifier;
 import java.util.*;
-import java.util.concurrent.*;
 import jakarta.annotation.Resource;
 import javax.sql.DataSource;
 import org.apache.ibatis.session.SqlSessionFactory;
 import org.h2.jdbcx.JdbcDataSource;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.params.ParameterizedTest;
-import org.junit.jupiter.params.provider.ValueSource;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mybatis.spring.SqlSessionTemplate;
 import org.springframework.context.annotation.Bean;
@@ -32,7 +29,6 @@ import org.springframework.test.context.ContextConfiguration;
 import org.springframework.test.context.junit.jupiter.SpringExtension;
 import org.springframework.transaction.annotation.EnableTransactionManagement;
 import static org.junit.jupiter.api.Assertions.*;
-import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.*;
 import static org.mockito.ArgumentMatchers.*;
 
@@ -52,11 +48,10 @@ class ArtworkPointsIntegrationTest {
         @Bean SqlSessionFactory sqlSessionFactory(DataSource ds) throws Exception {
             MybatisConfiguration config = new MybatisConfiguration();
             config.setMapUnderscoreToCamelCase(false);
-            config.addMapper(UserMapper.class);
-            config.addMapper(ArtworkMapper.class);
-            config.addMapper(ArtworkOrderMapper.class);
-            config.addMapper(ArtworkAccessMapper.class);
-            config.addMapper(PointRecordMapper.class);
+            for (Class<?> mapper : Arrays.asList(UserMapper.class, ArtworkMapper.class, ArtworkOrderMapper.class,
+                    ArtworkAccessMapper.class, PointRecordMapper.class)) {
+                config.addMapper(mapper);
+            }
             MybatisSqlSessionFactoryBean factory = new MybatisSqlSessionFactoryBean();
             factory.setDataSource(ds);
             factory.setConfiguration(config);
@@ -118,159 +113,117 @@ class ArtworkPointsIntegrationTest {
     int count(String table) { return jdbc.queryForObject("SELECT COUNT(*) FROM " + table, Integer.class); }
     int balance() { return jdbc.queryForObject("SELECT pointBalance FROM user WHERE id=10", Integer.class); }
 
-    @ParameterizedTest @ValueSource(ints = {99,100,300})
-    void balanceBoundaries(int initial) {
-        jdbc.update("UPDATE user SET pointBalance=?", initial);
-        if (initial < 100) {
-            assertThrows(BusinessException.class, () -> orders.createOrder(request(), user()));
-            assertEquals(initial, balance()); assertEquals(0, count("artwork_order")); assertEquals(0, count("point_record"));
-        } else {
-            ArtworkOrder order = orders.createOrder(request(), user());
-            assertEquals(initial-100, balance()); assertEquals("completed", order.getOrderStatus());
-            assertTrue(artworks.hasArtworkAccess(1L, user()));
-            assertEquals("secret prompt", artworks.getArtworkPromptContent(1L, user()));
-            assertEquals("https://private/source.zip", artworks.getArtworkSourceZipUrl(1L, user()));
-        }
+    void seedLegacyPermanentUnlock(long orderId, long userId, long artworkId, int pointsAmount) {
+        jdbc.update("INSERT INTO artwork_order(id,orderNo,userId,artworkId,orderType,paymentChannel,orderStatus,pointsAmount) VALUES(?,?,?,?,?,?,?,?)",
+                orderId, "ORD_LEGACY_" + orderId, userId, artworkId, "points", "points", "completed", pointsAmount);
+        jdbc.update("INSERT INTO point_record(id,userId,changeAmount,balanceAfter,changeType,relatedType,relatedId) VALUES(?,?,?,?,?,?,?)",
+                orderId, userId, -pointsAmount, 200, "redeem_consume", "order", orderId);
+        jdbc.update("INSERT INTO artwork_access(id,artworkId,userId,orderId,accessType) VALUES(?,?,?,?,?)",
+                orderId, artworkId, userId, orderId, "points_exchange");
     }
 
-    @Test void concurrentRetriesDeductExactlyOnce() throws Exception {
-        ExecutorService pool = Executors.newFixedThreadPool(8);
-        CountDownLatch start = new CountDownLatch(1);
-        try {
-            List<Future<Long>> results = new ArrayList<>();
-            for (int i=0; i<8; i++) results.add(pool.submit(() -> { start.await(); return orders.createOrder(request(), user()).getId(); }));
-            start.countDown();
-            Set<Long> ids = new HashSet<>();
-            for (Future<Long> result : results) ids.add(result.get(20, TimeUnit.SECONDS));
-            assertEquals(1, ids.size()); assertEquals(200, balance());
-            assertEquals(1, count("artwork_order")); assertEquals(1, count("point_record")); assertEquals(1, count("artwork_access"));
-        } finally { pool.shutdownNow(); }
+    @Test void singleItemRedemptionIsRetiredAndNeverDebitsPoints() {
+        BusinessException ex = assertThrows(BusinessException.class, () -> orders.createOrder(request(), user()));
+        assertTrue(ex.getMessage().contains("单篇作品兑换已下线"));
+        assertEquals(300, balance());
+        assertEquals(0, count("artwork_order"));
+        assertEquals(0, count("point_record"));
+        assertEquals(0, count("artwork_access"));
+        assertFalse(artworks.hasArtworkAccess(1L, user()));
     }
 
-    @Test void grantFailureRollsBackOrderBalanceAndLedger() {
-        jdbc.execute("ALTER TABLE artwork_access ADD CONSTRAINT fail_grant CHECK (userId <> 10)");
-        assertThrows(Exception.class, () -> orders.createOrder(request(), user()));
-        assertEquals(300, balance()); assertEquals(0, count("artwork_order")); assertEquals(0, count("point_record"));
-    }
-
-    @Test void freeAndFreshMembershipNeverDeduct() {
+    @Test void freeAndActiveMembershipGrantAccessWithoutSingleItemOrders() {
         jdbc.update("UPDATE artwork SET memberOnly=0");
-        assertNull(orders.createOrder(request(), user()));
         assertTrue(artworks.hasArtworkAccess(1L, null));
+        assertEquals("secret prompt", artworks.getArtworkPromptContent(1L, null));
+
         jdbc.update("UPDATE artwork SET memberOnly=1");
-        jdbc.update("UPDATE user SET memberLevel='member', memberExpireTime=DATEADD('DAY',1,CURRENT_TIMESTAMP)");
-        assertNull(orders.createOrder(request(), user())); // Supplied login state is deliberately stale.
-        assertEquals(300, balance()); assertEquals(0,count("artwork_order"));
+        User activeMember = user();
+        activeMember.setMemberLevel("member");
+        activeMember.setMemberExpireTime(new Date(System.currentTimeMillis() + 86_400_000L));
+        assertTrue(artworks.hasArtworkAccess(1L, activeMember));
+        assertEquals("secret prompt", artworks.getArtworkPromptContent(1L, activeMember));
+        assertEquals("https://private/source.zip", artworks.getArtworkSourceZipUrl(1L, activeMember));
+
+        User lifetimeMember = user();
+        lifetimeMember.setMemberLevel("member");
+        lifetimeMember.setMemberPlanType("lifetime");
+        lifetimeMember.setMemberExpireTime(null);
+        assertTrue(artworks.hasArtworkAccess(1L, lifetimeMember));
+        assertEquals(300, balance());
     }
 
-    @Test void permanentAccessSurvivesExpiryUpdatesPriceChangesAndRepublishing() {
-        ArtworkOrder first = orders.createOrder(request(), user());
+    @Test void legacyPermanentAccessSurvivesMembershipExpiryAndRepublishing() {
+        seedLegacyPermanentUnlock(1001L, 10L, 1L, 100);
         jdbc.update("UPDATE user SET memberLevel='member',memberExpireTime=DATEADD('DAY',-1,CURRENT_TIMESTAMP)");
+        User expiredMember = user();
+        expiredMember.setMemberLevel("member");
+        expiredMember.setMemberExpireTime(new Date(System.currentTimeMillis() - 86_400_000L));
+
         jdbc.update("UPDATE artwork SET pointsPrice=999,promptContent='updated'");
-        assertEquals(first.getId(), orders.createOrder(request(), user()).getId());
-        assertEquals("updated",artworks.getArtworkPromptContent(1L,user()));
+        assertEquals("updated", artworks.getArtworkPromptContent(1L, expiredMember));
         jdbc.update("UPDATE artwork SET status=0");
-        assertFalse(artworks.hasArtworkAccess(1L,user()));
-        assertThrows(BusinessException.class, () -> artworks.getArtworkPromptContent(1L,user()));
+        assertFalse(artworks.hasArtworkAccess(1L, expiredMember));
+        assertThrows(BusinessException.class, () -> artworks.getArtworkPromptContent(1L, expiredMember));
         jdbc.update("UPDATE artwork SET status=1");
-        assertTrue(artworks.hasArtworkAccess(1L,user()));
+        assertTrue(artworks.hasArtworkAccess(1L, expiredMember));
         jdbc.update("UPDATE artwork SET isDelete=1");
-        assertFalse(artworks.hasArtworkAccess(1L,user()));
-        assertEquals(200,balance());
+        assertFalse(artworks.hasArtworkAccess(1L, expiredMember));
     }
 
     @Test void lockedDetailAndSourceDoNotLeakContent() {
         ArtworkDetailVO detail = artworks.getArtworkDetail(1L, user(), false);
-        assertFalse(detail.getCanAccessPrompt()); assertFalse(detail.getPermanentlyUnlocked());
-        assertNull(detail.getPromptContent()); assertNull(detail.getSourceZipUrl());
+        assertFalse(detail.getCanAccessPrompt());
+        assertFalse(detail.getPermanentlyUnlocked());
+        assertNull(detail.getPromptContent());
+        assertNull(detail.getSourceZipUrl());
         assertThrows(BusinessException.class, () -> artworks.getArtworkSourceZipUrl(1L, user()));
-        orders.createOrder(request(), user());
+
+        seedLegacyPermanentUnlock(1002L, 10L, 1L, 100);
         ArtworkDetailVO unlocked = artworks.getArtworkDetail(1L, user(), false);
-        assertTrue(unlocked.getPermanentlyUnlocked()); assertEquals("permanent_unlock",unlocked.getAccessReason());
+        assertTrue(unlocked.getPermanentlyUnlocked());
+        assertEquals("permanent_unlock", unlocked.getAccessReason());
         assertNull(unlocked.getSourceZipUrl());
-        User other = new User(); other.setId(11L); other.setMemberLevel("normal");
-        assertFalse(artworks.hasArtworkAccess(1L,other));
+        User other = new User();
+        other.setId(11L);
+        other.setMemberLevel("normal");
+        assertFalse(artworks.hasArtworkAccess(1L, other));
     }
 
     @Test void legacyRealDebitWorksEvenWhenGrantIsMissingButMockCashDoesNot() {
-        ArtworkOrder order = orders.createOrder(request(), user());
+        seedLegacyPermanentUnlock(1003L, 10L, 1L, 100);
         jdbc.update("DELETE FROM artwork_access");
-        assertTrue(artworks.hasArtworkAccess(1L,user()));
-        assertEquals(order.getId(), orders.createOrder(request(), user()).getId());
-        assertEquals(1,count("artwork_access"));
+        assertTrue(artworks.hasArtworkAccess(1L, user()));
         jdbc.update("UPDATE artwork_order SET orderType='cash'");
-        assertFalse(artworks.hasArtworkAccess(1L,user()));
-        assertEquals(Collections.emptyList(),accessMapper.selectPermanentArtworkIds(10L,Collections.singletonList(1L)));
+        assertFalse(artworks.hasArtworkAccess(1L, user()));
+        assertEquals(Collections.emptyList(), accessMapper.selectPermanentArtworkIds(10L, Collections.singletonList(1L)));
         assertThrows(BusinessException.class, () -> orders.handlePaymentCallback(null));
     }
 
-    @Test void changedPriceAndUnavailableContentCannotBeRedeemed() {
-        jdbc.update("UPDATE artwork SET pointsPrice=200");
-        assertThrows(BusinessException.class, () -> orders.createOrder(request(),user()));
-        jdbc.update("UPDATE artwork SET pointsPrice=100,status=0");
-        assertThrows(BusinessException.class, () -> orders.createOrder(request(),user()));
-        assertEquals(300,balance()); assertEquals(0,count("artwork_order"));
-    }
-
     @Test void balanceOverviewReadsDatabaseNotOldLoginSnapshot() {
-        User old = user(); old.setPointBalance(999);
-        assertEquals(300,points.getPointOverview(old).getPointBalance());
+        User old = user();
+        old.setPointBalance(999);
+        assertEquals(300, points.getPointOverview(old).getPointBalance());
     }
 
     @Test void listUsesOneBatchAuthorizationQueryAndDoesNotLeakLockedContent() {
         jdbc.update("INSERT INTO artwork(id,title,categoryId,memberOnly,status,pointsPrice,promptContent,sourceZipUrl) VALUES(2,'Other',2,1,1,100,'other secret','https://private/other.zip')");
-        orders.createOrder(request(), user());
+        seedLegacyPermanentUnlock(1004L, 10L, 1L, 100);
         clearInvocations(accessMapper);
         com.baomidou.mybatisplus.extension.plugins.pagination.Page<com.yupi.springbootinit.model.vo.artwork.ArtworkVO> page =
                 artworks.listArtworkVOByPage(new com.yupi.springbootinit.model.dto.artwork.ArtworkQueryRequest(), user(), false);
-        assertEquals(2,page.getRecords().size());
-        verify(accessMapper,times(1)).selectPermanentArtworkIds(eq(10L),anyList());
+        assertEquals(2, page.getRecords().size());
+        verify(accessMapper, times(1)).selectPermanentArtworkIds(eq(10L), anyList());
         page.getRecords().forEach(item -> {
             assertNull(item.getSourceZipUrl());
-            assertEquals(item.getId().equals(1L),item.getPermanentlyUnlocked());
+            assertEquals(item.getId().equals(1L), item.getPermanentlyUnlocked());
             if (item.getId().equals(2L)) assertNull(item.getPromptContent());
         });
     }
 
-    @Test void newDefaultAndOmittedUpdatePrice() {
-        Category category = new Category(); category.setId(2L);
-        Tag tag = new Tag(); tag.setId(3L);
-        when(categories.selectById(2L)).thenReturn(category);
-        when(tags.selectBatchIds(anyCollection())).thenReturn(Collections.singletonList(tag));
-        when(categoryTags.selectCount(any())).thenReturn(1L);
-        com.yupi.springbootinit.model.dto.artwork.ArtworkAddRequest add = new com.yupi.springbootinit.model.dto.artwork.ArtworkAddRequest();
-        add.setTitle("New work");add.setCategoryId(2L);add.setTagIdList(Collections.singletonList(3L));
-        long id = artworks.addArtwork(add,user());
-        assertEquals(100,artworks.getById(id).getPointsPrice());
-        jdbc.update("UPDATE artwork SET pointsPrice=175,status=1 WHERE id=?",id);
-        com.yupi.springbootinit.model.dto.artwork.ArtworkUpdateRequest edit = new com.yupi.springbootinit.model.dto.artwork.ArtworkUpdateRequest();
-        edit.setId(id);edit.setTitle("Edited");edit.setCategoryId(2L);edit.setTagIdList(Collections.singletonList(3L));
-        artworks.updateArtwork(edit,user());
-        assertEquals(175,artworks.getById(id).getPointsPrice());
-        assertEquals(0,artworks.getById(id).getStatus());
-    }
-
     @Test void missingDebitNeverCreatesPermanentAccess() {
-        orders.createOrder(request(),user());
+        seedLegacyPermanentUnlock(1005L, 10L, 1L, 100);
         jdbc.update("DELETE FROM point_record");
-        assertFalse(artworks.hasArtworkAccess(1L,user()));
-    }
-
-    @Test void concurrentDifferentWorksCannotOverdrawAccount() throws Exception {
-        jdbc.update("UPDATE user SET pointBalance=100");
-        jdbc.update("INSERT INTO artwork(id,title,memberOnly,status,pointsPrice) VALUES(2,'Other',1,1,100)");
-        ExecutorService pool = Executors.newFixedThreadPool(2);
-        CountDownLatch start = new CountDownLatch(1);
-        try {
-            List<Future<Boolean>> results = new ArrayList<>();
-            for (long id : new long[]{1L,2L}) results.add(pool.submit(() -> {
-                start.await();OrderCreateRequest r = request();r.setArtworkId(id);
-                try { orders.createOrder(r,user());return true; } catch (BusinessException e) { return false; }
-            }));
-            start.countDown();
-            int successes=0;
-            for (Future<Boolean> r:results) if (r.get(20,TimeUnit.SECONDS)) successes++;
-            assertEquals(1,successes);assertEquals(0,balance());assertEquals(1,count("artwork_order"));
-        } finally { pool.shutdownNow(); }
+        assertFalse(artworks.hasArtworkAccess(1L, user()));
     }
 }

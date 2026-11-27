@@ -505,7 +505,7 @@ public class ArtworkServiceImpl extends ServiceImpl<ArtworkMapper, Artwork> impl
         ThrowUtils.throwIf(!ArtworkStatusEnum.PUBLISHED.getValue().equals(artwork.getStatus()),
                 ErrorCode.NO_AUTH_ERROR, "作品未发布");
         ThrowUtils.throwIf(!hasArtworkAccess(artworkId, loginUser), ErrorCode.NO_AUTH_ERROR,
-                "请开通会员或使用积分永久解锁该作品");
+                "请开通会员解锁该作品");
         this.lambdaUpdate().eq(Artwork::getId, artworkId)
                 .setSql("viewCount = IFNULL(viewCount, 0) + 1")
                 .update();
@@ -522,7 +522,7 @@ public class ArtworkServiceImpl extends ServiceImpl<ArtworkMapper, Artwork> impl
         ThrowUtils.throwIf(StringUtils.isBlank(artwork.getSourceZipUrl()), ErrorCode.NOT_FOUND_ERROR,
                 "该作品暂未提供源码");
         ThrowUtils.throwIf(!hasArtworkAccess(artworkId, loginUser), ErrorCode.NO_AUTH_ERROR,
-                "请开通会员或使用积分永久解锁该作品");
+                "请开通会员解锁该作品");
         return artwork.getSourceZipUrl();
     }
 
