@@ -23,7 +23,6 @@ import { ProfileMcpPanel } from "@/components/profile/ProfileMcpPanel";
 import { getUnreadAnnouncementCount } from "@/lib/announcement";
 import "@/components/community/community.css";
 import { TutorialWorkspaceShell, type TutorialSidebarItem } from "@/components/tutorial/TutorialWorkspaceShell";
-import { ProfileCheckInPanel } from "@/components/community/ProfileCheckInPanel";
 import "@/components/community/profile-settings.css";
 import { openAlipayCheckoutWindow, submitAlipayPaymentForm } from "@/lib/alipay-checkout";
 import {
@@ -524,22 +523,6 @@ export function ProfilePage() {
     return mergedProfile;
   };
 
-  const handlePointBalanceChange = (pointBalance: number) => {
-    updatePersistedLoginUser({ pointBalance });
-    setProfile((currentProfile) => {
-      if (!currentProfile) {
-        return currentProfile;
-      }
-
-      const nextProfile = {
-        ...currentProfile,
-        pointBalance,
-      };
-
-      return nextProfile;
-    });
-  };
-
   const redirectToLogin = () => {
     clearPersistedLoginUser();
     navigate("/auth/login", {
@@ -763,8 +746,7 @@ export function ProfilePage() {
                     <div><dt>{copy.updatedLabel}</dt><dd>{formatDateTime(locale, profile?.updateTime || profile?.createTime)}</dd></div>
                   </dl>
                 </section>
-                <div className="profile-settings-grid">
-                  <section className="profile-settings-card" aria-labelledby="profile-edit-title">
+                <section className="profile-settings-card" aria-labelledby="profile-edit-title">
                     <div className="profile-card-heading"><div><h2 id="profile-edit-title">{locale === "zh-CN" ? "编辑资料" : "Edit profile"}</h2><p>{locale === "zh-CN" ? "让大家更好地认识你" : "Tell the community about yourself"}</p></div><UserRound size={19} /></div>
                     <form onSubmit={handleProfileSubmit} className="profile-settings-form" data-unsaved={profileDirty || undefined}>
                       <fieldset className="profile-avatar-picker" disabled={isSavingProfile}>
@@ -803,9 +785,7 @@ export function ProfilePage() {
                       <div className="profile-settings-field"><label htmlFor="profile-bio">{copy.bioLabel}</label><textarea id="profile-bio" rows={4} maxLength={512} aria-describedby="profile-bio-count" value={draft.userProfile ?? ""} disabled={isSavingProfile} placeholder={locale === "zh-CN" ? "聊聊你的兴趣、正在做的事…" : "Share your interests and what you are working on…"} onChange={event => setDraft(current => ({ ...current, userProfile: event.target.value }))} /><span className="profile-field-count" id="profile-bio-count">{draft.userProfile?.length || 0} / 512</span></div>
                       <div className="profile-settings-form-footer"><span aria-live="polite">{profileDirty ? "有未保存的修改" : "资料已保存"}</span><div className="profile-form-actions">{profileDirty && <button type="button" disabled={isSavingProfile} onClick={() => setDraft({ userAvatar: profile?.userAvatar || "", userName: profile?.userName || "", userProfile: profile?.userProfile || "" })}>取消修改</button>}<button type="submit" disabled={isSavingProfile || !profileDirty} className="profile-settings-primary">{isSavingProfile && <LoaderCircle size={14} className="animate-spin" />}{isSavingProfile ? copy.savingProfile : copy.saveProfile}</button></div></div>
                     </form>
-                  </section>
-                  <ProfileCheckInPanel onPointBalanceChange={handlePointBalanceChange} />
-                </div>
+                </section>
                 <section className="profile-settings-card" aria-labelledby="profile-privacy-title">
                   <div className="profile-card-heading">
                     <div>

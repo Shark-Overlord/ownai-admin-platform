@@ -26,7 +26,6 @@ import { listMemberPricePlans } from "@/lib/member";
 import type { MemberPriceConfigPlan } from "@/lib/types";
 import { AnnouncementPanel } from "@/components/home/AnnouncementPanel";
 import { AuthenticatedUserMenu } from "@/components/home/AuthenticatedUserMenu";
-import { CheckInButton } from "@/components/home/CheckInButton";
 import { Select, SelectContent, SelectItem, SelectTrigger } from "@/components/ui/select";
 import {
   Sheet,
@@ -1006,12 +1005,6 @@ export function Navbar({ banner }: { banner?: ReactNode } = {}) {
                         {getMemberLabel(loginUser.memberLevel)}
                       </span>
                     </div>
-
-                    <CheckInButton
-                      className="mt-2"
-                      onPointBalanceChange={handlePointBalanceChange}
-                      variant="mobile"
-                    />
 
                     <button
                       type="button"

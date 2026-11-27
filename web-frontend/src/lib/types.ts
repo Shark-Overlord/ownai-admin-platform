@@ -188,18 +188,6 @@ export interface ProfileUpdateRequest {
   userProfile?: string;
 }
 
-export interface CheckInStatusResponse {
-  checkedInToday?: boolean;
-  lastCheckInDate?: string;
-  pointBalance?: number;
-  rewardPoints?: number;
-  status?: string | number;
-}
-
-export interface CheckInResponse {
-  rewardPoints?: number;
-}
-
 export type AnnouncementType =
   | "site_update"
   | "price_change"

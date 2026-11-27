@@ -76,7 +76,6 @@ class ArtworkPointsIntegrationTest {
         @Bean ArtworkTagMapper artworkTagMapper() { return mock(ArtworkTagMapper.class); }
         @Bean ArtworkFavoriteMapper artworkFavoriteMapper() { return mock(ArtworkFavoriteMapper.class); }
         @Bean UserService userService() { return mock(UserService.class); }
-        @Bean PointCheckInConfigService pointCheckInConfigService() { return mock(PointCheckInConfigService.class); }
         @Bean ArtworkService artworkService() { return new ArtworkServiceImpl(); }
         @Bean PointService pointService() { return new PointServiceImpl(); }
         @Bean OrderService orderService() { return new OrderServiceImpl(); }

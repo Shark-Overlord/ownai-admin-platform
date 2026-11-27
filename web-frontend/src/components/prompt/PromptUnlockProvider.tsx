@@ -14,7 +14,6 @@ import {
   type PointRechargeConfig,
 } from "@/lib/member";
 import { notifyPromptAccess, redeemPrompt, refreshPointBalance } from "@/lib/prompt-unlock";
-import { CheckInButton } from "@/components/home/CheckInButton";
 import { RequestErrorToast } from "@/components/ui/RequestErrorToast";
 import type { ArtworkDetailVO } from "@/lib/types";
 
@@ -349,16 +348,6 @@ export function PromptUnlockProvider({ children }: { children: ReactNode }) {
                   <p className="mt-1.5 text-[12px] leading-5 text-[var(--hero-muted)]">
                     当前积分不足（还差 {shortage} 积分），可直接快捷支付，到账后自动为你解锁源码与提示词。
                   </p>
-                  <div className="prompt-unlock-checkin-line">
-                    <span>不想付费？可通过签到免费获取：</span>
-                    <CheckInButton
-                      variant="menu"
-                      onPointBalanceChange={(value) => {
-                        setBalance(value);
-                        updatePersistedLoginUser({ pointBalance: value });
-                      }}
-                    />
-                  </div>
                 </div>
               )}
 

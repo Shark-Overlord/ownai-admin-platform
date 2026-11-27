@@ -156,11 +156,7 @@
 | 接口 | 登录 | 功能描述 | 入参 | 出参 |
 |---|---|---|---|---|
 | `GET /point/me` | 是 | 查询我的积分余额 | 无 | `{ pointBalance }` |
-| `GET /point/check-in/status` | 是 | 查询今日签到状态和奖励 | 无 | `{ checkedInToday, rewardPoints, pointBalance, lastCheckInDate }` |
-| `POST /point/check-in` | 是 | 每日签到领取积分 | 无 | `{ pointBalance, rewardPoints }` |
 | `POST /point/record/list/page` | 是 | 查询当前用户积分流水 | `{ current, pageSize, changeType, startTime, endTime }` | `Page<PointRecordVO>` |
-| `GET /point/admin/check-in-config` | 管理员 | 获取签到配置 | 无 | `{ rewardPoints, status, description }` |
-| `POST /point/admin/check-in-config/update` | 管理员 | 更新签到配置 | `{ rewardPoints, status, description }` | `true` |
 | `POST /point/admin/adjust` | 管理员 | 人工加减用户积分 | `{ userId, operation:"grant|deduct", amount, description }` | `{ userId, pointBalance }` |
 | `POST /point/admin/record/list/page` | 管理员 | 后台积分流水分页 | `{ current, pageSize, userId, changeType, startTime, endTime }` | `Page<PointRecordVO>` |
 | `GET /point/recharge-config` | 否 | 获取当前积分充值单价、每份积分、单笔上限和启用状态 | 无 | `PointRechargeConfig` |
