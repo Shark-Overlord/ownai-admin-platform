@@ -13,5 +13,5 @@ SET cashPrice = 298.00, updateTime = CURRENT_TIMESTAMP
 WHERE memberLevel = 'member' AND planType = 'lifetime' AND isDelete = 0;
 
 UPDATE point_recharge_config
-SET status = 0, updateTime = CURRENT_TIMESTAMP
+SET status = 0
 WHERE status = 1;
