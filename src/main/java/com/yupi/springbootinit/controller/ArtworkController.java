@@ -398,6 +398,10 @@ public class ArtworkController {
             ArtworkListVO artworkListVO = new ArtworkListVO();
             artworkListVO.setId(artworkVO.getId());
             artworkListVO.setTitle(artworkVO.getTitle());
+            artworkListVO.setTitleEn(artworkVO.getTitleEn());
+            artworkListVO.setSummaryEn(artworkVO.getSummaryEn());
+            artworkListVO.setCategoryNameEn(artworkVO.getCategoryNameEn());
+            artworkListVO.setTagNamesEn(artworkVO.getTagNamesEn());
             artworkListVO.setCoverUrl(artworkVO.getCoverUrl());
             artworkListVO.setVideoUrl(artworkVO.getVideoUrl());
             artworkListVO.setCategory(artworkVO.getCategory());
