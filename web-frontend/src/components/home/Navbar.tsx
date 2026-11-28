@@ -201,7 +201,7 @@ function PromoCountdown() {
 export function Navbar({ banner }: { banner?: ReactNode } = {}) {
   const location = useLocation();
   const navigate = useNavigate();
-  const { locale } = usePreferredLocale();
+  const { locale, toggleLocale } = usePreferredLocale();
   const { theme, toggleTheme } = useTheme();
   const isAuthRoute = location.pathname.startsWith("/auth/");
   const [activeId, setActiveId] = useState<string>("home");
@@ -233,6 +233,8 @@ export function Navbar({ banner }: { banner?: ReactNode } = {}) {
   const formatPriceVal = (val?: number | null) => Number(val || 0).toFixed(2).replace(/\.00$/, "");
   const yearPriceText = yearPlan ? formatPriceVal(yearPlan.cashPrice) : "...";
   const lifetimePriceText = lifetimePlan ? formatPriceVal(lifetimePlan.cashPrice) : "...";
+  const yearUsdText = yearPlan?.usdPrice ? formatPriceVal(yearPlan.usdPrice) : "39";
+  const lifetimeUsdText = lifetimePlan?.usdPrice ? formatPriceVal(lifetimePlan.usdPrice) : "79";
   const copy = NAV_COPY[locale];
   const nextTheme = theme === "light" ? "dark" : "light";
   const desktopNavLabelClass = "whitespace-nowrap text-[14px] tracking-[-0.01em]";
@@ -744,17 +746,29 @@ export function Navbar({ banner }: { banner?: ReactNode } = {}) {
       className="group relative flex min-h-[36px] w-full cursor-pointer items-center justify-center overflow-hidden border-b border-white/20 bg-[linear-gradient(100deg,#7047eb_0%,#4d5ff0_38%,#2479e8_70%,#169ed8_100%)] px-3 py-1 text-center text-[12px] font-medium tracking-[0.02em] text-white shadow-[0_8px_30px_-14px_rgba(70,105,240,0.95)] transition-opacity hover:opacity-95 sm:text-[13px]"
     >
       <div className="relative z-10 flex flex-wrap items-center justify-center gap-x-2.5 gap-y-0.5">
-        <span className="font-semibold">限时早鸟特惠：</span>
-        <span>
-          年费会员限时 <strong className="font-bold underline decoration-white/50">¥{yearPriceText}</strong> 元，终身会员限时 <strong className="font-bold underline decoration-white/50">¥{lifetimePriceText}</strong> 元
-          <span className="ml-1 text-[11px] text-white/75 line-through decoration-white/60">原价 ¥598</span>
-        </span>
+        {locale === "en-US" ? (
+          <>
+            <span className="font-semibold">Early Bird Offer:</span>
+            <span>
+              1-Year Pass <strong className="font-bold underline decoration-white/50">${yearUsdText}</strong> · Lifetime Access <strong className="font-bold underline decoration-white/50">${lifetimeUsdText}</strong>
+              <span className="ml-1 text-[11px] text-white/75 line-through decoration-white/60">$199</span>
+            </span>
+          </>
+        ) : (
+          <>
+            <span className="font-semibold">限时早鸟特惠：</span>
+            <span>
+              年费会员限时 <strong className="font-bold underline decoration-white/50">¥{yearPriceText}</strong> 元，终身会员限时 <strong className="font-bold underline decoration-white/50">¥{lifetimePriceText}</strong> 元
+              <span className="ml-1 text-[11px] text-white/75 line-through decoration-white/60">原价 ¥598</span>
+            </span>
+          </>
+        )}
         <span className="hidden sm:inline text-white/40">|</span>
         <span className="inline-flex items-center font-mono text-[12px] text-amber-200">
           <PromoCountdown />
         </span>
         <span className="hidden md:inline-flex items-center gap-0.5 text-[11px] text-white/90 underline decoration-white/50 group-hover:text-white">
-          立即查看 &rarr;
+          {locale === "en-US" ? "View Plans" : "立即查看"} &rarr;
         </span>
       </div>
       <span
@@ -875,14 +889,24 @@ export function Navbar({ banner }: { banner?: ReactNode } = {}) {
             <button
               type="button"
               onClick={handleMcpClick}
-              aria-label="打开 MCP 助手"
+              aria-label={locale === "en-US" ? "Open MCP Assistant" : "打开 MCP 助手"}
               className="group relative inline-flex items-center gap-1.5 rounded-full border border-[var(--hero-border)] bg-[var(--hero-surface)]/80 px-2.5 py-1 text-[12px] font-medium text-[var(--hero-ink)] transition-all duration-200 hover:-translate-y-[1px] hover:border-[var(--hero-ink)]/25 hover:bg-[var(--hero-ink)]/[0.04] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--hero-ink)]/15 sm:px-3 sm:py-1.5"
             >
               <Sparkles className="h-3 w-3 opacity-80 transition-transform duration-300 group-hover:scale-110" />
-              <span className="tracking-tight">MCP 助手</span>
+              <span className="tracking-tight">{locale === "en-US" ? "MCP" : "MCP 助手"}</span>
               <span className="rounded-full bg-[var(--hero-ink)] px-1.5 py-[1px] font-mono text-[9px] font-medium tracking-wide text-[var(--hero-bg)] uppercase">
                 NEW
               </span>
+            </button>
+
+            <button
+              type="button"
+              onClick={toggleLocale}
+              aria-label={locale === "en-US" ? "Switch language to Chinese" : "切换语言为英文"}
+              title={locale === "en-US" ? "切换到中文" : "Switch to English"}
+              className="inline-flex h-8 items-center justify-center rounded-full border border-[var(--hero-border)] bg-[var(--hero-surface)]/80 px-2.5 text-[11px] font-semibold tracking-wide text-[var(--hero-ink)] transition-colors hover:bg-[var(--hero-ink)]/[0.05] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--hero-ink)]/15"
+            >
+              {locale === "en-US" ? "中文" : "EN"}
             </button>
 
             {loginUser ? (

@@ -2,6 +2,7 @@ import { Link, Navigate, useParams } from "react-router-dom";
 import { Footer } from "@/components/home/Footer";
 import { Navbar } from "@/components/home/Navbar";
 import { contactContent, legalFooterContent } from "@/data/contact";
+import { usePreferredLocale, type AppLocale } from "@/lib/locale";
 
 type LegalSection = {
   title: string;
@@ -15,195 +16,273 @@ type LegalDocument = {
   sections: LegalSection[];
 };
 
-const EFFECTIVE_DATE = "2026年10月6日";
 const supportWechat = contactContent.wechat;
-const operatorName = legalFooterContent.operatorName["zh-CN"];
+const supportEmail = contactContent.email;
 
-const LEGAL_DOCUMENTS: Record<string, LegalDocument> = {
+const ZH_DOCUMENTS: Record<string, LegalDocument> = {
   privacy: {
     title: "隐私政策",
-    summary: "说明 OwnAI 在提供账号、内容、交易、社区和图像制作服务时如何处理个人信息。",
+    summary: "说明 OwnAI 在提供账号、内容、交易、社区和辅助制作服务时如何处理个人信息。",
     sections: [
       {
         title: "一、个人信息处理者",
         paragraphs: [
-          `个人信息处理者：${operatorName}。负责人：${legalFooterContent.principalName["zh-CN"]}。联系微信：${supportWechat}。`,
+          `个人信息处理者：${legalFooterContent.operatorName["zh-CN"]}。负责人：${legalFooterContent.principalName["zh-CN"]}。客服邮箱：${supportEmail}；官方微信：${supportWechat}。`,
         ],
       },
       {
         title: "二、我们处理的信息",
         items: [
           "账号信息：注册邮箱、昵称、头像、个人简介以及经加密处理的账号凭证。",
-          "使用信息：访问页面、访问时间、IP 地址、浏览器与设备基础信息、站内访客标识、来源域名及 UTM 参数。",
-          "内容信息：用户提交的提示词、参考图片、生成任务、收藏、评论、举报和客服沟通内容。",
-          "交易信息：订单号、套餐或积分数量、金额、支付状态和必要的支付回调信息；支付账户及付款由支付宝处理。",
+          "使用信息：访问页面、访问时间、IP 地址、浏览器与设备基础信息、站内访客标识及来源参数。",
+          "内容信息：用户提交的收藏、评论、举报和客服沟通内容。",
+          "交易信息：订单号、会员套餐类型、币种、金额、支付状态及必要的支付回调信息；付款结算由支付宝（Alipay）或 Creem（海外卡支付代理商）安全处理，本站不存储银行卡号或完整支付密码。",
         ],
       },
       {
         title: "三、处理目的和方式",
         items: [
-          "用于注册登录、身份验证、内容交付、会员与积分管理、订单处理和客户支持。",
-          "用于防止欺诈、攻击、滥用以及排查服务故障。",
-          "用于访问统计、效果衡量和广告展示；用户可以通过浏览器设置管理非必要存储与第三方广告偏好。",
+          "用于注册登录、身份验证、数字内容交付、会员权益管理、订单核销和客户支持。",
+          "用于防止欺诈、盗刷、攻击滥用以及排查服务故障。",
           "我们遵循合法、正当、必要原则，不以用户同意处理非必要信息作为使用基本功能的条件。",
         ],
       },
       {
         title: "四、委托处理与第三方服务",
         items: [
-          "支付宝：处理会员和积分支付、支付结果确认及退款所需信息。",
-          "腾讯云对象存储：存储并分发图片、视频、源码包等资源。",
+          "支付服务商（Alipay / Creem）：处理会员付款、税务合规、支付结果确认及原路退款。",
+          "云存储与 CDN 服务商：存储并分发封面图片、预览视频与源码包资源。",
           "邮件服务商：发送注册验证码等必要的账号通知。",
-          "Google AdSense：用于广告展示，浏览器可能与 Google 的服务建立连接并按其公开规则处理设备和访问数据。",
-          "为完成图像制作任务，必要的提示词、参考图片和任务参数可能发送给页面中实际启用的图像处理服务商。",
         ],
       },
       {
         title: "五、保存与保护",
         items: [
-          "账号和业务记录在提供服务所需期间保存；订单、支付和发票记录按法律法规要求保存。",
-          "访问及安全日志原则上保存不少于六个月；超过保存期限后删除或匿名化处理，法律法规另有要求的除外。",
-          "我们采用访问控制、加密传输、备份和权限隔离等措施保护信息安全。",
+          "账号和业务记录在提供服务所需期间保存；订单、支付和税务凭证按适用法律法规要求保存。",
+          "我们采用访问控制、HTTPS 加密传输、备份和权限隔离等措施保护信息安全。",
         ],
       },
       {
         title: "六、用户权利与账号注销",
         paragraphs: [
-          `你可以申请查询、复制、更正、补充或删除个人信息，也可以撤回非必要同意或申请注销账号。请添加官方微信 ${supportWechat}，注明“个人信息请求”或“账号注销申请”，并提供账号邮箱和具体请求。我们会核验身份并原则上在15个工作日内回复。`,
-          "账号注销后将停止提供账号服务并处理可删除的信息；为履行法定义务、处理争议和保障交易安全必须保留的订单、支付及安全记录，将在法定或必要期限内限制保存。",
-        ],
-      },
-      {
-        title: "七、未成年人",
-        paragraphs: [
-          "不满十四周岁的用户应在监护人同意和指导下使用服务。若发现未经监护人同意处理了不满十四周岁未成年人的个人信息，我们将在核验后尽快删除或采取其他必要措施。",
+          `你可以申请查询、更正、删除个人信息或注销账号。请发送邮件至 ${supportEmail} 或添加官方微信 ${supportWechat}，注明账号邮箱和具体请求，我们原则上在 15 个工作日内完成核验并回复。`,
         ],
       },
     ],
   },
   terms: {
     title: "用户协议",
-    summary: "规定用户注册、平台服务、账号管理、内容责任和争议处理的基本规则。",
+    summary: "规定用户注册、平台服务、数字资产授权许可、账号管理与争议处理的基本规则。",
     sections: [
       {
         title: "一、协议主体与生效",
         paragraphs: [
-          `本协议由用户与${operatorName}共同订立。用户完成勾选并注册、登录或继续使用 OwnAI 服务，即表示已经阅读并同意本协议及相关专项规则。`,
+          `本协议由用户与${legalFooterContent.operatorName["zh-CN"]}（OwnAI 运营方）共同订立。用户注册、登录、购买会员或使用本站服务，即表示已阅读并同意本协议。`,
         ],
       },
       {
-        title: "二、账号使用",
+        title: "二、账号与安全",
         items: [
-          "用户应提供真实、有效的注册信息并妥善保管账号凭证，不得出租、出借或转让账号。",
-          `发现账号被盗用、异常登录或支付异常时，应及时通过官方微信 ${supportWechat} 联系我们。`,
-          "用户可以按照隐私政策所列方式申请注销账号；注销前应处理未完成订单和争议。",
+          "用户应提供真实有效的注册邮箱并妥善保管账号凭证，会员账号仅供本人使用，禁止共享、出租、转售或批量抓取全站资源。",
+          `如发现异常登录或支付问题，请及时联系 ${supportEmail} 或官方微信 ${supportWechat}。`,
         ],
       },
       {
-        title: "三、服务内容",
+        title: "三、服务内容与授权范围",
         items: [
-          "OwnAI 提供提示词、设计参考、源码资源、教程、社区互动、会员权益、积分消费及图像辅助制作等服务。",
-          "具体内容、价格、有效期和交付方式以购买页面和订单确认页展示为准。",
-          "平台可为安全、维护或不可抗力原因合理调整服务，并尽量提前告知受影响用户。",
+          "OwnAI 提供前端 UI 提示词、交互着色器（Shader）、可运行组件源码包、高清视频背景及官方 MCP 设计插件接入服务。",
+          "有效期内会员下载的源码与提示词可用于个人及商业软件项目开发，但不得将本站原始资产包直接重新打包转售或搭建镜像竞品库。",
         ],
       },
       {
-        title: "四、用户责任",
-        items: [
-          "不得利用服务制作、上传、复制或传播违法违规、侵害他人权益或危害网络安全的内容。",
-          "用户应对输入内容、参考素材以及使用结果的合法性、真实性和授权情况负责。",
-          "辅助制作结果仅供参考，用户应在发布、商用或用于重要决策前自行审核。",
-        ],
-      },
-      {
-        title: "五、服务处置与申诉",
+        title: "四、服务处置与争议解决",
         paragraphs: [
-          `平台发现违法违规、攻击滥用、欺诈或严重违反规则的行为时，可以采取警告、限制功能、暂停或终止服务等措施。用户可添加官方微信 ${supportWechat} 申诉，我们将在核验后反馈处理结果。`,
-        ],
-      },
-      {
-        title: "六、争议处理",
-        paragraphs: [
-          "因本协议产生的争议，双方应先友好协商；协商不成的，可依法向有管辖权的人民法院提起诉讼。消费者依法享有的投诉、举报、调解、仲裁和诉讼权利不受限制。",
+          "若发现恶意爬虫、盗刷拒付、账号共享倒卖或违法违规行为，平台有权限制或终止对应账号权限。争议应先友好协商，协商不成的依法向运营方所在地有管辖权的人民法院提起诉讼。",
         ],
       },
     ],
   },
   "service-rules": {
     title: "服务使用规范",
-    summary: "适用于提示词、社区互动和图像辅助制作等功能。",
+    summary: "适用于本站提示词、源码包、MCP 插件及社区互动功能的使用准则。",
     sections: [
       {
         title: "一、禁止行为",
         items: [
-          "生成或传播危害国家安全、暴力恐怖、淫秽色情、赌博、诈骗、谣言等违法违规内容。",
-          "侵犯他人著作权、商标权、肖像权、名誉权、隐私权或个人信息权益。",
-          "冒充他人、批量注册、恶意爬取、绕过权限、攻击系统或干扰服务正常运行。",
-          "利用辅助生成结果误导公众，或直接用于医疗、法律、金融等高风险自动决策。",
+          "使用自动化脚本高频抓取、镜像复制或批量导出全站会员专享提示词与源码包。",
+          "共享会员凭证、拆分倒卖账号或将本站资产原样二次分发销售。",
+          "发布违法违规、侵权、骚扰、垃圾广告或危害平台安全的脚本与内容。",
         ],
       },
       {
-        title: "二、AI辅助内容提示",
-        items: [
-          "页面标注为“AI生成”的图片由自动化工具辅助生成，可能存在事实、细节和权利瑕疵。",
-          "用户应核验输入素材的授权范围，并在公开发布或商业使用前完成必要审核。",
-          "不得恶意删除、篡改或隐匿平台提供的生成内容提示标识。",
-        ],
-      },
-      {
-        title: "三、社区规则",
-        items: [
-          "评论应围绕内容和使用体验展开，不得骚扰、侮辱、发布广告或泄露他人信息。",
-          "用户可通过评论旁的举报按钮提交违规线索，平台将结合上下文进行审核。",
-          `被限制或删除内容的发布者可通过官方微信 ${supportWechat} 提交申诉。`,
-        ],
-      },
-      {
-        title: "四、投诉举报",
+        title: "二、违规反馈与申诉",
         paragraphs: [
-          `请添加官方微信 ${supportWechat}，注明相关页面、账号或订单、事实说明和联系方式。我们原则上在7个工作日内回复受理情况；复杂事项会另行说明处理进度。`,
+          `如对内容处理或账号限制有异议，请发送邮件至 ${supportEmail} 或添加官方微信 ${supportWechat} 提交说明，我们将在 7 个工作日内核实回复。`,
         ],
       },
     ],
   },
   consumer: {
-    title: "会员、积分与退款规则",
-    summary: "适用于会员开通、积分充值、数字内容交付、退款和发票申请。",
+    title: "会员服务与退款规则",
+    summary: "适用于国内外会员套餐购买、数字内容即时交付、退款核查与票据申请。",
     sections: [
       {
-        title: "一、价格与有效期",
+        title: "一、计费模式与有效期",
         items: [
-          "会员和积分均为一次性支付，不设置自动续费或自动扣款。",
-          "月度会员自开通后30天有效，年度会员自开通后365天有效，永久会员按购买页面说明持续有效。",
-          "积分数量、单价、用途和可购买上限以支付前页面显示为准；积分不计利息，不得私下转让或兑换现金。",
+          "本站所有会员套餐（月费 30 天、年费 365 天、永久会员）均为一次性预付购买（One-time Payment），不设自动续费或静默扣款。",
+          "人民币（CNY）订单通过支付宝结算，美元（USD）订单通过官方合作代理商 Creem（支持国际信用卡、Apple Pay、Google Pay）结算。",
         ],
       },
       {
-        title: "二、交付与消费",
+        title: "二、数字内容交付",
         items: [
-          "支付成功后，会员权益或积分通常即时到账，可在个人中心订单页面核对。",
-          "下载源码、复制会员内容、解锁数字资产或发起消耗积分的任务，均视为相应数字服务已经开始履行。",
-          "图像任务失败且系统确认未交付时，已扣积分按系统规则自动退回原账号。",
+          "付款确认后会员权限即时自动激活，可在个人中心及订单页查看生效状态。",
+          "会员激活后下载源码包、复制会员专享提示词或调用会员专享 MCP 接口，即视为数字商品已开始实质履行。",
         ],
       },
       {
-        title: "三、退款处理",
+        title: "三、退款政策",
         items: [
-          "重复付款、支付成功但权益未到账、系统错误扣费或法律规定应退款的情形，可申请核查和退款。",
-          "未开始履行的会员或积分订单，可在支付后及时联系客服申请取消；已经下载、复制、解锁、使用会员权益或消耗积分的部分，将结合实际履行情况处理。",
-          "退款将尽量原路退回；到账时间取决于支付宝及银行处理进度。平台不得通过本规则排除消费者依法享有的权利。",
+          "重复扣款、支付成功但系统未开通权益或账单金额错误的订单，核实后 100% 全额原路退回。",
+          "付款后 7 天内且尚未下载任何会员源码包、未复制任何受限提示词、未调用会员 MCP 密钥的未使用订单，可联系客服申请无理由全额取消并原路退款。",
+          "鉴于可复制源码与提示词属于即时交付的数字化商品，订单一旦产生实质性源码下载或受保护提示词提取记录，除平台重大功能故障外原则上不支持全额退费。",
         ],
       },
       {
-        title: "四、申请方式",
+        title: "四、退款与发票申请方式",
         paragraphs: [
-          `请添加官方微信 ${supportWechat}，注明“退款申请”或“支付问题”，并提供订单号、付款时间、金额、问题说明及必要的付款凭证。我们原则上在7个工作日内回复受理情况。`,
+          `请发送邮件至 ${supportEmail}（或添加微信 ${supportWechat}），提供订单号、注册邮箱及付款截图，我们将在 3–7 个工作日内处理并原路退回对应支付渠道。`,
+        ],
+      },
+    ],
+  },
+};
+
+const EN_DOCUMENTS: Record<string, LegalDocument> = {
+  privacy: {
+    title: "Privacy Policy",
+    summary: "How OwnAI collects, uses, and safeguards your personal data across account, membership, and checkout services.",
+    sections: [
+      {
+        title: "1. Data Controller & Contact",
+        paragraphs: [
+          `OwnAI is operated by ${legalFooterContent.operatorName["en-US"]}. For privacy inquiries, data access, or account deletion requests, contact us at ${supportEmail} (or WeChat: ${supportWechat}).`,
         ],
       },
       {
-        title: "五、发票",
+        title: "2. Information We Collect",
+        items: [
+          "Account Data: Email address, display name, avatar, and hashed authentication credentials.",
+          "Usage & Security Logs: Pages visited, timestamps, IP address, browser/device metadata, and referral parameters used for security and analytics.",
+          "Transaction Records: Order number, selected membership plan, currency, amount, and payment status. Card numbers and banking details are processed directly by our PCI-compliant payment partners (Creem / Alipay) and are never stored on OwnAI servers.",
+        ],
+      },
+      {
+        title: "3. How We Use Information",
+        items: [
+          "To authenticate accounts, deliver digital design assets, manage membership entitlements, and provide customer support.",
+          "To detect fraud, prevent automated scraping or abuse, and maintain service reliability.",
+        ],
+      },
+      {
+        title: "4. Third-Party Processors",
+        items: [
+          "Payment Providers: Creem (Merchant of Record for international USD transactions, handling global tax compliance and card processing) and Alipay (for CNY transactions).",
+          "Cloud Storage & CDN: Tencent Cloud Object Storage for serving preview media and downloadable source archives.",
+          "Transactional Email Providers: Used strictly to deliver verification codes and essential account notices.",
+        ],
+      },
+      {
+        title: "5. Data Retention & Your Rights",
         paragraphs: [
-          `需要发票的用户请添加官方微信 ${supportWechat}，提供订单号、开票抬头、统一社会信用代码、开票金额和接收邮箱。我们会根据实际交易和适用税务规则处理。`,
+          `You may request access to, correction of, or deletion of your personal data and account at any time by emailing ${supportEmail}. Required tax and transaction records are retained only as mandated by applicable law.`,
+        ],
+      },
+    ],
+  },
+  terms: {
+    title: "Terms of Service",
+    summary: "Terms governing account registration, digital asset licensing, membership access, and acceptable use on OwnAI.",
+    sections: [
+      {
+        title: "1. Agreement & Operator",
+        paragraphs: [
+          `These Terms of Service constitute a binding agreement between you and ${legalFooterContent.operatorName["en-US"]} ("OwnAI", "we", "us"). By creating an account, purchasing a pass, or using OwnAI, you agree to these Terms.`,
+        ],
+      },
+      {
+        title: "2. Services & Commercial License",
+        items: [
+          "OwnAI provides curated frontend UI prompts, interactive GLSL shaders, runnable component/landing-page source code bundles, video backgrounds, and MCP design assistant integrations.",
+          "License Grant: Active members may use downloaded code components, shaders, and prompts in unlimited personal and commercial client/product projects.",
+          "Restrictions: You may not redistribute, resell, sublicense, or republish raw OwnAI source bundles or prompt collections as a competing template library, prompt directory, or shared account service.",
+        ],
+      },
+      {
+        title: "3. Account Responsibility",
+        items: [
+          "Memberships are licensed per individual user. Sharing login credentials, reselling seats, or automated bulk scraping of protected assets is strictly prohibited.",
+          "We reserve the right to suspend or terminate accounts engaged in credential sharing, automated scraping, or fraudulent chargebacks.",
+        ],
+      },
+      {
+        title: "4. Disclaimer & Support",
+        paragraphs: [
+          `Digital assets and code references are provided "as is" without warranty of fitness for high-risk regulated systems. For any service or billing questions, contact ${supportEmail}.`,
+        ],
+      },
+    ],
+  },
+  "service-rules": {
+    title: "Acceptable Use Policy",
+    summary: "Rules ensuring fair access, platform security, and intellectual property respect across OwnAI.",
+    sections: [
+      {
+        title: "1. Prohibited Activities",
+        items: [
+          "Automated scraping, crawling, or bulk downloading of member-gated prompts, deconstructions, or source archives.",
+          "Sharing account credentials or redistributing OwnAI asset archives on third-party marketplaces.",
+          "Attempting to bypass access controls, probe undocumented endpoints, or disrupt platform availability.",
+        ],
+      },
+      {
+        title: "2. Reporting & Appeals",
+        paragraphs: [
+          `To report abuse or appeal an account restriction, email ${supportEmail} with your account email and relevant details. We review all appeals within 5–7 business days.`,
+        ],
+      },
+    ],
+  },
+  consumer: {
+    title: "Membership, Pricing & Refund Policy",
+    summary: "Clear terms on one-time pass billing, instant digital delivery, and refund eligibility.",
+    sections: [
+      {
+        title: "1. One-Time Passes & Pricing",
+        items: [
+          "All OwnAI passes (30-Day Pass, 1-Year Pass, and Lifetime Access) are billed as one-time prepaid purchases. There are NO automatic renewals or recurring surprise charges.",
+          "International USD payments are securely processed by Creem (our authorized Merchant of Record, supporting major cards, Apple Pay, and Google Pay), with applicable local digital taxes calculated at checkout. CNY payments are processed via Alipay.",
+        ],
+      },
+      {
+        title: "2. Instant Digital Fulfillment",
+        items: [
+          "Membership access is activated automatically upon payment confirmation.",
+          "Downloading any member-only source code archive, copying gated prompt content, or authenticating member-only MCP endpoints constitutes active fulfillment of the digital product.",
+        ],
+      },
+      {
+        title: "3. Refund Policy",
+        items: [
+          "100% Full Refund for Unused Passes: If you purchase a pass and have NOT downloaded any member source archives, copied gated prompts, or used member MCP endpoints, you may request a full refund within 7 days of purchase.",
+          "Billing Errors & Duplicate Charges: Duplicate payments, unfulfilled orders, or technical billing errors are eligible for a 100% full refund upon verification.",
+          "Used Digital Assets: Because downloadable source code and full prompts are non-returnable digital goods once accessed, orders with recorded downloads or gated prompt extractions are generally non-refundable except where required by applicable consumer protection law or in cases of unresolved technical defects.",
+        ],
+      },
+      {
+        title: "4. How to Request a Refund or Invoice",
+        paragraphs: [
+          `Email ${supportEmail} with your Order Number (e.g. MEM...), account email, and reason for the request. Approved refunds are returned to your original payment method within 3–7 business days.`,
         ],
       },
     ],
@@ -212,7 +291,13 @@ const LEGAL_DOCUMENTS: Record<string, LegalDocument> = {
 
 export function LegalPage() {
   const { document = "" } = useParams();
-  const legalDocument = LEGAL_DOCUMENTS[document];
+  const { locale } = usePreferredLocale();
+  const isEn = locale === "en-US";
+  const dict: Record<AppLocale, Record<string, LegalDocument>> = {
+    "zh-CN": ZH_DOCUMENTS,
+    "en-US": EN_DOCUMENTS,
+  };
+  const legalDocument = dict[locale][document];
 
   if (!legalDocument) return <Navigate to="/legal/privacy" replace />;
 
@@ -221,17 +306,21 @@ export function LegalPage() {
       <Navbar />
       <main className="mx-auto w-full max-w-[920px] px-4 py-10 sm:px-6 sm:py-14 lg:px-8">
         <header className="border-b border-[var(--hero-border)] pb-7">
-          <p className="text-[12px] font-medium text-[var(--hero-muted)]">法律与服务规则</p>
+          <p className="text-[12px] font-medium text-[var(--hero-muted)]">
+            {isEn ? "Legal & Policies" : "法律与服务规则"}
+          </p>
           <h1 className="mt-2 text-[28px] font-semibold tracking-[-0.04em] sm:text-[34px]">{legalDocument.title}</h1>
           <p className="mt-3 max-w-[720px] text-[14px] leading-7 text-[var(--hero-muted)]">{legalDocument.summary}</p>
-          <p className="mt-3 text-[12px] text-[var(--hero-muted)]">生效日期：{EFFECTIVE_DATE}</p>
+          <p className="mt-3 text-[12px] text-[var(--hero-muted)]">
+            {isEn ? "Effective Date: October 6, 2026 · Last Updated: November 28, 2026" : "生效日期：2026年10月6日 · 更新日期：2026年11月28日"}
+          </p>
         </header>
 
-        <nav className="mt-5 flex flex-wrap gap-x-5 gap-y-2 text-[13px] text-[var(--hero-muted)]" aria-label="法律文件">
-          <Link className="hover:text-[var(--hero-ink)]" to="/legal/privacy">隐私政策</Link>
-          <Link className="hover:text-[var(--hero-ink)]" to="/legal/terms">用户协议</Link>
-          <Link className="hover:text-[var(--hero-ink)]" to="/legal/service-rules">服务使用规范</Link>
-          <Link className="hover:text-[var(--hero-ink)]" to="/legal/consumer">会员、积分与退款规则</Link>
+        <nav className="mt-5 flex flex-wrap gap-x-5 gap-y-2 text-[13px] text-[var(--hero-muted)]" aria-label={isEn ? "Legal documents" : "法律文件"}>
+          <Link className="hover:text-[var(--hero-ink)]" to="/legal/privacy">{isEn ? "Privacy Policy" : "隐私政策"}</Link>
+          <Link className="hover:text-[var(--hero-ink)]" to="/legal/terms">{isEn ? "Terms of Service" : "用户协议"}</Link>
+          <Link className="hover:text-[var(--hero-ink)]" to="/legal/service-rules">{isEn ? "Acceptable Use" : "服务使用规范"}</Link>
+          <Link className="hover:text-[var(--hero-ink)]" to="/legal/consumer">{isEn ? "Pricing & Refund Policy" : "会员服务与退款规则"}</Link>
         </nav>
 
         <article className="mt-8 space-y-9">
@@ -251,8 +340,23 @@ export function LegalPage() {
         </article>
 
         <aside className="mt-10 rounded-[14px] border border-[var(--hero-border)] bg-[var(--hero-surface)] p-5 text-[13px] leading-6 text-[var(--hero-muted)]">
-          如需咨询、投诉、退款或申请注销账号，请添加官方微信：
-          <strong className="ml-1 font-medium text-[var(--hero-ink)]">{supportWechat}</strong>。
+          {isEn ? (
+            <>
+              For billing inquiries, refund requests, or account support, email us at{" "}
+              <a className="font-medium text-[var(--hero-ink)] underline underline-offset-2" href={`mailto:${supportEmail}`}>
+                {supportEmail}
+              </a>{" "}
+              (or WeChat: <strong className="font-medium text-[var(--hero-ink)]">{supportWechat}</strong>).
+            </>
+          ) : (
+            <>
+              如需咨询、投诉、退款或申请注销账号，请发送邮件至{" "}
+              <a className="font-medium text-[var(--hero-ink)] underline underline-offset-2" href={`mailto:${supportEmail}`}>
+                {supportEmail}
+              </a>{" "}
+              或添加官方微信：<strong className="font-medium text-[var(--hero-ink)]">{supportWechat}</strong>。
+            </>
+          )}
         </aside>
       </main>
       <Footer />

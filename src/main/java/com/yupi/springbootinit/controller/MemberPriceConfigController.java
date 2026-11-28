@@ -6,6 +6,7 @@ import com.yupi.springbootinit.annotation.OperationLog;
 import com.yupi.springbootinit.common.BaseResponse;
 import com.yupi.springbootinit.common.ErrorCode;
 import com.yupi.springbootinit.common.ResultUtils;
+import com.yupi.springbootinit.config.CreemProperties;
 import com.yupi.springbootinit.constant.UserConstant;
 import com.yupi.springbootinit.exception.BusinessException;
 import com.yupi.springbootinit.exception.ThrowUtils;
@@ -33,6 +34,9 @@ public class MemberPriceConfigController {
 
     @Resource
     private MemberPriceConfigService memberPriceConfigService;
+
+    @Resource
+    private CreemProperties creemProperties;
 
     @GetMapping("/plans")
     public BaseResponse<List<MemberPriceConfig>> listEnabledPlans() {
@@ -110,6 +114,14 @@ public class MemberPriceConfigController {
                 .eq("isDelete", 0);
         query.eq(enabledOnly, "status", 1);
         List<MemberPriceConfig> configs = memberPriceConfigService.list(query);
+        for (MemberPriceConfig item : configs) {
+            MemberPlanTypeEnum planType = MemberPlanTypeEnum.getEnumByValue(item.getPlanType());
+            if (planType != null && creemProperties != null) {
+                item.setUsdPrice(creemProperties.getUsdPriceForPlan(planType));
+                item.setCreemProductId(creemProperties.getProductIdForPlan(planType));
+                item.setCreemEnabled(creemProperties.isConfigured());
+            }
+        }
         configs.sort(Comparator.comparingInt(item -> planOrder(item.getPlanType())));
         return configs;
     }

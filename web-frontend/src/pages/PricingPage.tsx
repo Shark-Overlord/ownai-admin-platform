@@ -1,62 +1,128 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import * as DialogPrimitive from "@radix-ui/react-dialog";
 import { motion } from "framer-motion";
-import { Check, CheckCircle2, Copy, LoaderCircle, MessageCircle, X } from "lucide-react";
+import { Check, CheckCircle2, Copy, CreditCard, Globe, LoaderCircle, Mail, MessageCircle, X } from "lucide-react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { Navbar } from "@/components/home/Navbar";
 import { Footer } from "@/components/home/Footer";
+import { contactContent } from "@/data/contact";
 import { openAlipayCheckoutWindow, submitAlipayPaymentForm } from "@/lib/alipay-checkout";
 import {
   getAuthSessionEventName,
   getPersistedAuthToken,
   getPersistedLoginUser,
 } from "@/lib/auth-session";
-import { createMemberAlipayPayment, listMemberPricePlans } from "@/lib/member";
+import { usePreferredLocale, type AppLocale } from "@/lib/locale";
+import { createMemberPayment, listMemberPricePlans } from "@/lib/member";
 import { clearMemberReturnPath, normalizeMemberReturnPath, persistMemberReturnPath } from "@/lib/member-return";
 import { easeOutExpo, revealVariants, staggerContainer } from "@/lib/motion";
 import { getCurrentLoginUser } from "@/lib/profile";
 import type { MemberPriceConfigPlan } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
-const PLAN_COPY = {
-  month: {
-    name: "月费会员",
-    billing: "一次性开通，30 天有效，不自动续费",
-    description: "适合短期冲刺交付项目、选型组件库的开发者，30 天全站资源畅享。",
-    tone: "standard",
-    features: [
-      "解锁全站会员专享 Prompt 完整提示词与解构说明",
-      "商业级高阶组件、落地页与 Shader 完整源码包下载",
-      "访问持续更新的前端设计资产与高清视频背景",
-      "单月随用随走，一次性支付无任何自动续费风险",
-    ],
+type PaymentCurrency = "CNY" | "USD";
+
+const DEFAULT_USD_PRICES: Record<MemberPriceConfigPlan["planType"], number> = {
+  month: 9,
+  year: 39,
+  lifetime: 79,
+};
+
+const PLAN_COPY: Record<
+  AppLocale,
+  Record<
+    MemberPriceConfigPlan["planType"],
+    {
+      name: string;
+      billing: string;
+      description: string;
+      tone: "standard" | "recommended" | "professional";
+      features: readonly string[];
+      originalPriceLabel?: string;
+    }
+  >
+> = {
+  "zh-CN": {
+    month: {
+      name: "月费会员",
+      billing: "一次性开通，30 天有效，不自动续费",
+      description: "适合短期冲刺交付项目、选型组件库的开发者，30 天全站资源畅享。",
+      tone: "standard",
+      features: [
+        "解锁全站会员专享 Prompt 完整提示词与解构说明",
+        "商业级高阶组件、落地页与 Shader 完整源码包下载",
+        "访问持续更新的前端设计资产与高清视频背景",
+        "单月随用随走，一次性支付无任何自动续费风险",
+      ],
+    },
+    year: {
+      name: "年费会员",
+      billing: "一次性开通，365 天有效，不自动续费",
+      description: "专为独立开发者与前端工程师打造，365 天持续同步最新商业级 UI 资产。",
+      tone: "recommended",
+      features: [
+        "包含月费会员全部全站源码与提示词下载特权",
+        "解锁 OwnAI Design 官方 MCP 插件全年源码级检索接入",
+        "全年每周上新组件、Shader 与提示词第一时间优先体验",
+        "折合每天仅需 ¥0.35，高性价比主力之选",
+      ],
+    },
+    lifetime: {
+      name: "永久会员",
+      billing: "一次性开通，永久有效",
+      description: "一次买断终身受益，锁定未来全部资产更新，加入核心会员专属微信群。",
+      tone: "professional",
+      originalPriceLabel: "原价 ¥598",
+      features: [
+        "终身免费下载全站现存及未来新增全部源码资产",
+        "终身解锁 OwnAI Design 插件全库检索与源码接入（不含第三方大模型算力消耗）",
+        "加入【OwnAI 核心会员专属微信群】（资源互通、前沿同步）",
+        "新组件与提示词许愿池投票及优先体验权",
+        "一次买断永久有效，彻底告别后续任何续费支出",
+      ],
+    },
   },
-  year: {
-    name: "年费会员",
-    billing: "一次性开通，365 天有效，不自动续费",
-    description: "专为独立开发者与前端工程师打造，365 天持续同步最新商业级 UI 资产。",
-    tone: "recommended",
-    features: [
-      "包含月费会员全部全站源码与提示词下载特权",
-      "解锁 OwnAI Design 官方 MCP 插件全年源码级检索接入",
-      "全年每周上新组件、Shader 与提示词第一时间优先体验",
-      "折合每天仅需 ¥0.35，高性价比主力之选",
-    ],
+  "en-US": {
+    month: {
+      name: "30-Day Pass",
+      billing: "One-time payment · 30 days full access · No auto-renewal",
+      description: "Built for developers shipping a sprint or evaluating production UI & shader references.",
+      tone: "standard",
+      features: [
+        "Unlock all 920+ full UI prompts & structural deconstructions",
+        "Download runnable React/HTML/Shader source code bundles",
+        "Access curated HD loopable video backgrounds & visual assets",
+        "Pay once for 30 days — zero recurring subscription risk",
+      ],
+    },
+    year: {
+      name: "1-Year Pass",
+      billing: "One-time payment · 365 days full access · No auto-renewal",
+      description: "Ideal for indie makers, agencies, and frontend engineers building all year round.",
+      tone: "recommended",
+      features: [
+        "Everything in 30-Day Pass with 365 days of unlimited downloads",
+        "Full-year access to the official OwnAI Design MCP plugin for Cursor & Claude",
+        "Instant access to weekly new landing pages, components & GLSL shaders",
+        "Commercial license for unlimited personal & client projects",
+      ],
+    },
+    lifetime: {
+      name: "Lifetime Access",
+      billing: "Pay once · Unlimited access forever",
+      description: "Lock in lifetime access to every existing and future OwnAI asset with a single payment.",
+      tone: "professional",
+      originalPriceLabel: "$199",
+      features: [
+        "Lifetime unlimited downloads of all current & future source code bundles",
+        "Lifetime OwnAI Design MCP plugin repository & code retrieval access",
+        "Priority component wishlist voting & early access to new drops",
+        "Direct member community & priority email support",
+        "One-time buyout — never pay another renewal fee again",
+      ],
+    },
   },
-  lifetime: {
-    name: "永久会员",
-    billing: "一次性开通，永久有效",
-    description: "一次买断终身受益，锁定未来全部资产更新，加入核心会员专属微信群。",
-    tone: "professional",
-    features: [
-      "终身免费下载全站现存及未来新增全部源码资产",
-      "终身解锁 OwnAI Design 插件全库检索与源码接入（不含第三方大模型算力消耗）",
-      "加入【OwnAI 核心会员专属微信群】（资源互通、前沿同步）",
-      "新组件与提示词许愿池投票及优先体验权",
-      "一次买断永久有效，彻底告别后续任何续费支出",
-    ],
-  },
-} as const;
+};
 
 function formatPrice(value?: number | null) {
   return Number(value || 0).toFixed(2).replace(/\.00$/, "");
@@ -69,24 +135,46 @@ function createPaymentRequestId() {
 
 const PLAN_RANK = { month: 1, year: 2, lifetime: 3 } as const;
 
-function PricingCard({ plan, activePlanType, creatingPlanType, onPurchase }: {
+function PricingCard({
+  plan,
+  locale,
+  currency,
+  activePlanType,
+  creatingPlanType,
+  onPurchase,
+}: {
   plan: MemberPriceConfigPlan;
+  locale: AppLocale;
+  currency: PaymentCurrency;
   activePlanType: MemberPriceConfigPlan["planType"] | null;
   creatingPlanType: MemberPriceConfigPlan["planType"] | null;
   onPurchase: (planType: MemberPriceConfigPlan["planType"]) => void;
 }) {
-  const copy = PLAN_COPY[plan.planType];
+  const isEn = locale === "en-US";
+  const isUsd = currency === "USD";
+  const copy = PLAN_COPY[locale][plan.planType];
   const isGradientPlan = copy.tone === "professional";
   const creating = creatingPlanType === plan.planType;
   const isCurrentPlan = activePlanType === plan.planType;
   const isDowngrade = activePlanType !== null && PLAN_RANK[plan.planType] < PLAN_RANK[activePlanType];
   const isLifetimeActive = activePlanType === "lifetime";
   const disabled = creatingPlanType !== null || isDowngrade || isLifetimeActive;
-  const features = copy.features;
+
+  const usdAmount = plan.usdPrice ?? DEFAULT_USD_PRICES[plan.planType];
+  const displayAmount = isUsd ? formatPrice(usdAmount) : formatPrice(plan.cashPrice);
+
   const buttonLabel = isCurrentPlan
-    ? plan.planType === "lifetime" ? "永久会员已生效" : "续费当前套餐"
-    : isDowngrade ? "有效期内不可降级"
-      : activePlanType ? "升级套餐" : "支付宝购买";
+    ? plan.planType === "lifetime"
+      ? (isEn ? "Lifetime Active" : "永久会员已生效")
+      : (isEn ? "Extend Current Pass" : "续费当前套餐")
+    : isDowngrade
+      ? (isEn ? "Included in Current Pass" : "有效期内不可降级")
+      : activePlanType
+        ? (isEn ? "Upgrade Pass" : "升级套餐")
+        : isUsd
+          ? (isEn ? "Pay with Card / Apple Pay" : "国际卡 / Apple Pay 支付")
+          : (isEn ? "Pay with Alipay (CNY)" : "支付宝购买");
+
   return (
     <motion.article
       data-tone={copy.tone}
@@ -97,21 +185,21 @@ function PricingCard({ plan, activePlanType, creatingPlanType, onPurchase }: {
       className="pricing-plan-card relative flex h-full flex-col rounded-[20px] px-6 py-7"
     >
       <div className="min-h-[92px]">
-        <div className="flex items-center gap-2.5">
+        <div className="flex flex-wrap items-center gap-2.5">
           <h3 className="font-display text-[1.45rem] font-semibold text-[var(--plan-text)]">{copy.name}</h3>
           {plan.planType === "year" ? (
             <span className="pricing-plan-badge inline-flex h-6 items-center rounded-full px-2.5 text-[12px] font-semibold">
-              推荐
+              {isEn ? "Popular" : "推荐"}
             </span>
           ) : null}
           {plan.planType === "lifetime" ? (
             <span className="inline-flex h-6 items-center rounded-full border border-amber-500/40 bg-amber-500/15 px-2.5 text-[12px] font-semibold text-amber-300 shadow-[0_0_12px_rgba(245,158,11,0.18)]">
-              早鸟特惠
+              {isEn ? "Early Bird" : "早鸟特惠"}
             </span>
           ) : null}
           {isCurrentPlan ? (
             <span className="inline-flex h-6 items-center rounded-full border border-[var(--plan-divider)] px-2.5 text-[12px] font-semibold">
-              当前套餐
+              {isEn ? "Current" : "当前套餐"}
             </span>
           ) : null}
         </div>
@@ -119,13 +207,18 @@ function PricingCard({ plan, activePlanType, creatingPlanType, onPurchase }: {
       </div>
       <div className="my-6 border-t border-dashed border-[var(--plan-divider)]" />
       <div className="flex items-end gap-2">
+        {isUsd ? (
+          <span className="pb-1.5 text-[22px] font-semibold text-[var(--plan-text)]">$</span>
+        ) : null}
         <span className="pricing-plan-price font-display text-[3.3rem] font-semibold leading-none text-[var(--plan-text)]">
-          {formatPrice(plan.cashPrice)}
+          {displayAmount}
         </span>
-        <span className="pb-1 text-[18px] font-semibold text-[var(--plan-text)]">元</span>
+        <span className="pb-1 text-[16px] font-semibold text-[var(--plan-text)]">
+          {isUsd ? "USD" : "元"}
+        </span>
         {plan.planType === "lifetime" ? (
           <span className="pb-1 text-[15px] font-medium text-[var(--plan-muted)] line-through decoration-white/40">
-            原价 ¥598
+            {isUsd ? "$199" : "原价 ¥598"}
           </span>
         ) : null}
       </div>
@@ -135,14 +228,21 @@ function PricingCard({ plan, activePlanType, creatingPlanType, onPurchase }: {
         disabled={disabled}
         onClick={() => onPurchase(plan.planType)}
         className={cn(
-          "pricing-plan-button mt-6 inline-flex h-10 w-full items-center justify-center rounded-[8px] px-4 text-[14px] font-semibold disabled:cursor-wait disabled:opacity-60",
+          "pricing-plan-button mt-6 inline-flex h-10 w-full items-center justify-center gap-1.5 rounded-[8px] px-4 text-[14px] font-semibold disabled:cursor-wait disabled:opacity-60",
           isGradientPlan && "pricing-plan-button-gradient",
         )}
       >
-        {creating ? <LoaderCircle className="h-4 w-4 animate-spin" /> : buttonLabel}
+        {creating ? (
+          <LoaderCircle className="h-4 w-4 animate-spin" />
+        ) : (
+          <>
+            {isUsd && !isCurrentPlan && !isDowngrade ? <CreditCard className="h-4 w-4" /> : null}
+            <span>{buttonLabel}</span>
+          </>
+        )}
       </button>
       <ul className="mt-7 flex flex-col gap-3">
-        {features.map((feature) => (
+        {copy.features.map((feature) => (
           <li key={feature} className="flex items-start gap-2.5 text-[14px] leading-6 text-[var(--plan-muted)]">
             <Check className="mt-1 h-3.5 w-3.5 shrink-0 text-[var(--plan-text)]" strokeWidth={2.2} />
             <span>{feature}</span>
@@ -155,9 +255,15 @@ function PricingCard({ plan, activePlanType, creatingPlanType, onPurchase }: {
 
 export function PricingPage() {
   const navigate = useNavigate();
+  const { locale } = usePreferredLocale();
+  const isEn = locale === "en-US";
   const [searchParams] = useSearchParams();
   const memberReturnPath = normalizeMemberReturnPath(searchParams.get("returnTo"));
   const [plans, setPlans] = useState<MemberPriceConfigPlan[]>([]);
+  const [currency, setCurrency] = useState<PaymentCurrency>(() =>
+    locale === "en-US" ? "USD" : "CNY",
+  );
+  const [currencyManuallySet, setCurrencyManuallySet] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [creatingPlanType, setCreatingPlanType] = useState<MemberPriceConfigPlan["planType"] | null>(null);
@@ -165,8 +271,15 @@ export function PricingPage() {
   const [loginUser, setLoginUser] = useState(() => getPersistedLoginUser());
   const [supportOpen, setSupportOpen] = useState(false);
   const [wechatCopied, setWechatCopied] = useState(false);
+  const [emailCopied, setEmailCopied] = useState(false);
   const [pendingPurchaseType, setPendingPurchaseType] = useState<MemberPriceConfigPlan["planType"] | null>(null);
   const [purchaseRulesAccepted, setPurchaseRulesAccepted] = useState(false);
+
+  useEffect(() => {
+    if (!currencyManuallySet) {
+      setCurrency(locale === "en-US" ? "USD" : "CNY");
+    }
+  }, [currencyManuallySet, locale]);
 
   useEffect(() => {
     if (memberReturnPath) persistMemberReturnPath(memberReturnPath);
@@ -174,9 +287,15 @@ export function PricingPage() {
   }, [memberReturnPath]);
 
   const handleCopyWechat = async () => {
-    await navigator.clipboard.writeText("xh1092968780");
+    await navigator.clipboard.writeText(contactContent.wechat);
     setWechatCopied(true);
     window.setTimeout(() => setWechatCopied(false), 1800);
+  };
+
+  const handleCopyEmail = async () => {
+    await navigator.clipboard.writeText(contactContent.email);
+    setEmailCopied(true);
+    window.setTimeout(() => setEmailCopied(false), 1800);
   };
 
   useEffect(() => {
@@ -189,7 +308,7 @@ export function PricingPage() {
       })
       .catch((loadError: unknown) => {
         if (!controller.signal.aborted) {
-          setError(loadError instanceof Error ? loadError.message : "套餐加载失败");
+          setError(loadError instanceof Error ? loadError.message : (isEn ? "Failed to load membership plans" : "套餐加载失败"));
         }
       })
       .finally(() => {
@@ -198,7 +317,7 @@ export function PricingPage() {
         }
       });
     return () => controller.abort();
-  }, []);
+  }, [isEn]);
 
   useEffect(() => {
     if (!getPersistedAuthToken()) {
@@ -250,21 +369,24 @@ export function PricingPage() {
       navigate("/auth/login", { state: { redirectTo } });
       return;
     }
-    const checkoutWindow = openAlipayCheckoutWindow();
-    if (!checkoutWindow) {
-      setError("支付窗口被浏览器拦截，请允许本站打开新窗口后重试");
+
+    const channel = currency === "USD" ? "creem" : "alipay";
+    const checkoutWindow = channel === "alipay" ? openAlipayCheckoutWindow() : null;
+    if (channel === "alipay" && !checkoutWindow) {
+      setError(isEn ? "Popup blocked by browser. Please allow popups and try again." : "支付窗口被浏览器拦截，请允许本站打开新窗口后重试");
       return;
     }
+
     setError("");
     paymentInFlight.current = true;
     setCreatingPlanType(planType);
-    const requestKey = `ownai:alipay:checkout:${planType}`;
+    const requestKey = `ownai:${channel}:checkout:${planType}`;
     try {
       let requestId = sessionStorage.getItem(requestKey) ?? createPaymentRequestId();
       sessionStorage.setItem(requestKey, requestId);
-      let checkout: Awaited<ReturnType<typeof createMemberAlipayPayment>>;
+      let checkout: Awaited<ReturnType<typeof createMemberPayment>>;
       try {
-        checkout = await createMemberAlipayPayment(planType, requestId);
+        checkout = await createMemberPayment(planType, requestId, channel);
       } catch (paymentError) {
         const message = paymentError instanceof Error ? paymentError.message : "";
         if (!/payment request has (?:already finished|expired)/i.test(message)) {
@@ -272,18 +394,33 @@ export function PricingPage() {
         }
         requestId = createPaymentRequestId();
         sessionStorage.setItem(requestKey, requestId);
-        checkout = await createMemberAlipayPayment(planType, requestId);
+        checkout = await createMemberPayment(planType, requestId, channel);
       }
       sessionStorage.setItem(`ownai:alipay:order:${checkout.orderNo}`, requestKey);
-      submitAlipayPaymentForm(checkout.paymentFormHtml, checkoutWindow.name);
+
+      if (channel === "creem") {
+        if (!checkout.checkoutUrl) {
+          throw new Error(isEn ? "Missing checkout redirect URL" : "未获取到收银台链接");
+        }
+        window.location.assign(checkout.checkoutUrl);
+        return;
+      }
+
+      if (checkoutWindow && checkout.paymentFormHtml) {
+        submitAlipayPaymentForm(checkout.paymentFormHtml, checkoutWindow.name);
+      }
     } catch (paymentError) {
-      checkoutWindow.window.close();
+      checkoutWindow?.window.close();
       const message = paymentError instanceof Error ? paymentError.message : "";
       if (/unfinished membership order exists/i.test(message)) {
         const orderNo = message.match(/MEM\d+/)?.[0];
-        setError(`当前存在待支付订单${orderNo ? ` ${orderNo}` : ""}，请先在我的社区的订单页继续支付或取消`);
+        setError(
+          isEn
+            ? `An unfinished order${orderNo ? ` (${orderNo})` : ""} exists. Please complete or cancel it from Profile → Orders first.`
+            : `当前存在待支付订单${orderNo ? ` ${orderNo}` : ""}，请先在我的社区的订单页继续支付或取消`,
+        );
       } else {
-        setError(message || "创建支付宝订单失败，请稍后重试");
+        setError(message || (isEn ? "Unable to start checkout. Please try again shortly." : "创建支付订单失败，请稍后重试"));
       }
     } finally {
       paymentInFlight.current = false;
@@ -308,12 +445,51 @@ export function PricingPage() {
       <Navbar />
       <main className="relative z-10 px-4 pb-14 pt-12 sm:px-6 lg:px-8">
         <motion.section className="mx-auto w-full max-w-[1180px]" initial="hidden" animate="visible" variants={staggerContainer}>
-          <motion.div variants={revealVariants} className="mx-auto max-w-[720px] text-center">
-            <h1 className="font-display text-[clamp(1.9rem,3.6vw,3.1rem)] font-semibold leading-tight">开通 OwnAI 会员，全站资产无限畅享</h1>
-            <p className="mx-auto mt-4 max-w-[620px] text-[14px] leading-7 text-[var(--hero-muted)]">
-              解锁全站商业级高阶组件源码、Shader 动态背景、VibeCoding 实战提示词与专属设计插件，告别重复造轮子。
+          <motion.div variants={revealVariants} className="mx-auto max-w-[760px] text-center">
+            <h1 className="font-display text-[clamp(1.9rem,3.6vw,3.1rem)] font-semibold leading-tight">
+              {isEn ? "Unlock All OwnAI Pro Design Assets" : "开通 OwnAI 会员，全站资产无限畅享"}
+            </h1>
+            <p className="mx-auto mt-4 max-w-[640px] text-[14px] leading-7 text-[var(--hero-muted)]">
+              {isEn
+                ? "Instant access to 920+ production-ready frontend UI components, interactive GLSL shaders, VibeCoding prompts, downloadable source archives, and official MCP integration."
+                : "解锁全站商业级高阶组件源码、Shader 动态背景、VibeCoding 实战提示词与专属设计插件，告别重复造轮子。"}
             </p>
+
+            <div className="mt-6 inline-flex items-center gap-1 rounded-full border border-[var(--hero-border)] bg-[var(--hero-surface)] p-1 shadow-sm" role="group" aria-label={isEn ? "Payment currency" : "选择支付币种"}>
+              <button
+                type="button"
+                onClick={() => {
+                  setCurrencyManuallySet(true);
+                  setCurrency("USD");
+                }}
+                className={cn(
+                  "inline-flex h-8 items-center gap-1.5 rounded-full px-3.5 text-[12px] font-semibold transition-colors",
+                  currency === "USD"
+                    ? "bg-[var(--hero-ink)] text-[var(--hero-bg)]"
+                    : "text-[var(--hero-muted)] hover:text-[var(--hero-ink)]",
+                )}
+              >
+                <Globe className="h-3.5 w-3.5" />
+                <span>USD $ · Card / Apple Pay</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setCurrencyManuallySet(true);
+                  setCurrency("CNY");
+                }}
+                className={cn(
+                  "inline-flex h-8 items-center gap-1.5 rounded-full px-3.5 text-[12px] font-semibold transition-colors",
+                  currency === "CNY"
+                    ? "bg-[var(--hero-ink)] text-[var(--hero-bg)]"
+                    : "text-[var(--hero-muted)] hover:text-[var(--hero-ink)]",
+                )}
+              >
+                <span>CNY ¥ · {isEn ? "Alipay" : "支付宝"}</span>
+              </button>
+            </div>
           </motion.div>
+
           {error ? <p role="alert" className="mx-auto mt-6 max-w-[720px] text-center text-[14px] text-red-500">{error}</p> : null}
           {loading ? <div className="mt-14 flex justify-center"><LoaderCircle className="h-5 w-5 animate-spin text-[var(--hero-muted)]" /></div> : null}
           {!loading ? (
@@ -322,6 +498,8 @@ export function PricingPage() {
                 <PricingCard
                   key={plan.id}
                   plan={plan}
+                  locale={locale}
+                  currency={currency}
                   activePlanType={activePlanType}
                   creatingPlanType={creatingPlanType}
                   onPurchase={handlePurchaseIntent}
@@ -329,11 +507,31 @@ export function PricingPage() {
               ))}
             </motion.div>
           ) : null}
-          <p className="mx-auto mt-6 max-w-[760px] text-center text-[12px] leading-6 text-[var(--hero-muted)]">
-            所有会员方案均为一次性支付，不自动续费。支付前请阅读
-            <Link className="mx-1 font-medium text-[var(--hero-ink)] underline underline-offset-4" to="/legal/consumer">《会员服务与退款规则》</Link>
-            和
-            <Link className="ml-1 font-medium text-[var(--hero-ink)] underline underline-offset-4" to="/legal/terms">《用户协议》</Link>。
+          <p className="mx-auto mt-6 max-w-[780px] text-center text-[12px] leading-6 text-[var(--hero-muted)]">
+            {isEn ? (
+              <>
+                All passes are one-time payments with no automatic renewal. Please review our{" "}
+                <Link className="font-medium text-[var(--hero-ink)] underline underline-offset-4" to="/legal/consumer">
+                  Pricing & Refund Policy
+                </Link>{" "}
+                and{" "}
+                <Link className="font-medium text-[var(--hero-ink)] underline underline-offset-4" to="/legal/terms">
+                  Terms of Service
+                </Link>
+                {" "}before checkout. Need help? Contact{" "}
+                <a className="font-medium text-[var(--hero-ink)] underline underline-offset-4" href={`mailto:${contactContent.email}`}>
+                  {contactContent.email}
+                </a>
+                .
+              </>
+            ) : (
+              <>
+                所有会员方案均为一次性支付，不自动续费。支付前请阅读
+                <Link className="mx-1 font-medium text-[var(--hero-ink)] underline underline-offset-4" to="/legal/consumer">《会员服务与退款规则》</Link>
+                和
+                <Link className="ml-1 font-medium text-[var(--hero-ink)] underline underline-offset-4" to="/legal/terms">《用户协议》</Link>。
+              </>
+            )}
           </p>
         </motion.section>
       </main>
@@ -351,24 +549,44 @@ export function PricingPage() {
         <DialogPrimitive.Portal>
           <DialogPrimitive.Overlay className="fixed inset-0 z-[90] bg-black/65 backdrop-blur-[3px]" />
           <DialogPrimitive.Content className="fixed left-1/2 top-1/2 z-[100] w-[calc(100%-32px)] max-w-[460px] -translate-x-1/2 -translate-y-1/2 rounded-[16px] border border-white/10 bg-[#171717] p-5 text-white shadow-[0_24px_70px_rgba(0,0,0,0.48)] focus:outline-none">
-            <DialogPrimitive.Title className="text-[16px] font-semibold">确认购买规则</DialogPrimitive.Title>
+            <DialogPrimitive.Title className="text-[16px] font-semibold">
+              {isEn ? "Confirm Membership Terms" : "确认购买规则"}
+            </DialogPrimitive.Title>
             <DialogPrimitive.Description className="mt-2 text-[13px] leading-6 text-white/62">
-              本次购买为会员服务，一次性支付且不自动续费。
+              {isEn
+                ? "This is a one-time digital membership purchase with no automatic renewal."
+                : "本次购买为会员服务，一次性支付且不自动续费。"}
             </DialogPrimitive.Description>
             <ul className="mt-4 list-disc space-y-2 pl-5 text-[13px] leading-6 text-white/62">
-              <li>支付成功并到账后立即生效；下载源码或复制受保护提示词表示对应数字服务已开始履行。</li>
-              <li>重复付款、未到账、系统错误扣费及依法应退款的情形，可联系官方邮箱申请核查。</li>
-              <li>退款结合实际履行情况处理；发票可凭订单号通过官方邮箱申请。</li>
+              {isEn ? (
+                <>
+                  <li>Access activates immediately upon payment confirmation; downloading source archives or copying gated prompts constitutes digital fulfillment.</li>
+                  <li>Unused passes within 7 days, duplicate charges, or technical billing errors are eligible for a full refund via {contactContent.email}.</li>
+                  <li>USD transactions are securely processed by Creem (supporting cards, Apple Pay & Google Pay).</li>
+                </>
+              ) : (
+                <>
+                  <li>支付成功并到账后立即生效；下载源码或复制受保护提示词表示对应数字服务已开始履行。</li>
+                  <li>重复付款、未到账、系统错误扣费或 7 天内未使用订单，可联系官方邮箱申请核查退款。</li>
+                  <li>退款结合实际履行情况原路退回；发票可凭订单号联系官方邮箱申请。</li>
+                </>
+              )}
             </ul>
             <Link className="mt-3 inline-block text-[12px] font-medium text-white underline underline-offset-4" to="/legal/consumer" target="_blank">
-              查看完整会员服务与退款规则
+              {isEn ? "Read full Pricing & Refund Policy" : "查看完整会员服务与退款规则"}
             </Link>
             <label className="mt-4 flex cursor-pointer items-start gap-2.5 rounded-[10px] border border-white/10 bg-white/[0.045] px-3 py-3">
               <input className="mt-1 h-4 w-4 accent-white" type="checkbox" checked={purchaseRulesAccepted} onChange={(event) => setPurchaseRulesAccepted(event.target.checked)} />
-              <span className="text-[12px] leading-5 text-white/78">我已阅读并同意用户协议及会员服务与退款规则</span>
+              <span className="text-[12px] leading-5 text-white/78">
+                {isEn
+                  ? "I have read and agree to the Terms of Service and Refund Policy"
+                  : "我已阅读并同意用户协议及会员服务与退款规则"}
+              </span>
             </label>
             <div className="mt-4 flex justify-end gap-2.5">
-              <DialogPrimitive.Close className="inline-flex h-9 items-center justify-center rounded-[8px] border border-white/12 px-4 text-[13px] font-medium text-white/72 hover:bg-white/8">取消</DialogPrimitive.Close>
+              <DialogPrimitive.Close className="inline-flex h-9 items-center justify-center rounded-[8px] border border-white/12 px-4 text-[13px] font-medium text-white/72 hover:bg-white/8">
+                {isEn ? "Cancel" : "取消"}
+              </DialogPrimitive.Close>
               <button
                 type="button"
                 disabled={!purchaseRulesAccepted || !pendingPurchaseType}
@@ -381,7 +599,7 @@ export function PricingPage() {
                 }}
                 className="inline-flex h-9 items-center justify-center rounded-[8px] bg-white px-4 text-[13px] font-semibold text-black disabled:cursor-not-allowed disabled:opacity-40"
               >
-                同意并前往支付
+                {isEn ? "Agree & Continue to Checkout" : "同意并前往支付"}
               </button>
             </div>
           </DialogPrimitive.Content>
@@ -392,8 +610,8 @@ export function PricingPage() {
         <DialogPrimitive.Trigger asChild>
           <button
             type="button"
-            aria-label="联系客服"
-            title="联系客服"
+            aria-label={isEn ? "Contact Support" : "联系客服"}
+            title={isEn ? "Contact Support" : "联系客服"}
             className="fixed bottom-6 right-5 z-[60] inline-flex h-12 w-12 items-center justify-center rounded-full border border-white/15 bg-white text-black shadow-[0_12px_30px_rgba(0,0,0,0.28)] transition-[transform,background-color,color] hover:scale-[1.04] hover:bg-[#202124] hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/50 sm:bottom-8 sm:right-8"
           >
             <MessageCircle className="h-5 w-5" />
@@ -401,37 +619,55 @@ export function PricingPage() {
         </DialogPrimitive.Trigger>
         <DialogPrimitive.Portal>
           <DialogPrimitive.Overlay className="fixed inset-0 z-[90] bg-black/65 backdrop-blur-[3px]" />
-          <DialogPrimitive.Content className="fixed left-1/2 top-1/2 z-[100] w-[calc(100%-32px)] max-w-[380px] -translate-x-1/2 -translate-y-1/2 rounded-[16px] border border-white/10 bg-[#171717] p-6 text-white shadow-[0_24px_70px_rgba(0,0,0,0.48)] focus:outline-none">
+          <DialogPrimitive.Content className="fixed left-1/2 top-1/2 z-[100] w-[calc(100%-32px)] max-w-[400px] -translate-x-1/2 -translate-y-1/2 rounded-[16px] border border-white/10 bg-[#171717] p-6 text-white shadow-[0_24px_70px_rgba(0,0,0,0.48)] focus:outline-none">
             <DialogPrimitive.Close asChild>
               <button
                 type="button"
-                aria-label="关闭客服窗口"
+                aria-label={isEn ? "Close support dialog" : "关闭客服窗口"}
                 className="absolute right-4 top-4 inline-flex h-8 w-8 items-center justify-center rounded-full text-white/55 transition-colors hover:bg-white/8 hover:text-white"
               >
                 <X className="h-4 w-4" />
               </button>
             </DialogPrimitive.Close>
             <div className="flex h-10 w-10 items-center justify-center rounded-full bg-white text-black">
-              <MessageCircle className="h-5 w-5" />
+              <Mail className="h-5 w-5" />
             </div>
             <DialogPrimitive.Title className="mt-5 text-[20px] font-semibold">
-              联系站长
+              {isEn ? "Contact OwnAI Support" : "联系站长与客服"}
             </DialogPrimitive.Title>
             <DialogPrimitive.Description className="mt-2 text-[13px] leading-6 text-white/58">
-              遇到支付问题、咨询合作需求，或加微信进入核心会员专属交流群。
+              {isEn
+                ? "Questions about billing, membership access, refunds, or joining the member community? Reach out anytime."
+                : "遇到支付问题、申请售后发票，或加微信进入核心会员专属交流群。"}
             </DialogPrimitive.Description>
+
             <div className="mt-5 flex items-center justify-between gap-3 rounded-[10px] border border-white/10 bg-white/[0.045] px-4 py-3">
+              <div className="min-w-0">
+                <p className="text-[11px] text-white/45">{isEn ? "Support Email" : "官方邮箱"}</p>
+                <p className="mt-1 truncate text-[14px] font-medium text-white">{contactContent.email}</p>
+              </div>
+              <button
+                type="button"
+                onClick={() => void handleCopyEmail()}
+                className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-[8px] bg-white px-3 text-[12px] font-semibold text-black transition-colors hover:bg-white/88"
+              >
+                {emailCopied ? <CheckCircle2 className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
+                {emailCopied ? (isEn ? "Copied" : "已复制") : (isEn ? "Copy" : "复制")}
+              </button>
+            </div>
+
+            <div className="mt-3 flex items-center justify-between gap-3 rounded-[10px] border border-white/10 bg-white/[0.045] px-4 py-3">
               <div>
-                <p className="text-[11px] text-white/45">微信号</p>
-                <p className="mt-1 text-[15px] font-medium text-white">xh1092968780</p>
+                <p className="text-[11px] text-white/45">{isEn ? "Official WeChat (China)" : "微信号"}</p>
+                <p className="mt-1 text-[14px] font-medium text-white">{contactContent.wechat}</p>
               </div>
               <button
                 type="button"
                 onClick={() => void handleCopyWechat()}
-                className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-[8px] bg-white px-3 text-[12px] font-semibold text-black transition-colors hover:bg-white/88"
+                className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-[8px] border border-white/16 px-3 text-[12px] font-semibold text-white transition-colors hover:bg-white/10"
               >
                 {wechatCopied ? <CheckCircle2 className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
-                {wechatCopied ? "已复制" : "复制"}
+                {wechatCopied ? (isEn ? "Copied" : "已复制") : (isEn ? "Copy" : "复制")}
               </button>
             </div>
           </DialogPrimitive.Content>

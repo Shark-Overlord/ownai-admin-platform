@@ -14,27 +14,36 @@ export async function listMemberPricePlans(options?: { signal?: AbortSignal }) {
   return result.data ?? [];
 }
 
-export async function createMemberAlipayPayment(
+export async function createMemberPayment(
   planType: "month" | "year" | "lifetime",
   requestId: string,
+  paymentChannel: "alipay" | "creem" = "alipay",
 ) {
   const result = await postJson<MemberPaymentCreateResult>("/member/payment/create", {
     planType,
     requestId,
+    paymentChannel,
   });
   if (result.code !== 0 || !result.data) {
-    throw new RequestError(result.message || "Unable to create Alipay checkout", { code: result.code });
+    throw new RequestError(result.message || "Unable to create checkout session", { code: result.code });
   }
   return result.data;
 }
 
+export const createMemberAlipayPayment = (
+  planType: "month" | "year" | "lifetime",
+  requestId: string,
+) => createMemberPayment(planType, requestId, "alipay");
+
 export async function resumeMemberAlipayPayment(orderNo: string) {
   const result = await postJson<MemberPaymentCreateResult>("/member/payment/resume", { orderNo });
   if (result.code !== 0 || !result.data) {
-    throw new RequestError(result.message || "Unable to resume Alipay checkout", { code: result.code });
+    throw new RequestError(result.message || "Unable to resume checkout", { code: result.code });
   }
   return result.data;
 }
+
+export const resumeMemberPayment = resumeMemberAlipayPayment;
 
 export async function getMemberAlipayPaymentStatus(orderNo: string, options?: { signal?: AbortSignal }) {
   const result = await getJson<MemberPaymentStatus>("/member/payment/status", {
@@ -53,6 +62,22 @@ export async function getAlipayPaymentResultStatus(
   options?: { signal?: AbortSignal },
 ) {
   const result = await getJson<MemberPaymentStatus>("/payment/alipay/result/status", {
+    ...options,
+    includeAuthToken: false,
+    query: { orderNo, resultToken },
+  });
+  if (result.code !== 0 || !result.data) {
+    throw new RequestError(result.message || "Unable to confirm payment result", { code: result.code });
+  }
+  return result.data;
+}
+
+export async function getCreemPaymentResultStatus(
+  orderNo: string,
+  resultToken: string,
+  options?: { signal?: AbortSignal },
+) {
+  const result = await getJson<MemberPaymentStatus>("/payment/creem/result/status", {
     ...options,
     includeAuthToken: false,
     query: { orderNo, resultToken },

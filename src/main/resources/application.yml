@@ -87,3 +87,17 @@ ownai:
     oauth2:
       client-id: ${OWNAI_MCP_OAUTH2_CLIENT_ID:ownai-workbuddy-client}
       client-secret: ${OWNAI_MCP_OAUTH2_CLIENT_SECRET:}
+
+creem:
+  enabled: ${CREEM_ENABLED:true}
+  base-url: ${CREEM_BASE_URL:https://api.creem.io}
+  api-key: ${CREEM_API_KEY:}
+  webhook-secret: ${CREEM_WEBHOOK_SECRET:}
+  frontend-return-url: ${CREEM_FRONTEND_RETURN_URL:https://ownai.icu/pricing/payment-result}
+  pending-order-timeout-minutes: ${CREEM_PENDING_TIMEOUT_MINUTES:30}
+  month-product-id: ${CREEM_PRODUCT_MONTH:prod_5y7PPZnM6AgC9es8aUXuCg}
+  year-product-id: ${CREEM_PRODUCT_YEAR:prod_6X3Uu9te4gXaFzGdcQSIH9}
+  lifetime-product-id: ${CREEM_PRODUCT_LIFETIME:prod_1IZPVeX48NYWRD9vNCGrEN}
+  month-usd-price: ${CREEM_USD_MONTH:9.00}
+  year-usd-price: ${CREEM_USD_YEAR:39.00}
+  lifetime-usd-price: ${CREEM_USD_LIFETIME:79.00}

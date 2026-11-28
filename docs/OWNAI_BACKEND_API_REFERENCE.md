@@ -166,12 +166,14 @@
 
 | 接口 | 登录 | 功能描述 | 入参 | 出参 |
 |---|---|---|---|---|
-| `GET /member-price-config/plans` | 否 | 前台可购买会员套餐 | 无 | `List<MemberPriceConfigVO>` |
-| `POST /member/payment/create` | 是 | 创建会员或积分充值支付宝订单；客户端使用固定 `requestId` 保证重试幂等 | 会员 `{ planType:"month|year|lifetime", requestId }`；充值 `{ planType:"points", quantity, expectedUnitPrice, expectedPointsPerUnit, requestId }` | `MemberPaymentCreateVO` |
-| `POST /member/payment/resume` | 是 | 继续当前用户已有待支付订单 | `{ orderNo }` | `MemberPaymentCreateVO` |
-| `GET /member/payment/status` | 是 | 查询当前用户支付宝订单状态 | `orderNo` query | `MemberPaymentStatusVO` |
+| `GET /member-price-config/plans` | 否 | 前台可购买会员套餐，含人民币与美元双币种元数据 | 无 | `List<MemberPriceConfig>`，含 `price`（CNY）、`usdPrice`（USD）、`creemProductId`、`creemEnabled` |
+| `POST /member/payment/create` | 是 | 创建会员（支付宝 / Creem 海外支付）或积分充值订单；客户端使用固定 `requestId` 保证重试幂等 | 会员 `{ planType:"month\|year\|lifetime", paymentChannel?:"alipay\|creem", requestId }`；充值 `{ planType:"points", quantity, expectedUnitPrice, expectedPointsPerUnit, requestId }` | `MemberPaymentCreateVO`（`alipay` 返回 `formHtml`；`creem` 返回 `checkoutUrl`） |
+| `POST /member/payment/resume` | 是 | 继续当前用户已有待支付订单（自动按原订单 `paymentChannel` 分发支付宝或 Creem） | `{ orderNo }` | `MemberPaymentCreateVO` |
+| `GET /member/payment/status` | 是 | 查询当前用户会员/充值订单状态（待支付时主动向支付宝或 Creem 对账） | `orderNo` query | `MemberPaymentStatusVO` |
+| `POST /payment/creem/webhook` | 否（验签） | Creem 海外支付异步通知回调，基于原始字节流校验 `creem-signature`（HMAC-SHA256），处理 `checkout.completed` 幂等开通会员并校验 `productId` 防篡改 | Header：`creem-signature`；Body：原始 JSON 字节 | `{ "received": true }`（验签或关键字段失败返回 HTTP 400） |
+| `GET /payment/creem/result/status` | 否（签名令牌） | Creem 支付回跳页免会话状态轮询（校验短期 HMAC `resultToken`） | `orderNo, resultToken` query | `MemberPaymentStatusVO` |
 | `POST /member/order/my/list/page` | 是 | 我的会员订单分页 | `PageRequest` | `Page<MemberOrderVO>` |
-| `POST /member/cancel` | 是 | 用户取消自己的待支付订单 | `{ orderNo }` | `true` |
+| `POST /member/cancel` | 是 | 用户取消自己的待支付订单（若第三方已完成支付则自动补单并拒绝取消） | `{ orderNo }` | `true` |
 | `POST /member/order/list/page` | 管理员 | 后台会员订单分页 | `MemberOrderQueryRequest` | `Page<MemberOrderVO>` |
 | `POST /member/admin/cancel` | 管理员 | 管理员取消待支付订单 | `{ orderNo }` | `true` |
 | `POST /member/grant` | 管理员 | 后台赠送会员 | `{ userId, planType, durationDays, description }` | `MemberOrder` |
@@ -183,7 +185,7 @@
 
 | 接口 | 登录 | 功能描述 | 入参 | 出参 |
 |---|---|---|---|---|
-| `POST /order/create` | 是 | 创建作品积分永久解锁订单；价格由服务端校验 | `{ artworkId, orderType:"points", expectedPointsPrice }` | `ArtworkOrder`；免费或已有权限时可能为 `null` |
+| `POST /order/create` | 是 | 已下线的单作品积分兑换入口（现统一引导开通月费/年费/永久会员；历史 `artwork_access` 永久解锁记录永久保留） | `{ artworkId, orderType:"points", expectedPointsPrice }` | 返回业务拒绝错误 |
 | `POST /order/my/list/page` | 是 | 我的作品订单分页 | `OrderQueryRequest` | `Page<OrderVO>` |
 | `POST /order/cancel` | 是 | 用户取消自己的待处理作品订单 | `{ orderNo }` | `true` |
 | `POST /order/pay/mock` | 是 | 已停用的作品模拟支付入口 | `{ orderNo }` | 返回无权限错误 |

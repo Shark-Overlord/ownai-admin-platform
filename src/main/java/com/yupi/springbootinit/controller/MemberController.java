@@ -20,6 +20,7 @@ import com.yupi.springbootinit.model.vo.member.MemberOrderVO;
 import com.yupi.springbootinit.model.vo.member.MemberPaymentCreateVO;
 import com.yupi.springbootinit.model.vo.member.MemberPaymentStatusVO;
 import com.yupi.springbootinit.service.AlipayMemberPaymentService;
+import com.yupi.springbootinit.service.CreemMemberPaymentService;
 import com.yupi.springbootinit.service.MemberService;
 import com.yupi.springbootinit.service.UserService;
 import io.swagger.annotations.Api;
@@ -47,29 +48,45 @@ public class MemberController {
     @Resource
     private AlipayMemberPaymentService alipayMemberPaymentService;
 
+    @Resource
+    private CreemMemberPaymentService creemMemberPaymentService;
+
     @PostMapping("/payment/create")
-    @OperationLog(module = "member", action = "create_alipay_member_payment")
-    @ApiOperation("Create Alipay membership checkout")
+    @OperationLog(module = "member", action = "create_member_payment")
+    @ApiOperation("Create membership checkout (Alipay or Creem)")
     public BaseResponse<MemberPaymentCreateVO> createAlipayPayment(
             @RequestBody MemberPaymentCreateRequest createRequest, HttpServletRequest request) {
         User loginUser = userService.getLoginUser(request);
+        if (createRequest != null && "creem".equalsIgnoreCase(createRequest.getPaymentChannel())) {
+            return ResultUtils.success(creemMemberPaymentService.createPayment(createRequest, loginUser));
+        }
         return ResultUtils.success(alipayMemberPaymentService.createPayment(createRequest, loginUser));
     }
 
     @PostMapping("/payment/resume")
-    @OperationLog(module = "member", action = "resume_alipay_member_payment")
-    @ApiOperation("Resume an existing pending Alipay membership checkout")
+    @OperationLog(module = "member", action = "resume_member_payment")
+    @ApiOperation("Resume an existing pending membership checkout")
     public BaseResponse<MemberPaymentCreateVO> resumeAlipayPayment(
             @RequestBody MemberPaymentResumeRequest resumeRequest, HttpServletRequest request) {
         User loginUser = userService.getLoginUser(request);
+        if (resumeRequest != null && resumeRequest.getOrderNo() != null) {
+            MemberOrder order = memberService.getOne(new QueryWrapper<MemberOrder>().eq("orderNo", resumeRequest.getOrderNo()));
+            if (order != null && "creem".equals(order.getPaymentChannel())) {
+                return ResultUtils.success(creemMemberPaymentService.resumePayment(resumeRequest, loginUser));
+            }
+        }
         return ResultUtils.success(alipayMemberPaymentService.resumePayment(resumeRequest, loginUser));
     }
 
     @GetMapping("/payment/status")
-    @ApiOperation("Query authenticated user's Alipay membership payment")
+    @ApiOperation("Query authenticated user's membership payment")
     public BaseResponse<MemberPaymentStatusVO> getAlipayPaymentStatus(@RequestParam String orderNo,
             HttpServletRequest request) {
         User loginUser = userService.getLoginUser(request);
+        MemberOrder order = memberService.getOne(new QueryWrapper<MemberOrder>().eq("orderNo", orderNo));
+        if (order != null && "creem".equals(order.getPaymentChannel())) {
+            return ResultUtils.success(creemMemberPaymentService.getPaymentStatus(orderNo, loginUser));
+        }
         return ResultUtils.success(alipayMemberPaymentService.getPaymentStatus(orderNo, loginUser));
     }
 
@@ -84,6 +101,9 @@ public class MemberController {
         MemberOrder order = memberService.getOne(new QueryWrapper<MemberOrder>().eq("orderNo", cancelRequest.getOrderNo()));
         if (order != null && "alipay".equals(order.getPaymentChannel())) {
             return ResultUtils.success(alipayMemberPaymentService.cancelPayment(cancelRequest.getOrderNo(), loginUser, false));
+        }
+        if (order != null && "creem".equals(order.getPaymentChannel())) {
+            return ResultUtils.success(creemMemberPaymentService.cancelPayment(cancelRequest.getOrderNo(), loginUser, false));
         }
         return ResultUtils.success(memberService.cancelMemberOrder(cancelRequest.getOrderNo(), loginUser, false));
     }
@@ -100,6 +120,9 @@ public class MemberController {
         MemberOrder order = memberService.getOne(new QueryWrapper<MemberOrder>().eq("orderNo", cancelRequest.getOrderNo()));
         if (order != null && "alipay".equals(order.getPaymentChannel())) {
             return ResultUtils.success(alipayMemberPaymentService.cancelPayment(cancelRequest.getOrderNo(), loginUser, true));
+        }
+        if (order != null && "creem".equals(order.getPaymentChannel())) {
+            return ResultUtils.success(creemMemberPaymentService.cancelPayment(cancelRequest.getOrderNo(), loginUser, true));
         }
         return ResultUtils.success(memberService.cancelMemberOrder(cancelRequest.getOrderNo(), loginUser, true));
     }

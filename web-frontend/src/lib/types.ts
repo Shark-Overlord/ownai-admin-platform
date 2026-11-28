@@ -374,6 +374,9 @@ export interface MemberPriceConfigPlan {
   planType: "month" | "year" | "lifetime";
   pointsPrice?: number | null;
   cashPrice?: number | null;
+  usdPrice?: number | null;
+  creemProductId?: string | null;
+  creemEnabled?: boolean;
   status?: number;
   updateTime?: string;
 }
@@ -382,9 +385,11 @@ export interface MemberPaymentCreateResult {
   expiresAt?: string | null;
   orderNo: string;
   orderStatus: string;
-  paymentChannel: "alipay";
+  paymentChannel: "alipay" | "creem";
   /** Signed Alipay form returned by the server. Submit it with POST; do not treat it as a URL. */
-  paymentFormHtml: string;
+  paymentFormHtml?: string;
+  /** Hosted checkout URL for redirect providers such as Creem. */
+  checkoutUrl?: string;
 }
 
 export interface MemberPaymentStatus {
@@ -398,7 +403,7 @@ export interface MemberPaymentStatus {
   memberExpireTime?: string | null;
   orderNo: string;
   orderStatus: "pending" | "completed" | "cancelled" | "expired" | "failed";
-  paymentChannel: "alipay";
+  paymentChannel: "alipay" | "creem";
 }
 
 export interface MemberOrderQueryRequest {

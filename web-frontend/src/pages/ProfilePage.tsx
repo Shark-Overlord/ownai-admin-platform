@@ -290,7 +290,14 @@ function getPaymentChannelLabel(locale: "en-US" | "zh-CN", paymentChannel?: stri
   if (!paymentChannel) {
     return PROFILE_COPY[locale].notAvailable;
   }
-  if (paymentChannel.toLowerCase() === "stripe") {
+  const normalized = paymentChannel.toLowerCase();
+  if (normalized === "creem") {
+    return locale === "zh-CN" ? "Creem 海外卡" : "Card / Apple Pay";
+  }
+  if (normalized === "alipay") {
+    return locale === "zh-CN" ? "支付宝" : "Alipay";
+  }
+  if (normalized === "stripe") {
     return locale === "zh-CN" ? "历史支付" : "Legacy payment";
   }
   return paymentChannel;
@@ -309,7 +316,11 @@ function getPlanLabel(locale: "en-US" | "zh-CN", planType?: string) {
 }
 
 function canResumeOrder(order: MemberOrder, now = Date.now()) {
-  if (order.orderStatus?.toLowerCase() !== "pending" || order.paymentChannel?.toLowerCase() !== "alipay") {
+  const channel = order.paymentChannel?.toLowerCase();
+  if (
+    order.orderStatus?.toLowerCase() !== "pending" ||
+    (channel !== "alipay" && channel !== "creem")
+  ) {
     return false;
   }
   const expiresAt = order.expiresAt ? new Date(order.expiresAt).getTime() : 0;
@@ -588,18 +599,41 @@ export function ProfilePage() {
     if (!order.orderNo || !canResumeOrder(order)) {
       return;
     }
-    const checkoutWindow = openAlipayCheckoutWindow();
-    if (!checkoutWindow) {
-      setOrdersError("支付窗口被浏览器拦截，请允许本站打开新窗口后重试");
+    const isCreem = order.paymentChannel?.toLowerCase() === "creem";
+    const checkoutWindow = isCreem ? null : openAlipayCheckoutWindow();
+    if (!isCreem && !checkoutWindow) {
+      setOrdersError(
+        locale === "zh-CN"
+          ? "支付窗口被浏览器拦截，请允许本站打开新窗口后重试"
+          : "Checkout window was blocked by your browser. Please allow pop-ups and try again.",
+      );
       return;
     }
     setOrdersError(null);
     setResumingOrderNo(order.orderNo);
     try {
       const checkout = await resumeMemberAlipayPayment(order.orderNo);
+      if (checkout.paymentChannel === "creem" || isCreem) {
+        if (!checkout.checkoutUrl) {
+          throw new Error(
+            locale === "zh-CN"
+              ? "未获取到海外收银台链接，请稍后重试"
+              : "Failed to obtain checkout URL. Please try again.",
+          );
+        }
+        window.location.assign(checkout.checkoutUrl);
+        return;
+      }
+      if (!checkout.paymentFormHtml || !checkoutWindow) {
+        throw new Error(
+          locale === "zh-CN"
+            ? "未获取到支付宝支付表单，请稍后重试"
+            : "Failed to obtain Alipay checkout form. Please try again.",
+        );
+      }
       submitAlipayPaymentForm(checkout.paymentFormHtml, checkoutWindow.name);
     } catch (error) {
-      checkoutWindow.window.close();
+      checkoutWindow?.window.close();
       if (isAuthenticationError(error)) {
         redirectToLogin();
         return;
@@ -891,7 +925,7 @@ export function ProfilePage() {
                                 <span className="block truncate">{order.orderNo || copy.notAvailable}</span>
                               </td>
                               <td className="whitespace-nowrap px-4 py-3 text-[var(--hero-ink)]">{getPlanLabel(locale, order.planType)}{order.orderType === 'point_recharge' && <span className="mt-1 block text-[12px] text-[var(--hero-muted)]">{order.rechargeQuantity} 份 · {order.pointsAmount} 积分</span>}</td>
-                              <td className="whitespace-nowrap px-4 py-3 text-[var(--hero-ink)]">¥{formatAmount(locale, order.orderAmount)}</td>
+                              <td className="whitespace-nowrap px-4 py-3 text-[var(--hero-ink)]">{order.currency?.toUpperCase() === "USD" ? "$" : "¥"}{formatAmount(locale, order.orderAmount)}</td>
                               <td className="whitespace-nowrap px-4 py-3 text-[var(--hero-muted)]">{getPaymentChannelLabel(locale, order.paymentChannel)}</td>
                               <td className="whitespace-nowrap px-4 py-3 text-[var(--hero-muted)]">{formatDateTime(locale, order.createTime)}</td>
                               <td className="whitespace-nowrap px-4 py-3 text-[var(--hero-muted)]">{formatDateTime(locale, order.payTime)}</td>

@@ -39,5 +39,14 @@ public class MemberPriceConfig implements Serializable {
     private Date updateTime;
 
     @TableField(exist = false)
+    private BigDecimal usdPrice;
+
+    @TableField(exist = false)
+    private String creemProductId;
+
+    @TableField(exist = false)
+    private Boolean creemEnabled;
+
+    @TableField(exist = false)
     private static final long serialVersionUID = 1L;
 }

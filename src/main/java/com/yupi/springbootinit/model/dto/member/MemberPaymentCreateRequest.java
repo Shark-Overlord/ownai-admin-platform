@@ -9,6 +9,9 @@ public class MemberPaymentCreateRequest implements Serializable {
     /** month, year, or lifetime */
     private String planType;
 
+    /** alipay (default) or creem */
+    private String paymentChannel;
+
     /** A UUID generated once by the client for retry-safe checkout creation. */
     private String requestId;
 
