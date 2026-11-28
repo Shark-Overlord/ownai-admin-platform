@@ -35,6 +35,13 @@ export function getPreferredLocale(): AppLocale {
   return detectBrowserLocale();
 }
 
+function syncDocumentLang(locale: AppLocale) {
+  if (typeof document === "undefined") {
+    return;
+  }
+  document.documentElement.lang = locale === "en-US" ? "en" : "zh-CN";
+}
+
 export function setPreferredLocale(locale: AppLocale) {
   if (typeof window === "undefined") {
     return;
@@ -44,6 +51,7 @@ export function setPreferredLocale(locale: AppLocale) {
   } catch {
     // Ignore storage errors.
   }
+  syncDocumentLang(locale);
   window.dispatchEvent(new CustomEvent<AppLocale>(LOCALE_EVENT, { detail: locale }));
 }
 
@@ -57,8 +65,14 @@ export function usePreferredLocale() {
   const [locale, setLocale] = useState<AppLocale>(() => getPreferredLocale());
 
   useEffect(() => {
+    syncDocumentLang(locale);
+  }, [locale]);
+
+  useEffect(() => {
     const syncLocale = () => {
-      setLocale(getPreferredLocale());
+      const next = getPreferredLocale();
+      syncDocumentLang(next);
+      setLocale(next);
     };
 
     window.addEventListener("languagechange", syncLocale);

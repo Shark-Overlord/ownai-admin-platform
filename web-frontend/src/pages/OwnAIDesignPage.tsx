@@ -3,6 +3,7 @@ import { Icon } from "@iconify/react";
 import { ArrowRight, Check, MousePointer2 } from "lucide-react";
 import { OwnAIDesignInlineTrial } from "@/components/ownai-design/OwnAIDesignInlineTrial";
 import { useDocumentMeta } from "@/hooks/useDocumentMeta";
+import { usePreferredLocale } from "@/lib/locale";
 
 const demoVideo =
   "https://bead-master-1316504135.cos.ap-guangzhou.myqcloud.com/video_background_source/1/pRbkiu98-8%E6%9C%8822%E6%97%A5%20(2)(1).mp4";
@@ -34,13 +35,20 @@ const faqItems = [
 ] as const;
 
 export function OwnAIDesignPage() {
+  const { locale } = usePreferredLocale();
+  const isEn = locale === "en-US";
   const [trialActive, setTrialActive] = useState(false);
   useDocumentMeta(
-    "OwnAI Design｜复制网页 UI 并生成 Vibe Coding 提示词",
-    "OwnAI Design 是一款面向设计师和前端开发者的浏览器插件，可复制网页组件结构、样式与交互信息，生成适用于 Codex、Claude 和 Cursor 的 UI 复刻提示词。",
+    isEn
+      ? "OwnAI Design — Webpage-to-Prompt Chrome Extension & MCP for Cursor & Claude"
+      : "OwnAI Design｜复制网页 UI 并生成 Vibe Coding 提示词",
+    isEn
+      ? "Browser extension and MCP tool for frontend engineers & designers. Extract webpage DOM structure, Tailwind styles, and interactive states into Cursor, Claude Code, Codex, and Lovable prompts."
+      : "OwnAI Design 是一款面向设计师和前端开发者的浏览器插件，可复制网页组件结构、样式与交互信息，生成适用于 Codex、Claude 和 Cursor 的 UI 复刻提示词。",
     {
       canonical: "https://ownai.icu/ownai-design",
       image: "https://ownai.icu/images/luminous-dark-hero-ribbons.png",
+      ogLocale: isEn ? "en_US" : "zh_CN",
       robots: "index, follow",
       structuredData: {
         "@context": "https://schema.org",
@@ -50,9 +58,16 @@ export function OwnAIDesignPage() {
         applicationSubCategory: "BrowserExtension",
         operatingSystem: "Chrome",
         url: "https://ownai.icu/ownai-design",
-        description: "复制网页组件结构、样式与交互信息，并生成适用于 AI 编程工具的 UI 复刻提示词。",
+        inLanguage: isEn ? "en-US" : "zh-CN",
+        description: isEn
+          ? "Extract webpage UI structure, typography, color tokens, and interaction states into AI coding prompts and MCP workflows."
+          : "复制网页组件结构、样式与交互信息，并生成适用于 AI 编程工具的 UI 复刻提示词。",
         offers: {
-          "@type": "Offer",
+          "@type": "AggregateOffer",
+          lowPrice: isEn ? "9.00" : "29.00",
+          highPrice: isEn ? "79.00" : "298.00",
+          priceCurrency: isEn ? "USD" : "CNY",
+          offerCount: 3,
           url: "https://ownai.icu/pricing",
           availability: "https://schema.org/InStock",
         },

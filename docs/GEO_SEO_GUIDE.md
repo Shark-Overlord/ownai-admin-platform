@@ -26,6 +26,7 @@ Bytespider 等 AI 爬虫基本不执行 JavaScript，只能看到空的 `#root`�
 | `/tutorials` | 注入 | 免费教程书与最新 50 篇免费文章 | CollectionPage + ItemList + BreadcrumbList |
 | `/tutorials/books/:id` | 注入；会员书 `noindex` | 简介、章节与文章链接 | 免费书：Course + BreadcrumbList |
 | `/tutorials/posts/:id` | 注入 | 面包屑、正文、上一篇/下一篇 | Article（含 `dateModified`）+ BreadcrumbList |
+| `/pricing`、`/ownai-design`、`/video-backgrounds`、`/contact`、`/legal/*` | 注入（静态元数据，零 DB 查询） | 双语核心说明与价格/服务摘要 | Product + Offer（`/pricing`）、SoftwareApplication（`/ownai-design`）、ContactPage、WebPage + BreadcrumbList |
 
 规则：
 
@@ -153,8 +154,8 @@ grep -Eo 'GPTBot|OAI-SearchBot|ChatGPT-User|ClaudeBot|Claude-SearchBot|Perplexit
   /www/wwwlogs/ownai.icu.log | sort | uniq -c
 ```
 
-## 4. 未覆盖
+## 4. 未覆盖与 Nginx 扩展说明
 
 - `/artwork/deconstruction/:id` 仍走 `ProtectedRoute`，深度解构内容不对爬虫公开。
-- `/ownai-design`、`/video-backgrounds`、`/pricing`、`/legal/*` 目前只有壳里的首页
-  meta，按需补充到 `SeoContentService`。
+- 如需让 Nginx 也把 `/pricing`、`/ownai-design`、`/video-backgrounds`、`/contact`、`/legal/*` 路由给后端 `/api/seo/render`（后端 `SeoContentService` 已支持），可将上方正则 `location` 扩展为：
+  `location ~ ^/(tutorials(/(posts|books)/[0-9]+)?|frontend-prompts|prompts/[0-9]+|pricing|ownai-design|video-backgrounds|contact|legal/(privacy|terms|service-rules|consumer))/?$`

@@ -5,6 +5,7 @@ import { HomeLandingSections } from "@/components/home/HomeLandingSections";
 import { Navbar } from "@/components/home/Navbar";
 import { Reveal } from "@/components/home/Reveal";
 import { useDocumentMeta } from "@/hooks/useDocumentMeta";
+import { usePreferredLocale } from "@/lib/locale";
 import {
   DEFAULT_HOME_CONTENT,
   getHomeContent,
@@ -12,12 +13,19 @@ import {
 } from "@/lib/home-content";
 
 export function HomePage() {
+  const { locale } = usePreferredLocale();
+  const isEn = locale === "en-US";
   useDocumentMeta(
-    "OwnAI｜800+ 前端设计提示词、UI 源码与 Vibe Coding 资源",
-    "OwnAI 为设计师和开发者提供800+前端页面、组件与交互提示词，包含真实效果封面、会员源码和 Vibe Coding 创作资源。",
+    isEn
+      ? "OwnAI | 920+ Frontend UI Prompts, React/Tailwind Source Code, GLSL Shaders & Cursor MCP"
+      : "OwnAI｜920+ 前端设计提示词、UI 源码、Shader 与 Vibe Coding 资源",
+    isEn
+      ? "Explore 920+ production-ready frontend UI prompts, React/Tailwind component & landing-page source bundles, interactive GLSL shaders, and the OwnAI Design MCP plugin for Cursor & Claude."
+      : "OwnAI 为设计师和开发者提供 920+ 前端页面、组件、GLSL Shader 与交互提示词，包含真实效果封面、可下载源码与 Cursor/Claude MCP 资源。",
     {
       canonical: "https://ownai.icu/",
       image: "https://ownai.icu/images/design-everything-dark-bg.png",
+      ogLocale: isEn ? "en_US" : "zh_CN",
       robots: "index, follow",
       structuredData: {
         "@context": "https://schema.org",
@@ -27,7 +35,7 @@ export function HomePage() {
             "@id": "https://ownai.icu/#website",
             url: "https://ownai.icu/",
             name: "OwnAI",
-            inLanguage: "zh-CN",
+            inLanguage: isEn ? "en-US" : "zh-CN",
             publisher: { "@id": "https://ownai.icu/#organization" },
           },
           {
@@ -36,6 +44,13 @@ export function HomePage() {
             name: "OwnAI",
             url: "https://ownai.icu/",
             logo: "https://ownai.icu/images/ownai-logo.png",
+            email: "xh1092968780@gmail.com",
+            contactPoint: {
+              "@type": "ContactPoint",
+              email: "xh1092968780@gmail.com",
+              contactType: "customer support",
+              availableLanguage: ["English", "Chinese"],
+            },
           },
         ],
       },

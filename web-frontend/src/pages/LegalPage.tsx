@@ -2,6 +2,7 @@ import { Link, Navigate, useParams } from "react-router-dom";
 import { Footer } from "@/components/home/Footer";
 import { Navbar } from "@/components/home/Navbar";
 import { contactContent, legalFooterContent } from "@/data/contact";
+import { useDocumentMeta } from "@/hooks/useDocumentMeta";
 import { usePreferredLocale, type AppLocale } from "@/lib/locale";
 
 type LegalSection = {
@@ -298,6 +299,16 @@ export function LegalPage() {
     "en-US": EN_DOCUMENTS,
   };
   const legalDocument = dict[locale][document];
+
+  useDocumentMeta(
+    legalDocument ? `${legalDocument.title} | OwnAI` : isEn ? "Legal & Policies | OwnAI" : "法律与服务规则｜OwnAI",
+    legalDocument?.summary ?? (isEn ? "OwnAI privacy policy, terms of service, and refund policy." : "OwnAI 隐私政策、用户协议、服务规范与退款规则。"),
+    {
+      canonical: legalDocument ? `https://ownai.icu/legal/${document}` : "https://ownai.icu/legal/privacy",
+      ogLocale: isEn ? "en_US" : "zh_CN",
+      robots: "index, follow",
+    },
+  );
 
   if (!legalDocument) return <Navigate to="/legal/privacy" replace />;
 

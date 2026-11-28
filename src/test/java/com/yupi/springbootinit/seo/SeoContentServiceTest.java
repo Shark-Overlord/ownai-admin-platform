@@ -105,13 +105,32 @@ class SeoContentServiceTest {
 
     @Test
     void unsupportedPathsNeverHitTheDatabase() {
-        assertNull(service.resolve("/pricing"));
+        assertNull(service.resolve("/unknown-route"));
         assertNull(service.resolve("/tutorials/posts/abc"));
         assertNull(service.resolve("tutorials"));
         assertNull(service.resolve("/tutorials/posts/99999999999999999999"), "20 digits never match");
         assertEquals(404, service.resolve("/tutorials/posts/9999999999999999999").getStatus(), "overflows long");
+
+        SeoPage pricing = service.resolve("/pricing");
+        assertNotNull(pricing);
+        assertEquals(200, pricing.getStatus());
+        assertEquals("https://ownai.icu/pricing", pricing.getCanonical());
+        assertTrue(pricing.getJsonLd().contains("\"priceCurrency\":\"USD\""));
+
+        SeoPage design = service.resolve("/ownai-design");
+        assertEquals("https://ownai.icu/ownai-design", design.getCanonical());
+        assertTrue(design.getJsonLd().contains("\"SoftwareApplication\""));
+
+        SeoPage contact = service.resolve("/contact");
+        assertEquals("https://ownai.icu/contact", contact.getCanonical());
+        assertTrue(contact.getBodyHtml().contains("xh1092968780@gmail.com"));
+
+        SeoPage legal = service.resolve("/legal/consumer");
+        assertEquals("https://ownai.icu/legal/consumer", legal.getCanonical());
+
         verify(blogFrontService, never()).getPost(any(), any());
         verify(blogFrontService, never()).listPosts(any(), any());
+        verify(artworkService, never()).getPublicArtworkSnapshot(any());
     }
 
     @Test
@@ -171,6 +190,7 @@ class SeoContentServiceTest {
         SeoPage page = service.resolve("/prompts/6");
 
         assertFalse(page.getBodyHtml().contains("SECRET PROMPT"));
+        assertFalse(page.getBodyHtml().contains("积分永久解锁"));
         assertTrue(page.getBodyHtml().contains("会员内容"));
         assertTrue(page.getBodyHtml().contains("下载源码"));
         assertTrue(page.getJsonLd().contains("\"isAccessibleForFree\":false"));

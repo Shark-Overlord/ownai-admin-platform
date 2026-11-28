@@ -4,14 +4,43 @@ import { Navbar } from "@/components/home/Navbar";
 import { Footer } from "@/components/home/Footer";
 import { contactContent, contactPageCopy } from "@/data/contact";
 import { compactButtonBase, compactButtonPrimary, compactButtonSecondary } from "@/lib/buttonStyles";
+import { useDocumentMeta } from "@/hooks/useDocumentMeta";
 import { usePreferredLocale } from "@/lib/locale";
 import { cn } from "@/lib/utils";
 
 export function ContactPage() {
   const { locale } = usePreferredLocale();
+  const isEn = locale === "en-US";
   const copy = contactPageCopy[locale];
   const [wechatCopied, setWechatCopied] = useState(false);
   const [emailCopied, setEmailCopied] = useState(false);
+
+  useDocumentMeta(
+    isEn ? "Contact Support | OwnAI" : "联系客服与商务支持｜OwnAI",
+    isEn
+      ? `Contact OwnAI support at ${contactContent.email} for billing, membership, refunds, or account inquiries.`
+      : `通过官方邮箱 ${contactContent.email} 或官方微信联系 OwnAI 团队，处理会员、账单、退款与发票支持。`,
+    {
+      canonical: "https://ownai.icu/contact",
+      image: "https://ownai.icu/images/design-everything-dark-bg.png",
+      ogLocale: isEn ? "en_US" : "zh_CN",
+      robots: "index, follow",
+      structuredData: {
+        "@context": "https://schema.org",
+        "@type": "ContactPage",
+        "@id": "https://ownai.icu/contact",
+        url: "https://ownai.icu/contact",
+        name: isEn ? "Contact OwnAI Support" : "联系 OwnAI 支持",
+        inLanguage: isEn ? "en-US" : "zh-CN",
+        mainEntity: {
+          "@type": "Organization",
+          "@id": "https://ownai.icu/#organization",
+          name: "OwnAI",
+          email: contactContent.email,
+        },
+      },
+    },
+  );
 
   useEffect(() => {
     window.scrollTo({ top: 0, behavior: "auto" });

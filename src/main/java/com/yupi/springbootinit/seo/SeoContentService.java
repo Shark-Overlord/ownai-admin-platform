@@ -51,14 +51,14 @@ public class SeoContentService {
 
     static final String SITE = "https://ownai.icu";
     static final String DEFAULT_IMAGE = SITE + "/images/design-everything-dark-bg.png";
-    static final String SITE_TITLE = "OwnAI｜500+ 前端设计提示词、UI 源码与 Vibe Coding 资源";
-    static final String SITE_DESCRIPTION = "OwnAI 为设计师和开发者提供500+前端页面、组件与交互提示词，"
-            + "包含真实效果封面、会员源码和 Vibe Coding 创作资源。";
+    static final String SUPPORT_EMAIL = "xh1092968780@gmail.com";
+    static final String SITE_TITLE = "OwnAI｜920+ 前端 UI 提示词、组件源码、GLSL Shader 与 Cursor MCP 资源";
+    static final String SITE_DESCRIPTION = "OwnAI 提供 920+ 前端页面、组件、GLSL Shader 与交互提示词，包含真实效果封面、可运行 React/Tailwind 源码与 Cursor/Claude MCP 资源。";
     static final String TUTORIALS_TITLE = "OwnAI 系统教程｜前端开发与 Vibe Coding 实战";
     static final String TUTORIALS_DESCRIPTION = "浏览 OwnAI 系统教程、免费文章与章节目录，"
             + "学习前端开发、智能体构建和 Vibe Coding 实战方法。";
-    static final String PROMPTS_TITLE = "前端提示词库｜网页 UI、组件与交互提示词 · OwnAI";
-    static final String PROMPTS_DESCRIPTION = "按页面类型与风格浏览 OwnAI 前端提示词，每条附真实渲染效果；"
+    static final String PROMPTS_TITLE = "前端提示词库｜920+ 网页 UI、组件源码与 GLSL Shader · OwnAI";
+    static final String PROMPTS_DESCRIPTION = "按页面类型与风格浏览 OwnAI 920+ 前端提示词与源码，每条附真实渲染效果；"
             + "免费提示词可直接复制全文，会员提示词可查看效果预览与说明。";
 
     private static final long CATALOG_TTL_MS = 10 * 60 * 1000L;
@@ -88,7 +88,8 @@ public class SeoContentService {
             {"/tutorials", "系统教程", "前端开发、智能体构建和 Vibe Coding 实战教程与免费文章"},
             {"/video-backgrounds", "视频背景库", "可用于网页首屏和落地页的视频背景素材"},
             {"/traffic-tags", "自媒体流量标签", "抖音、小红书、公众号和即刻的 AI 内容流量标签、活动要求与有效期"},
-            {"/pricing", "会员方案", "会员可解锁的提示词、源码范围与权益说明"},
+            {"/pricing", "会员方案 / Pricing", "支持支付宝 CNY（¥29 月费 / ¥128 年费 / ¥298 永久）与 Creem USD（$9 / $39 / $79）一次性通行证"},
+            {"/contact", "联系我们 / Contact Support", "官方邮箱 xh1092968780@gmail.com 与微信客服支持（账单、会员与退款咨询）"},
             {"/codex-reset", "Codex 重置监控", null},
     };
     private static final String[] LEGAL_PATHS = {
@@ -131,6 +132,10 @@ public class SeoContentService {
 
     private static boolean isRenderable(String path) {
         return "/".equals(path) || "/tutorials".equals(path) || "/frontend-prompts".equals(path)
+                || "/pricing".equals(path) || "/ownai-design".equals(path) || "/contact".equals(path)
+                || "/video-backgrounds".equals(path)
+                || "/legal/privacy".equals(path) || "/legal/terms".equals(path)
+                || "/legal/service-rules".equals(path) || "/legal/consumer".equals(path)
                 || POST_PATH.matcher(path).matches() || BOOK_PATH.matcher(path).matches()
                 || PROMPT_PATH.matcher(path).matches();
     }
@@ -144,6 +149,21 @@ public class SeoContentService {
         }
         if ("/frontend-prompts".equals(path)) {
             return promptLibrary();
+        }
+        if ("/pricing".equals(path)) {
+            return pricing();
+        }
+        if ("/ownai-design".equals(path)) {
+            return ownaiDesign();
+        }
+        if ("/video-backgrounds".equals(path)) {
+            return videoBackgrounds();
+        }
+        if ("/contact".equals(path)) {
+            return contactPage();
+        }
+        if (path.startsWith("/legal/")) {
+            return legalPage(path);
         }
         Matcher matcher = POST_PATH.matcher(path);
         if (matcher.matches()) {
@@ -192,10 +212,14 @@ public class SeoContentService {
         Catalog current = catalog();
         StringBuilder text = new StringBuilder("# OwnAI\n\n")
                 .append("> ").append(SITE_DESCRIPTION).append("\n\n")
-                .append("OwnAI（").append(SITE).append("）面向设计师与前端开发者，核心内容是可复用的前端页面、")
-                .append("组件与交互提示词（附真实渲染效果），以及前端开发和 Vibe Coding 系统教程。")
-                .append("免费提示词和免费教程文章可直接阅读全文；会员提示词公开效果预览与说明，")
-                .append("完整提示词、源码与深度解构需开通会员。\n\n")
+                .append("OwnAI (").append(SITE).append(") provides 920+ production-ready frontend UI prompts, ")
+                .append("runnable HTML/React/Tailwind source bundles, interactive GLSL shaders, HD loopable hero video backgrounds, ")
+                .append("and the OwnAI Design Chrome extension & MCP integration for Cursor, Claude Code, and Codex. ")
+                .append("One-time passes (no auto-renewal): USD $9 (30-Day) / $39 (1-Year) / $79 (Lifetime) at ")
+                .append(SITE).append("/pricing (CNY: ¥29 / ¥128 / ¥298). Support: ").append(SUPPORT_EMAIL).append(".\n\n")
+                .append("OwnAI（").append(SITE).append("）同时面向中文设计师与前端开发者，提供前端页面、组件与交互提示词")
+                .append("（附真实渲染效果）以及 Vibe Coding 系统教程。免费提示词与免费文章可免登录阅读全文；")
+                .append("会员内容公开效果预览与摘要，完整提示词与源码需开通通行证。\n\n")
                 .append("## 核心页面\n\n");
         for (String[] page : CORE_PAGES) {
             text.append("- [").append(page[1]).append("](").append(SITE).append(page[0]).append(")");
@@ -224,8 +248,9 @@ public class SeoContentService {
             }
         }
         text.append("\n## Optional\n\n");
-        appendLlmsLink(text, "隐私政策", SITE + "/legal/privacy", null);
-        appendLlmsLink(text, "服务条款", SITE + "/legal/terms", null);
+        appendLlmsLink(text, "隐私政策 / Privacy Policy", SITE + "/legal/privacy", null);
+        appendLlmsLink(text, "用户协议 / Terms of Service", SITE + "/legal/terms", null);
+        appendLlmsLink(text, "会员与退款规则 / Refund Policy", SITE + "/legal/consumer", null);
         appendLlmsLink(text, "站点地图", SITE + "/sitemap.xml", null);
         return text.toString();
     }
@@ -556,7 +581,7 @@ public class SeoContentService {
             if (Integer.valueOf(1).equals(artwork.getIsDeconstructed())) {
                 body.append("并查看深度解构");
             }
-            body.append("；也可以使用积分永久解锁单条提示词。</p><p><a href=\"/pricing\">查看会员方案</a></p></section>");
+            body.append("；支持月费、年费与永久买断通行证。</p><p><a href=\"/pricing\">查看会员方案</a></p></section>");
         }
         body.append("</article><p><a href=\"/frontend-prompts\">浏览更多前端提示词</a></p>");
 
@@ -583,6 +608,158 @@ public class SeoContentService {
         page.setJsonLd(graph(work, breadcrumbLd(crumbs)));
         page.setBodyHtml(body.toString());
         return page;
+    }
+
+    private SeoPage pricing() {
+        String url = SITE + "/pricing";
+        String title = "Pricing — 30-Day, 1-Year & Lifetime Passes ($9 / $39 / $79) | 会员定价 · OwnAI";
+        String desc = "One-time passes with no auto-renewal: USD $9 (30-Day) / $39 (1-Year) / $79 (Lifetime) via card or Apple Pay; CNY ¥29 / ¥128 / ¥298 via Alipay. Instant access to 920+ frontend UI prompts, source code bundles, GLSL shaders, and OwnAI Design MCP.";
+        String image = SITE + "/images/luminous-dark-membership-crystal.png";
+        List<String[]> crumbs = Collections.singletonList(new String[]{"Pricing / 会员方案", url});
+
+        StringBuilder body = new StringBuilder(breadcrumbHtml(crumbs));
+        body.append("<main><h1>OwnAI Membership Pricing (会员定价方案)</h1>")
+                .append("<p>").append(esc(desc)).append("</p>")
+                .append("<ul>")
+                .append("<li><strong>30-Day Pass / 月费会员</strong>: $9.00 USD / ¥29 CNY (One-time · 30 days full access · No auto-renewal)</li>")
+                .append("<li><strong>1-Year Pass / 年费会员</strong>: $39.00 USD / ¥128 CNY (One-time · 365 days full access · Includes OwnAI Design MCP)</li>")
+                .append("<li><strong>Lifetime Access / 永久会员</strong>: $79.00 USD / ¥298 CNY (Pay once · Unlimited access forever)</li>")
+                .append("</ul>")
+                .append("<p>Support: <a href=\"mailto:").append(SUPPORT_EMAIL).append("\">").append(SUPPORT_EMAIL).append("</a> · ")
+                .append("<a href=\"/legal/consumer\">Membership & Refund Policy / 会员与退款规则</a></p></main>");
+
+        Map<String, Object> product = node("Product");
+        product.put("@id", url + "#membership");
+        product.put("name", "OwnAI All-Access Membership Pass");
+        product.put("description", desc);
+        product.put("image", image);
+        Map<String, Object> brand = node("Brand");
+        brand.put("name", "OwnAI");
+        product.put("brand", brand);
+        List<Map<String, Object>> offers = new ArrayList<>();
+        offers.add(usdOffer("30-Day Pass", "9.00", url));
+        offers.add(usdOffer("1-Year Pass", "39.00", url));
+        offers.add(usdOffer("Lifetime Access", "79.00", url));
+        product.put("offers", offers);
+
+        SeoPage page = basePage(title, desc, url, image);
+        page.setJsonLd(graph(product, breadcrumbLd(crumbs)));
+        page.setBodyHtml(body.toString());
+        return page;
+    }
+
+    private SeoPage ownaiDesign() {
+        String url = SITE + "/ownai-design";
+        String title = "OwnAI Design — Webpage-to-Prompt Chrome Extension & MCP | OwnAI";
+        String desc = "Extract webpage component hierarchy, Tailwind/CSS design tokens, and interaction cues into prompts & MCP workflows for Cursor, Claude Code, Codex, and Lovable.";
+        String image = SITE + "/images/luminous-dark-hero-ribbons.png";
+        List<String[]> crumbs = Collections.singletonList(new String[]{"OwnAI Design", url});
+
+        StringBuilder body = new StringBuilder(breadcrumbHtml(crumbs));
+        body.append("<main><h1>OwnAI Design — Chrome Extension & MCP</h1>")
+                .append("<p>").append(esc(desc)).append("</p>")
+                .append("<p><a href=\"/pricing\">View Pricing ($9 / $39 / $79)</a> · <a href=\"/frontend-prompts\">Browse 920+ UI Prompts</a></p></main>");
+
+        Map<String, Object> app = node("SoftwareApplication");
+        app.put("@id", url + "#software");
+        app.put("name", "OwnAI Design");
+        app.put("applicationCategory", "DeveloperApplication");
+        app.put("applicationSubCategory", "BrowserExtension");
+        app.put("operatingSystem", "Chrome");
+        app.put("url", url);
+        app.put("description", desc);
+        Map<String, Object> aggOffer = node("AggregateOffer");
+        aggOffer.put("lowPrice", "9.00");
+        aggOffer.put("highPrice", "79.00");
+        aggOffer.put("priceCurrency", "USD");
+        aggOffer.put("offerCount", 3);
+        aggOffer.put("availability", "https://schema.org/InStock");
+        aggOffer.put("url", SITE + "/pricing");
+        app.put("offers", aggOffer);
+
+        SeoPage page = basePage(title, desc, url, image);
+        page.setJsonLd(graph(app, breadcrumbLd(crumbs)));
+        page.setBodyHtml(body.toString());
+        return page;
+    }
+
+    private SeoPage videoBackgrounds() {
+        String url = SITE + "/video-backgrounds";
+        String title = "HD Loopable Hero Video Backgrounds for Websites | 视频背景库 · OwnAI";
+        String desc = "Curated HD loopable hero video backgrounds and WebGL-style motion loops for SaaS landing pages and AI product showcases.";
+        List<String[]> crumbs = Collections.singletonList(new String[]{"Video Backgrounds / 视频背景库", url});
+        StringBuilder body = new StringBuilder(breadcrumbHtml(crumbs))
+                .append("<main><h1>OwnAI Video Backgrounds</h1><p>").append(esc(desc)).append("</p>")
+                .append("<p><a href=\"/frontend-prompts\">Frontend Prompts</a> · <a href=\"/pricing\">Membership Passes</a></p></main>");
+        SeoPage page = basePage(title, desc, url, DEFAULT_IMAGE);
+        page.setJsonLd(graph(breadcrumbLd(crumbs)));
+        page.setBodyHtml(body.toString());
+        return page;
+    }
+
+    private SeoPage contactPage() {
+        String url = SITE + "/contact";
+        String title = "Contact Support — Billing, Refunds & Partnerships | 联系我们 · OwnAI";
+        String desc = "Contact OwnAI official support at " + SUPPORT_EMAIL + " (or WeChat: xh1092968780) for billing, refunds, invoices, and account requests.";
+        List<String[]> crumbs = Collections.singletonList(new String[]{"Contact / 联系我们", url});
+        StringBuilder body = new StringBuilder(breadcrumbHtml(crumbs))
+                .append("<main><h1>Contact OwnAI Support</h1><p>").append(esc(desc)).append("</p>")
+                .append("<p>Email: <a href=\"mailto:").append(SUPPORT_EMAIL).append("\">").append(SUPPORT_EMAIL).append("</a></p></main>");
+
+        Map<String, Object> contact = node("ContactPage");
+        contact.put("@id", url);
+        contact.put("url", url);
+        contact.put("name", "Contact OwnAI Support");
+        contact.put("mainEntity", organization());
+
+        SeoPage page = basePage(title, desc, url, DEFAULT_IMAGE);
+        page.setJsonLd(graph(contact, breadcrumbLd(crumbs)));
+        page.setBodyHtml(body.toString());
+        return page;
+    }
+
+    private SeoPage legalPage(String path) {
+        String url = SITE + path;
+        String title;
+        String desc;
+        if ("/legal/consumer".equals(path)) {
+            title = "Membership, Pricing & Refund Policy | 会员服务与退款规则 · OwnAI";
+            desc = "One-time prepaid passes ($9 / $39 / $79 USD or ¥29 / ¥128 / ¥298 CNY) with zero auto-renewal, instant digital delivery, and 7-day full refund for unused orders. Support: " + SUPPORT_EMAIL;
+        } else if ("/legal/terms".equals(path)) {
+            title = "Terms of Service | 用户协议 · OwnAI";
+            desc = "Terms governing account registration, commercial use license for downloaded source code and prompts, and acceptable use on OwnAI.";
+        } else if ("/legal/service-rules".equals(path)) {
+            title = "Acceptable Use Policy | 服务使用规范 · OwnAI";
+            desc = "Usage rules prohibiting credential sharing, automated scraping, and unauthorized redistribution of OwnAI source bundles.";
+        } else {
+            title = "Privacy Policy | 隐私政策 · OwnAI";
+            desc = "How OwnAI processes account data and protects payment privacy via Creem (USD) and Alipay (CNY). Contact: " + SUPPORT_EMAIL;
+        }
+        List<String[]> crumbs = Collections.singletonList(new String[]{title, url});
+        StringBuilder body = new StringBuilder(breadcrumbHtml(crumbs))
+                .append("<main><h1>").append(esc(title)).append("</h1><p>").append(esc(desc)).append("</p>")
+                .append("<p>Support: <a href=\"mailto:").append(SUPPORT_EMAIL).append("\">").append(SUPPORT_EMAIL).append("</a></p></main>");
+        Map<String, Object> webPage = node("WebPage");
+        webPage.put("@id", url);
+        webPage.put("url", url);
+        webPage.put("name", title);
+        webPage.put("description", desc);
+        webPage.put("publisher", organization());
+        SeoPage page = basePage(title, desc, url, DEFAULT_IMAGE);
+        page.setJsonLd(graph(webPage, breadcrumbLd(crumbs)));
+        page.setBodyHtml(body.toString());
+        return page;
+    }
+
+    private static Map<String, Object> usdOffer(String name, String price, String url) {
+        Map<String, Object> offer = node("Offer");
+        offer.put("name", name);
+        offer.put("price", price);
+        offer.put("priceCurrency", "USD");
+        offer.put("availability", "https://schema.org/InStock");
+        offer.put("url", url);
+        offer.put("seller", Collections.singletonMap("@id", SITE + "/#organization"));
+        return offer;
     }
 
     private SeoPage fallbackFor(BusinessException e) {
@@ -796,6 +973,7 @@ public class SeoContentService {
         organization.put("name", "OwnAI");
         organization.put("url", SITE + "/");
         organization.put("logo", SITE + "/images/ownai-logo.png");
+        organization.put("email", SUPPORT_EMAIL);
         return organization;
     }
 

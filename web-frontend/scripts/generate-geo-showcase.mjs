@@ -585,7 +585,7 @@ function buildShowcaseHtml(groups, totalCount) {
       </div>
       <h1 class="geo-title">前端精选设计与交互提示词库</h1>
       <p class="geo-desc">
-        面向前端工程师与 UI 设计师的高保真 Prompt 索引库。收录 700+ 款科技落地页、SaaS 管理看板、移动端 App 界面及高频交互原子组件，附带生产级提示词与设计规范，适配 Cursor、Claude、v0 与现代化前端工程。
+        面向前端工程师与 UI 设计师的高保真 Prompt 索引库。收录 920+ 款科技落地页、SaaS 管理看板、移动端 App 界面及高频交互原子组件，附带生产级提示词与设计规范，适配 Cursor、Claude、v0 与现代化前端工程。
       </p>
 
       <div class="geo-spec-grid">
@@ -797,51 +797,17 @@ function buildStructuredData(groups) {
           itemListElement: items,
         },
       },
-      {
-        "@type": "FAQPage",
-        "mainEntity": [
-          {
-            "@type": "Question",
-            "name": "什么是 OwnAI 前端提示词库？",
-            "acceptedAnswer": {
-              "@type": "Answer",
-              "text": "OwnAI 提示词库精选 700+ 款现代前端设计与交互范式，覆盖深色科技落地页、SaaS 管理看板、移动端 App、组件及动效设计。每个作品均提供结构化设计说明与可运行的 Prompt，帮助开发者快速生成生产级页面。"
-            }
-          },
-          {
-            "@type": "Question",
-            "name": "这些提示词支持哪些 AI 工具？",
-            "acceptedAnswer": {
-              "@type": "Answer",
-              "text": "完全适配 Cursor、Claude 3.5 Sonnet、OpenAI Codex、v0.dev、Lovable、Windsurf 等主流代码生成工具与 AI IDE，提示词已针对 Tailwind CSS、React 与现代化前端工程优化。"
-            }
-          },
-          {
-            "@type": "Question",
-            "name": "如何使用这些提示词快速构建页面？",
-            "acceptedAnswer": {
-              "@type": "Answer",
-              "text": "点击任意作品进入详情页，复制提示词并粘贴到 Cursor Composer 或 Claude 对话框中，即可让 AI 依据明确的布局规范、设计色彩与交互状态直接生成高保真代码。"
-            }
-          },
-          {
-            "@type": "Question",
-            "name": "免费用户可以直接获取提示词吗？",
-            "acceptedAnswer": {
-              "@type": "Answer",
-              "text": "可以。平台提供了大量免费公开的高质量作品，支持免登录直接查看和复制完整提示词；进阶的深度解构与全套交互动效可通过开通会员获取。"
-            }
-          }
-        ]
-      }
     ],
   };
 }
 
 function buildLlmsTxt(groups, totalCount) {
-  let md = `# OwnAI 精品前端提示词库 (OwnAI Prompt Library)
+  let md = `# OwnAI — Frontend UI Prompts, Component Source Code & Design MCP (精品前端提示词库)
 
-> OwnAI (https://ownai.icu) 为设计师、工程师与独立创作者提供专业可复用的前端 UI 界面与交互提示词（Prompts）。适配 Cursor、Claude 3.5 Sonnet、Codex、v0 与 Lovable。已收录精品网页与组件 ${totalCount} 款。
+> OwnAI (${siteUrl}) provides ${totalCount}+ production-ready frontend UI prompts, runnable HTML/React/Tailwind source bundles, interactive GLSL shaders, HD loopable hero video backgrounds, and the OwnAI Design Chrome extension & MCP integration for Cursor, Claude Code, Codex, v0, and Lovable.
+
+- One-time passes (no auto-renewal): USD $9 (30-Day) / $39 (1-Year) / $79 (Lifetime) at ${siteUrl}/pricing (CNY: ¥29 / ¥128 / ¥298 via Alipay).
+- Official Support: xh1092968780@gmail.com | ${siteUrl}/contact
 
 ## 页面类型导航
 
@@ -907,9 +873,9 @@ async function main() {
   let outputHtml = templateHtml;
 
   // 1. Title & Description
-  const title = "OwnAI 精品前端提示词库｜网页设计、SaaS看板、落地页与组件提示词";
+  const title = "OwnAI 精品前端提示词库｜920+ 网页设计、SaaS看板、GLSL Shader 与组件提示词";
   const desc =
-    "OwnAI 聚合 700+ 前端界面与交互提示词，涵盖深色科技落地页、SaaS后台看板、移动端界面、创意作品集与高频UI组件。附真实渲染效果与提示词，支持一键复刻。";
+    "OwnAI 聚合 920+ 前端界面与交互提示词，涵盖深色科技落地页、SaaS后台看板、移动端界面、GLSL Shader 与高频UI组件。附真实渲染效果与可运行代码。";
 
   outputHtml = outputHtml.replace(/<title>[\s\S]*?<\/title>/i, `<title>${esc(title)}</title>`);
   outputHtml = outputHtml.replace(

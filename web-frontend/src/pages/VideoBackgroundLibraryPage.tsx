@@ -3,6 +3,8 @@ import { useResourceView } from "@/lib/resource-analytics";
 import * as DialogPrimitive from "@radix-ui/react-dialog";
 import { useCallback, useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
+import { useDocumentMeta } from "@/hooks/useDocumentMeta";
+import { usePreferredLocale } from "@/lib/locale";
 import {
   Clapperboard,
   Download,
@@ -572,6 +574,22 @@ function VideoBackgroundDetail({
 
 export function VideoBackgroundLibraryPage() {
   const navigate = useNavigate();
+  const { locale } = usePreferredLocale();
+  const isEn = locale === "en-US";
+  useDocumentMeta(
+    isEn
+      ? "HD Loopable Hero Video Backgrounds for Websites & Landing Pages | OwnAI"
+      : "高清网站首屏与落地页视频背景库｜OwnAI",
+    isEn
+      ? "Curated watermark-free HD loopable motion and WebGL-style video backgrounds for hero sections, SaaS landing pages, and AI product showcases."
+      : "精选可用于网站首屏、SaaS 落地页与产品展示的高清循环视频背景素材，支持预览与会员无水印源码下载。",
+    {
+      canonical: "https://ownai.icu/video-backgrounds",
+      image: "https://ownai.icu/images/design-everything-dark-bg.png",
+      ogLocale: isEn ? "en_US" : "zh_CN",
+      robots: "index, follow",
+    },
+  );
   const [loginUser, setLoginUser] = useState<PersistedLoginUser | null>(
     () => getPersistedLoginUser() as PersistedLoginUser | null,
   );

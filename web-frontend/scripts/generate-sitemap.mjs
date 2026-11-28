@@ -60,6 +60,7 @@ try {
     `${siteUrl}/video-backgrounds`,
     `${siteUrl}/traffic-tags`,
     `${siteUrl}/pricing`,
+    `${siteUrl}/contact`,
     `${siteUrl}/codex-reset`,
     `${siteUrl}/legal/privacy`,
     `${siteUrl}/legal/terms`,

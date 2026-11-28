@@ -28,6 +28,7 @@ import {
 } from "lucide-react";
 import { Outlet, useLocation, useNavigate, useParams } from "react-router-dom";
 import { useDocumentMeta } from "@/hooks/useDocumentMeta";
+import { usePreferredLocale } from "@/lib/locale";
 import { AuthenticatedUserMenu } from "@/components/home/AuthenticatedUserMenu";
 import { PromptMasonry } from "@/components/frontend-prompts/PromptMasonry";
 import { DeconstructionFavoriteView } from "@/components/favorite/DeconstructionFavoriteView";
@@ -2285,6 +2286,8 @@ export function FrontendPromptLibraryPage() {
   const promptDetailRef = useRef(promptDetail);
   promptDetailRef.current = promptDetail;
   const previousPromptIdRef = useRef(promptId);
+  const { locale } = usePreferredLocale();
+  const isEn = locale === "en-US";
   const routedArtwork =
     promptId && promptDetail?.item.sourceType === "artwork" && promptDetail.item.id === promptId
       ? promptDetail.item
@@ -2292,15 +2295,22 @@ export function FrontendPromptLibraryPage() {
 
   useDocumentMeta(
     routedArtwork
-      ? `${routedArtwork.title} · 前端提示词 · OwnAI`
-      : "前端提示词库｜网页 UI、组件与交互提示词 · OwnAI",
+      ? isEn
+        ? `${routedArtwork.title} — Frontend UI Prompt & Live Preview | OwnAI`
+        : `${routedArtwork.title} · 前端提示词 · OwnAI`
+      : isEn
+        ? "Frontend UI Prompt Library — 920+ Landing Pages, SaaS Dashboards, Components & Shaders | OwnAI"
+        : "前端提示词库｜网页 UI、组件与交互提示词 · OwnAI",
     routedArtwork?.description ||
-      "按页面类型与风格浏览 OwnAI 前端提示词，每条附真实渲染效果；免费提示词可直接复制全文，会员提示词可查看效果预览与说明。",
+      (isEn
+        ? "Browse 920+ production-ready frontend UI prompts, React/Tailwind source bundles, and GLSL shaders for Cursor, Claude Code, and Codex with live visual previews."
+        : "按页面类型与风格浏览 OwnAI 前端提示词，每条附真实渲染效果；免费提示词可直接复制全文，会员提示词可查看效果预览与说明。"),
     {
       canonical: routedArtwork
         ? `https://ownai.icu/prompts/${routedArtwork.id}`
         : "https://ownai.icu/frontend-prompts",
       image: routedArtwork?.image || "https://ownai.icu/images/design-everything-dark-bg.png",
+      ogLocale: isEn ? "en_US" : "zh_CN",
       type: routedArtwork ? "article" : "website",
     },
   );
