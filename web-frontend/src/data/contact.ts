@@ -4,7 +4,7 @@ import type {
   LocalizedText,
 } from "@/lib/types";
 
-export const SUPPORT_EMAIL = "1092968780@qq.com";
+export const SUPPORT_EMAIL = "xh1092968780@gmail.com";
 
 export const contactContent: ContactContent & { email: string } = {
   wechat: "xh1092968780",
