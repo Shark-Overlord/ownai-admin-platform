@@ -2303,8 +2303,8 @@ export function FrontendPromptLibraryPage() {
         : "前端提示词库｜网页 UI、组件与交互提示词 · OwnAI",
     routedArtwork?.description ||
       (isEn
-        ? "Browse 920+ production-ready frontend UI prompts, React/Tailwind source bundles, and GLSL shaders for Cursor, Claude Code, and Codex with live visual previews."
-        : "按页面类型与风格浏览 OwnAI 前端提示词，每条附真实渲染效果；免费提示词可直接复制全文，会员提示词可查看效果预览与说明。"),
+        ? "Browse 920+ production-ready frontend UI prompts, React/Tailwind source bundles, and GLSL shaders for Codex, Google Antigravity, Claude Code, and Cursor with live visual previews."
+        : "按页面类型与风格浏览 OwnAI 前端提示词，全面适配 Codex、Antigravity、Claude 与 Cursor，每条附真实渲染效果；免费提示词可直接复制全文。"),
     {
       canonical: routedArtwork
         ? `https://ownai.icu/prompts/${routedArtwork.id}`

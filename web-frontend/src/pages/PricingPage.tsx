@@ -103,7 +103,7 @@ const PLAN_COPY: Record<
       tone: "recommended",
       features: [
         "Everything in 30-Day Pass with 365 days of unlimited downloads",
-        "Full-year access to the official OwnAI Design MCP plugin for Cursor & Claude",
+        "Full-year access to the official OwnAI Design MCP plugin for Codex, Antigravity, Claude & Cursor",
         "Instant access to weekly new landing pages, components & GLSL shaders",
         "Commercial license for unlimited personal & client projects",
       ],
@@ -376,8 +376,8 @@ export function PricingPage() {
       ? "Pricing — 30-Day, 1-Year & Lifetime Passes ($9 / $39 / $79) | OwnAI"
       : "会员定价 — 月费、年费与永久买断方案｜OwnAI",
     isEn
-      ? "One-time passes with no auto-renewal ($9 30-Day, $39 1-Year, $79 Lifetime). Unlock all 920+ frontend UI prompts, downloadable React/Tailwind/Shader source bundles, and OwnAI Design MCP."
-      : "一次性开通不自动续费（¥29 月费 / ¥128 年费 / ¥298 永久），解锁全站 920+ 前端 UI 提示词、可运行组件与 Shader 源码包及 OwnAI Design MCP 插件。",
+      ? "One-time passes with no auto-renewal ($9 30-Day, $39 1-Year, $79 Lifetime). Unlock 920+ frontend UI prompts, React/Tailwind/Shader source bundles, and OwnAI Design MCP for Codex, Antigravity, Claude & Cursor."
+      : "一次性开通不自动续费（¥29 月费 / ¥128 年费 / ¥298 永久），解锁全站 920+ 前端 UI 提示词、源码包及适配 Codex、Antigravity、Claude 与 Cursor 的 OwnAI Design MCP。",
     {
       canonical: "https://ownai.icu/pricing",
       image: "https://ownai.icu/images/luminous-dark-membership-crystal.png",

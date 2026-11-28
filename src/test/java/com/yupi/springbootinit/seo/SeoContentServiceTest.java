@@ -128,9 +128,15 @@ class SeoContentServiceTest {
         SeoPage legal = service.resolve("/legal/consumer");
         assertEquals("https://ownai.icu/legal/consumer", legal.getCanonical());
 
+        SeoPage codexReset = service.resolve("/codex-reset");
+        assertNotNull(codexReset);
+        assertEquals(200, codexReset.getStatus());
+        assertEquals("https://ownai.icu/codex-reset", codexReset.getCanonical());
+
         verify(blogFrontService, never()).getPost(any(), any());
         verify(blogFrontService, never()).listPosts(any(), any());
         verify(artworkService, never()).getPublicArtworkSnapshot(any());
+        verify(artworkService, never()).listArtworkVOByPage(any(), any(), eq(false));
     }
 
     @Test
@@ -157,6 +163,9 @@ class SeoContentServiceTest {
         assertFalse(sitemap.contains("/tutorials/posts/102"));
         assertFalse(sitemap.contains("/tutorials/posts/103"));
         assertTrue(llms.startsWith("# OwnAI\n\n> "));
+        assertTrue(llms.contains("Codex"));
+        assertTrue(llms.contains("Antigravity"));
+        assertTrue(llms.contains("Claude"));
         assertTrue(llms.contains("- [免费文章](https://ownai.icu/tutorials/posts/100)"));
         assertFalse(llms.contains("会员文章"));
         // Catalog is cached across sitemap and llms.txt.

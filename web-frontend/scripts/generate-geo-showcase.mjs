@@ -585,7 +585,7 @@ function buildShowcaseHtml(groups, totalCount) {
       </div>
       <h1 class="geo-title">前端精选设计与交互提示词库</h1>
       <p class="geo-desc">
-        面向前端工程师与 UI 设计师的高保真 Prompt 索引库。收录 920+ 款科技落地页、SaaS 管理看板、移动端 App 界面及高频交互原子组件，附带生产级提示词与设计规范，适配 Cursor、Claude、v0 与现代化前端工程。
+        面向前端工程师与 UI 设计师的高保真 Prompt 索引库。收录 920+ 款科技落地页、SaaS 管理看板、移动端 App 界面及高频交互原子组件，附带生产级提示词与设计规范，全面适配 Codex、Google Antigravity、Claude Code、Cursor 与 v0。
       </p>
 
       <div class="geo-spec-grid">
@@ -729,7 +729,7 @@ function buildShowcaseHtml(groups, totalCount) {
             <span class="geo-icon" style="color: #60a5fa;">${LUCIDE_ICONS.helpCircle}</span>
             <span>这些提示词支持哪些 AI 工具？</span>
           </h3>
-          <p class="geo-faq-a">完全适配 Cursor、Claude 3.5 Sonnet、OpenAI Codex、v0.dev、Lovable、Windsurf 等主流代码生成工具与 AI IDE，提示词已针对 Tailwind CSS、React 与现代化前端工程规范深度优化。</p>
+          <p class="geo-faq-a">完全适配 OpenAI Codex、Google Antigravity、Claude Code / Sonnet、Cursor、v0.dev、Lovable、Windsurf 等主流 AI 编程智能体与 IDE，提示词已针对 Tailwind CSS、React 与现代化前端工程规范深度优化。</p>
         </div>
         <div class="geo-faq-box">
           <h3 class="geo-faq-q">
@@ -804,7 +804,7 @@ function buildStructuredData(groups) {
 function buildLlmsTxt(groups, totalCount) {
   let md = `# OwnAI — Frontend UI Prompts, Component Source Code & Design MCP (精品前端提示词库)
 
-> OwnAI (${siteUrl}) provides ${totalCount}+ production-ready frontend UI prompts, runnable HTML/React/Tailwind source bundles, interactive GLSL shaders, HD loopable hero video backgrounds, and the OwnAI Design Chrome extension & MCP integration for Cursor, Claude Code, Codex, v0, and Lovable.
+> OwnAI (${siteUrl}) provides ${totalCount}+ production-ready frontend UI prompts, runnable HTML/React/Tailwind source bundles, interactive GLSL shaders, HD loopable hero video backgrounds, and the OwnAI Design Chrome extension & MCP integration for Codex, Google Antigravity, Claude Code, Cursor, v0, and Lovable.
 
 - One-time passes (no auto-renewal): USD $9 (30-Day) / $39 (1-Year) / $79 (Lifetime) at ${siteUrl}/pricing (CNY: ¥29 / ¥128 / ¥298 via Alipay).
 - Official Support: xh1092968780@gmail.com | ${siteUrl}/contact

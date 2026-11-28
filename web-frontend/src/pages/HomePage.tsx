@@ -17,11 +17,11 @@ export function HomePage() {
   const isEn = locale === "en-US";
   useDocumentMeta(
     isEn
-      ? "OwnAI | 920+ Frontend UI Prompts, React/Tailwind Source Code, GLSL Shaders & Cursor MCP"
-      : "OwnAI｜920+ 前端设计提示词、UI 源码、Shader 与 Vibe Coding 资源",
+      ? "OwnAI | 920+ Frontend UI Prompts, Source Code & Shaders for Codex, Antigravity & Claude"
+      : "OwnAI｜920+ 前端设计提示词、UI 源码与 Shader · 适配 Codex / Antigravity / Claude",
     isEn
-      ? "Explore 920+ production-ready frontend UI prompts, React/Tailwind component & landing-page source bundles, interactive GLSL shaders, and the OwnAI Design MCP plugin for Cursor & Claude."
-      : "OwnAI 为设计师和开发者提供 920+ 前端页面、组件、GLSL Shader 与交互提示词，包含真实效果封面、可下载源码与 Cursor/Claude MCP 资源。",
+      ? "920+ production-ready frontend UI prompts, runnable React & Tailwind source bundles, interactive GLSL shaders, and MCP design tools built for Codex, Google Antigravity, Claude Code, and Cursor."
+      : "OwnAI 为设计师和开发者提供 920+ 前端页面、组件、GLSL Shader 与交互提示词，含真实效果封面与源码，深度适配 Codex、Antigravity、Claude 与 Cursor。",
     {
       canonical: "https://ownai.icu/",
       image: "https://ownai.icu/images/design-everything-dark-bg.png",

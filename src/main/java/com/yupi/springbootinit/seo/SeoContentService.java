@@ -52,14 +52,13 @@ public class SeoContentService {
     static final String SITE = "https://ownai.icu";
     static final String DEFAULT_IMAGE = SITE + "/images/design-everything-dark-bg.png";
     static final String SUPPORT_EMAIL = "xh1092968780@gmail.com";
-    static final String SITE_TITLE = "OwnAI｜920+ 前端 UI 提示词、组件源码、GLSL Shader 与 Cursor MCP 资源";
-    static final String SITE_DESCRIPTION = "OwnAI 提供 920+ 前端页面、组件、GLSL Shader 与交互提示词，包含真实效果封面、可运行 React/Tailwind 源码与 Cursor/Claude MCP 资源。";
+    static final String SITE_TITLE = "OwnAI｜920+ 前端 UI 提示词、组件源码与 Shader · 适配 Codex / Antigravity / Claude";
+    static final String SITE_DESCRIPTION = "OwnAI 提供 920+ 前端页面、组件、GLSL Shader 与交互提示词，包含真实效果封面、可运行 React/Tailwind 源码与 MCP 设计工具，深度适配 Codex、Antigravity、Claude 与 Cursor。";
     static final String TUTORIALS_TITLE = "OwnAI 系统教程｜前端开发与 Vibe Coding 实战";
     static final String TUTORIALS_DESCRIPTION = "浏览 OwnAI 系统教程、免费文章与章节目录，"
             + "学习前端开发、智能体构建和 Vibe Coding 实战方法。";
     static final String PROMPTS_TITLE = "前端提示词库｜920+ 网页 UI、组件源码与 GLSL Shader · OwnAI";
-    static final String PROMPTS_DESCRIPTION = "按页面类型与风格浏览 OwnAI 920+ 前端提示词与源码，每条附真实渲染效果；"
-            + "免费提示词可直接复制全文，会员提示词可查看效果预览与说明。";
+    static final String PROMPTS_DESCRIPTION = "按页面类型与风格浏览 OwnAI 920+ 前端提示词与源码，深度适配 Codex、Antigravity、Claude 与 Cursor，每条附真实渲染效果。";
 
     private static final long CATALOG_TTL_MS = 10 * 60 * 1000L;
     private static final long PAGE_TTL_MS = 5 * 60 * 1000L;
@@ -84,13 +83,13 @@ public class SeoContentService {
             {"/frontend-prompts", "前端提示词库",
                     "按页面类型和风格分类的网页、组件与交互提示词，附真实渲染效果，免费提示词可直接查看全文"},
             {"/ownai-design", "OwnAI Design 浏览器插件",
-                    "复制网页组件结构、样式与交互信息，生成适用于 Codex、Claude 和 Cursor 的 UI 复刻提示词"},
+                    "复制网页组件结构、样式与交互信息，生成适用于 Codex、Antigravity、Claude 和 Cursor 的 UI 复刻提示词"},
             {"/tutorials", "系统教程", "前端开发、智能体构建和 Vibe Coding 实战教程与免费文章"},
             {"/video-backgrounds", "视频背景库", "可用于网页首屏和落地页的视频背景素材"},
             {"/traffic-tags", "自媒体流量标签", "抖音、小红书、公众号和即刻的 AI 内容流量标签、活动要求与有效期"},
             {"/pricing", "会员方案 / Pricing", "支持支付宝 CNY（¥29 月费 / ¥128 年费 / ¥298 永久）与 Creem USD（$9 / $39 / $79）一次性通行证"},
             {"/contact", "联系我们 / Contact Support", "官方邮箱 xh1092968780@gmail.com 与微信客服支持（账单、会员与退款咨询）"},
-            {"/codex-reset", "Codex 重置监控", null},
+            {"/codex-reset", "Codex 重置监控 / Codex Quota Reset Tracker", "实时监控 OpenAI Codex 全员重置与重置卡发放信号及 30 周历史热力图"},
     };
     private static final String[] LEGAL_PATHS = {
             "/legal/privacy", "/legal/terms", "/legal/service-rules", "/legal/consumer"};
@@ -133,7 +132,7 @@ public class SeoContentService {
     private static boolean isRenderable(String path) {
         return "/".equals(path) || "/tutorials".equals(path) || "/frontend-prompts".equals(path)
                 || "/pricing".equals(path) || "/ownai-design".equals(path) || "/contact".equals(path)
-                || "/video-backgrounds".equals(path)
+                || "/video-backgrounds".equals(path) || "/codex-reset".equals(path)
                 || "/legal/privacy".equals(path) || "/legal/terms".equals(path)
                 || "/legal/service-rules".equals(path) || "/legal/consumer".equals(path)
                 || POST_PATH.matcher(path).matches() || BOOK_PATH.matcher(path).matches()
@@ -158,6 +157,9 @@ public class SeoContentService {
         }
         if ("/video-backgrounds".equals(path)) {
             return videoBackgrounds();
+        }
+        if ("/codex-reset".equals(path)) {
+            return codexReset();
         }
         if ("/contact".equals(path)) {
             return contactPage();
@@ -214,7 +216,7 @@ public class SeoContentService {
                 .append("> ").append(SITE_DESCRIPTION).append("\n\n")
                 .append("OwnAI (").append(SITE).append(") provides 920+ production-ready frontend UI prompts, ")
                 .append("runnable HTML/React/Tailwind source bundles, interactive GLSL shaders, HD loopable hero video backgrounds, ")
-                .append("and the OwnAI Design Chrome extension & MCP integration for Cursor, Claude Code, and Codex. ")
+                .append("and the OwnAI Design Chrome extension & MCP integration for OpenAI Codex, Google Antigravity, Claude Code, and Cursor. ")
                 .append("One-time passes (no auto-renewal): USD $9 (30-Day) / $39 (1-Year) / $79 (Lifetime) at ")
                 .append(SITE).append("/pricing (CNY: ¥29 / ¥128 / ¥298). Support: ").append(SUPPORT_EMAIL).append(".\n\n")
                 .append("OwnAI（").append(SITE).append("）同时面向中文设计师与前端开发者，提供前端页面、组件与交互提示词")
@@ -650,13 +652,13 @@ public class SeoContentService {
 
     private SeoPage ownaiDesign() {
         String url = SITE + "/ownai-design";
-        String title = "OwnAI Design — Webpage-to-Prompt Chrome Extension & MCP | OwnAI";
-        String desc = "Extract webpage component hierarchy, Tailwind/CSS design tokens, and interaction cues into prompts & MCP workflows for Cursor, Claude Code, Codex, and Lovable.";
+        String title = "OwnAI Design — Webpage-to-Prompt Chrome Extension & MCP for Codex, Antigravity & Claude | OwnAI";
+        String desc = "Extract webpage component hierarchy, Tailwind/CSS design tokens, and interaction cues into prompts & MCP workflows for OpenAI Codex, Google Antigravity, Claude Code, and Cursor.";
         String image = SITE + "/images/luminous-dark-hero-ribbons.png";
         List<String[]> crumbs = Collections.singletonList(new String[]{"OwnAI Design", url});
 
         StringBuilder body = new StringBuilder(breadcrumbHtml(crumbs));
-        body.append("<main><h1>OwnAI Design — Chrome Extension & MCP</h1>")
+        body.append("<main><h1>OwnAI Design — Chrome Extension & MCP for Codex, Antigravity & Claude</h1>")
                 .append("<p>").append(esc(desc)).append("</p>")
                 .append("<p><a href=\"/pricing\">View Pricing ($9 / $39 / $79)</a> · <a href=\"/frontend-prompts\">Browse 920+ UI Prompts</a></p></main>");
 
@@ -693,6 +695,29 @@ public class SeoContentService {
                 .append("<p><a href=\"/frontend-prompts\">Frontend Prompts</a> · <a href=\"/pricing\">Membership Passes</a></p></main>");
         SeoPage page = basePage(title, desc, url, DEFAULT_IMAGE);
         page.setJsonLd(graph(breadcrumbLd(crumbs)));
+        page.setBodyHtml(body.toString());
+        return page;
+    }
+
+    private SeoPage codexReset() {
+        String url = SITE + "/codex-reset";
+        String title = "OpenAI Codex Quota & Reset Signal Tracker | Codex 额度重置监控 · OwnAI";
+        String desc = "Live community tracker and 30-week historical heatmap for OpenAI Codex usage quota resets and reset cards — free developer utility by OwnAI.";
+        List<String[]> crumbs = Collections.singletonList(new String[]{"Codex Reset Tracker / 重置监控", url});
+        StringBuilder body = new StringBuilder(breadcrumbHtml(crumbs))
+                .append("<main><h1>OpenAI Codex Quota &amp; Reset Signal Tracker</h1><p>").append(esc(desc)).append("</p>")
+                .append("<p><a href=\"/frontend-prompts\">Frontend Prompts for Codex, Antigravity &amp; Claude</a> · <a href=\"/ownai-design\">OwnAI Design MCP</a></p></main>");
+
+        Map<String, Object> webApp = node("WebApplication");
+        webApp.put("@id", url + "#app");
+        webApp.put("name", "OpenAI Codex Quota Reset Tracker");
+        webApp.put("applicationCategory", "DeveloperApplication");
+        webApp.put("operatingSystem", "Web");
+        webApp.put("url", url);
+        webApp.put("description", desc);
+
+        SeoPage page = basePage(title, desc, url, DEFAULT_IMAGE);
+        page.setJsonLd(graph(webApp, breadcrumbLd(crumbs)));
         page.setBodyHtml(body.toString());
         return page;
     }
