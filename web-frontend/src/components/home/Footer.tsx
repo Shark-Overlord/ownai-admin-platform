@@ -32,6 +32,11 @@ export function Footer() {
 
         <div className="space-y-4 sm:max-w-[620px] sm:text-right">
           <nav aria-label={isEn ? "Footer links" : "页脚导航"} className="flex flex-wrap gap-x-5 gap-y-3 text-[12px] text-[var(--hero-muted)] sm:justify-end">
+            <Link className="transition-colors hover:text-[var(--hero-ink)]" to="/topics">{isEn ? "Prompt Topics" : "专题词库"}</Link>
+            <Link className="transition-colors hover:text-[var(--hero-ink)]" to="/topics/codex-ui-prompts">Codex</Link>
+            <Link className="transition-colors hover:text-[var(--hero-ink)]" to="/topics/antigravity-ui-prompts">Antigravity</Link>
+            <Link className="transition-colors hover:text-[var(--hero-ink)]" to="/topics/claude-code-ui-prompts">Claude</Link>
+            <Link className="transition-colors hover:text-[var(--hero-ink)]" to="/ownai-design">OwnAI Design</Link>
             <Link className="transition-colors hover:text-[var(--hero-ink)]" to="/pricing">{isEn ? "Pricing" : "会员定价"}</Link>
             <Link className="transition-colors hover:text-[var(--hero-ink)]" to="/contact">{isEn ? "Contact" : "联系我们"}</Link>
             <Link className="transition-colors hover:text-[var(--hero-ink)]" to="/legal/privacy">{isEn ? "Privacy Policy" : "隐私政策"}</Link>

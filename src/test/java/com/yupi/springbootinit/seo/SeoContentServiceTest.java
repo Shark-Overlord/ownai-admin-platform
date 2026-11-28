@@ -181,11 +181,13 @@ class SeoContentServiceTest {
 
         SeoPage page = service.resolve("/prompts/5");
 
-        assertEquals("玻璃拟态登录页 · 前端提示词 · OwnAI", page.getTitle());
+        assertTrue(page.getTitle().contains("玻璃拟态登录页"));
+        assertTrue(page.getTitle().contains("Glassmorphism"));
         assertEquals("https://ownai.icu/prompts/5", page.getCanonical());
         assertTrue(page.getBodyHtml().contains("<pre><code>生成一个 &lt;glass&gt; 登录页</code></pre>"));
         assertTrue(page.getBodyHtml().contains("<p>第一段</p><p>第二段</p>"));
         assertTrue(page.getJsonLd().contains("\"isAccessibleForFree\":true"));
+        assertTrue(page.getJsonLd().contains("\"alternateName\":\"玻璃拟态登录页\""));
     }
 
     @Test
@@ -230,11 +232,56 @@ class SeoContentServiceTest {
         assertTrue(sitemap.contains("<loc>https://ownai.icu/prompts/20</loc>"));
         assertTrue(sitemap.contains("<loc>https://ownai.icu/prompts/21</loc>"));
         assertTrue(sitemap.contains("<loc>https://ownai.icu/frontend-prompts</loc>"));
-        assertTrue(llms.contains("- [免费卡片](https://ownai.icu/prompts/20)"));
+        assertTrue(sitemap.contains("<loc>https://ownai.icu/topics</loc>"));
+        assertTrue(sitemap.contains("<loc>https://ownai.icu/topics/codex-ui-prompts</loc>"));
+        assertTrue(sitemap.contains("<loc>https://ownai.icu/topics/antigravity-ui-prompts</loc>"));
+        assertTrue(llms.contains("Topic Hubs (Codex · Antigravity · Claude · Cursor)"));
+        assertTrue(llms.contains("https://ownai.icu/prompts/20)"));
+        assertTrue(llms.contains("免费卡片"));
         assertFalse(llms.contains("会员卡片"));
         assertFalse(llms.contains("FREE TEXT"));
         assertTrue(library.getBodyHtml().contains("共 2 条提示词，其中 1 条免费公开全文"));
         assertTrue(library.getBodyHtml().indexOf("/prompts/20") < library.getBodyHtml().indexOf("/prompts/21"));
+    }
+
+    @Test
+    void topicHubsRenderCuratedPromptsAnd404UnknownSlugs() {
+        ArtworkVO saasItem = artwork(30L, true, "CloudPulse SaaS Hero");
+        saasItem.setCategoryId(2125976112830390274L);
+        com.yupi.springbootinit.model.vo.TagVO saasTag = new com.yupi.springbootinit.model.vo.TagVO();
+        saasTag.setId(2125976115569270786L);
+        saasTag.setName("SaaS 与企业服务");
+        saasItem.setTagList(java.util.Collections.singletonList(saasTag));
+        when(artworkService.listArtworkVOByPage(any(ArtworkQueryRequest.class), isNull(), eq(false)))
+                .thenReturn(page(java.util.Collections.singletonList(saasItem)));
+
+        SeoPage index = service.resolve("/topics");
+        assertNotNull(index);
+        assertEquals(200, index.getStatus());
+        assertEquals("https://ownai.icu/topics", index.getCanonical());
+        assertTrue(index.getBodyHtml().contains("/topics/codex-ui-prompts"));
+        assertTrue(index.getBodyHtml().contains("/topics/antigravity-ui-prompts"));
+
+        SeoPage codex = service.resolve("/topics/codex-ui-prompts");
+        assertNotNull(codex);
+        assertEquals(200, codex.getStatus());
+        assertEquals("https://ownai.icu/topics/codex-ui-prompts", codex.getCanonical());
+        assertTrue(codex.getBodyHtml().contains("CloudPulse SaaS Hero"));
+        assertTrue(codex.getJsonLd().contains("\"CollectionPage\""));
+
+        SeoPage saasHub = service.resolve("/topics/saas-landing-pages");
+        assertNotNull(saasHub);
+        assertEquals(200, saasHub.getStatus());
+        assertTrue(saasHub.getBodyHtml().contains("CloudPulse SaaS Hero"));
+
+        SeoPage shaderHub = service.resolve("/topics/glsl-shader-backgrounds");
+        assertNotNull(shaderHub);
+        assertFalse(shaderHub.getBodyHtml().contains("CloudPulse SaaS Hero"));
+
+        SeoPage unknown = service.resolve("/topics/does-not-exist");
+        assertNotNull(unknown);
+        assertEquals(404, unknown.getStatus());
+        assertEquals("noindex, nofollow", unknown.getRobots());
     }
 
     private static ArtworkVO artwork(Long id, boolean free, String title) {

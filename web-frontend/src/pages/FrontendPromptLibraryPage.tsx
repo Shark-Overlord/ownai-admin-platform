@@ -26,7 +26,8 @@ import {
   Star,
   X,
 } from "lucide-react";
-import { Outlet, useLocation, useNavigate, useParams } from "react-router-dom";
+import { Link, Outlet, useLocation, useNavigate, useParams } from "react-router-dom";
+import { translateTaxonomyName } from "@/data/seoTopics";
 import { useDocumentMeta } from "@/hooks/useDocumentMeta";
 import { usePreferredLocale } from "@/lib/locale";
 import { AuthenticatedUserMenu } from "@/components/home/AuthenticatedUserMenu";
@@ -505,6 +506,8 @@ function FrontendPromptSidebar({
   variant?: "desktop" | "mobile";
 }) {
   const navigate = useNavigate();
+  const { locale } = usePreferredLocale();
+  const isEn = locale === "en-US";
   const [loginUser, setLoginUser] = useState<PersistedLoginUser | null>(
     () => getPersistedLoginUser() as PersistedLoginUser | null,
   );
@@ -822,7 +825,7 @@ function FrontendPromptSidebar({
                   )}
                   title={category.description || category.name}
                 >
-                  <span className="truncate">{category.name}</span>
+                  <span className="truncate">{translateTaxonomyName(category.name, locale)}</span>
                   {hasChildren ? (
                     <span className="inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-[var(--chat-sidebar-muted)]">
                       {childrenCollapsed ? (
@@ -852,7 +855,7 @@ function FrontendPromptSidebar({
                           )}
                           title={child.description || child.name}
                         >
-                          <span className="truncate">{child.name}</span>
+                          <span className="truncate">{translateTaxonomyName(child.name, locale)}</span>
                         </button>
                       );
                     })}
@@ -861,6 +864,13 @@ function FrontendPromptSidebar({
               </div>
             );
           })}
+          <Link
+            to="/topics"
+            className="mt-2 inline-flex min-h-8 w-full items-center justify-between rounded-[8px] px-2.5 py-1.5 text-[12px] font-medium text-[var(--chat-sidebar-muted)] transition-colors hover:bg-[var(--chat-sidebar-hover)] hover:text-[var(--chat-sidebar-text)]"
+          >
+            <span className="truncate">{isEn ? "All Prompt Topics (26)" : "专题词库导览 (26)"}</span>
+            <ChevronRight className="h-3.5 w-3.5 shrink-0" />
+          </Link>
         </div>
       </div>
       ) : (
@@ -1127,7 +1137,13 @@ export function PromptCard({
   onOpen: (item: SiteItem, imageAspectRatio: number) => Promise<boolean>;
 }) {
   const navigate = useNavigate();
+  const { locale } = usePreferredLocale();
+  const isEn = locale === "en-US";
   const requestUnlock = usePromptUnlock();
+  const displayTitle = isEn ? item.titleEn || item.title : item.title;
+  const displayCategory = isEn
+    ? item.categoryEn || translateTaxonomyName(item.category, "en-US")
+    : item.category;
   const fallbackAspectRatio = isVerticalCategoryPromptCard(index) ? 9 / 16 : 4 / 3;
   const imageAspectRatio = getPromptImageAspectRatio(item) ?? fallbackAspectRatio;
   const isArtworkFavorite = item.sourceType === "artwork";
@@ -1357,7 +1373,7 @@ export function PromptCard({
         type="button"
         onClick={() => void handleOpen()}
         disabled={isOpenLoading}
-        aria-label={`查看 ${item.title}`}
+        aria-label={isEn ? `View ${displayTitle}` : `查看 ${displayTitle}`}
         className="absolute inset-0 z-10 cursor-pointer rounded-[inherit] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--chat-border-strong)]"
       />
       <div className="relative shrink-0 overflow-hidden bg-[var(--frontend-prompt-card-image-bg)]" style={{ aspectRatio: imageAspectRatio }}>
@@ -1368,7 +1384,7 @@ export function PromptCard({
           <img
             key={item.image}
             src={item.image}
-            alt={`${item.title} 预览`}
+            alt={isEn ? `${displayTitle} preview` : `${displayTitle} 预览`}
             className="h-full w-full object-cover"
             loading="lazy"
             decoding="async"
@@ -1427,10 +1443,14 @@ export function PromptCard({
       <div className="flex min-h-[64px] shrink-0 items-center justify-between gap-2 bg-[var(--frontend-prompt-card-footer-bg)] px-3 pb-3 pt-2.5">
         <div className="min-w-0 flex-1">
           <h3 className="truncate text-[14px] font-semibold leading-5 text-[var(--frontend-prompt-card-text)]">
-            {item.title}
+            {displayTitle}
           </h3>
           <div className="mt-1 flex min-w-0 items-center gap-1.5 text-[12px] text-[var(--frontend-prompt-card-muted)]">
-            <span className="truncate">{item.permanentlyUnlocked ? "已永久解锁" : item.category || "前端提示词"}</span>
+            <span className="truncate">
+              {item.permanentlyUnlocked
+                ? (isEn ? "Unlocked" : "已解锁")
+                : displayCategory || (isEn ? "Frontend UI" : "前端提示词")}
+            </span>
             {isLocked ? (
               <button
                 type="button"
@@ -1439,8 +1459,8 @@ export function PromptCard({
                   handleUnlock();
                 }}
                 className="relative z-20 inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-[6px] text-[var(--frontend-prompt-card-muted)] transition-colors hover:bg-[var(--frontend-prompt-card-control-hover)] hover:text-[var(--frontend-prompt-card-text)]"
-                aria-label="查看解锁方式"
-                title="查看解锁方式"
+                aria-label={isEn ? "Unlock options" : "查看解锁方式"}
+                title={isEn ? "Unlock options" : "查看解锁方式"}
               >
                 <Lock className="h-3.5 w-3.5" />
               </button>
@@ -1464,16 +1484,12 @@ export function PromptCard({
             className="group/card-action relative inline-flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-[8px] border border-[var(--frontend-prompt-card-border)] bg-[var(--frontend-prompt-card-control-bg)] text-[var(--frontend-prompt-card-control-text)] transition-colors hover:border-[var(--frontend-prompt-card-border-hover)] hover:bg-[var(--frontend-prompt-card-control-hover)] hover:text-[var(--frontend-prompt-card-text)] disabled:cursor-not-allowed disabled:opacity-70"
             aria-label={
               isCopyLoading
-                ? "正在读取提示词"
+                ? (isEn ? "Loading prompt" : "正在读取提示词")
                 : isLocked
-                  ? isLoggedIn
-                    ? item.sourceType === "artwork"
-                      ? "积分解锁提示词"
-                      : "升级后解锁提示词"
-                    : "登录后解锁提示词"
+                  ? (isEn ? "Unlock prompt" : "开通会员解锁")
                   : isCopied
-                    ? "提示词已复制"
-                    : "复制提示词"
+                    ? (isEn ? "Prompt copied" : "提示词已复制")
+                    : (isEn ? "Copy prompt" : "复制提示词")
             }
           >
             {isCopyLoading ? (
@@ -1488,16 +1504,14 @@ export function PromptCard({
             <CardActionTooltip
               label={
                 isCopyLoading
-                  ? "正在读取提示词"
+                  ? (isEn ? "Loading prompt" : "正在读取提示词")
                   : isLocked
                     ? isLoggedIn
-                      ? item.sourceType === "artwork"
-                        ? "积分解锁提示词"
-                        : "升级后解锁提示词"
-                      : "登录后解锁提示词"
+                      ? (isEn ? "Unlock with Pass" : "开通会员解锁")
+                      : (isEn ? "Sign in to unlock" : "登录后解锁提示词")
                     : isCopied
-                      ? "提示词已复制"
-                      : "复制提示词"
+                      ? (isEn ? "Prompt copied" : "提示词已复制")
+                      : (isEn ? "Copy prompt" : "复制提示词")
               }
             />
           </button>
@@ -1575,7 +1589,13 @@ export function PromptDetailDialog({
   onMessage: (message: string) => void;
 }) {
   const navigate = useNavigate();
+  const { locale } = usePreferredLocale();
+  const isEn = locale === "en-US";
   const requestUnlock = usePromptUnlock();
+  const dialogTitle = isEn ? detail.item.titleEn || detail.item.title : detail.item.title;
+  const dialogCategory = isEn
+    ? detail.item.categoryEn || translateTaxonomyName(detail.item.category, "en-US")
+    : detail.item.category;
   const [isCopied, setIsCopied] = useState(false);
   const [isFavorited, setIsFavorited] = useState(Boolean(detail.item.favorited));
   const [favoriteCount, setFavoriteCount] = useState(detail.item.favoriteCount ?? 0);
@@ -1784,26 +1804,26 @@ export function PromptDetailDialog({
             }
           >
           <DialogPrimitive.Title className="sr-only">
-            {detail.item.title}
+            {dialogTitle}
           </DialogPrimitive.Title>
           <DialogPrimitive.Description className="sr-only">
-            {detail.item.title} 的完整提示词与媒体预览
+            {isEn ? `${dialogTitle} full UI prompt and preview` : `${dialogTitle} 的完整提示词与媒体预览`}
           </DialogPrimitive.Description>
 
           <aside className="flex shrink-0 flex-col border-b border-[var(--chat-border)] bg-[var(--chat-panel-soft)] px-5 py-5 sm:px-7 sm:py-7 lg:w-[320px] lg:border-b-0 lg:border-r">
             <p className="pr-10 text-[26px] font-semibold leading-8 text-[var(--chat-ink)] lg:pr-0">
-              {detail.item.title}
+              {dialogTitle}
             </p>
             <div className="mt-2 flex items-center gap-2 text-[15px] text-[var(--chat-muted)]">
-              <span>{detail.item.category || "前端提示词"}</span>
-              {detail.item.permanentlyUnlocked && <span className="text-[12px]">已永久解锁</span>}
+              <span>{dialogCategory || (isEn ? "Frontend UI" : "前端提示词")}</span>
+              {detail.item.permanentlyUnlocked && <span className="text-[12px]">{isEn ? "Unlocked" : "已解锁"}</span>}
               {isLocked ? (
                 <button
                   type="button"
                   onClick={handleUnlock}
                   className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-[7px] text-[var(--chat-muted)] transition-colors hover:bg-[var(--chat-control-hover)] hover:text-[var(--chat-ink)]"
-                  aria-label="查看解锁方式"
-                  title="查看解锁方式"
+                  aria-label={isEn ? "Unlock options" : "查看解锁方式"}
+                  title={isEn ? "Unlock options" : "查看解锁方式"}
                 >
                   <Lock className="h-4 w-4" />
                 </button>
@@ -1834,7 +1854,7 @@ export function PromptDetailDialog({
                   fill={isFavorited ? "currentColor" : "none"}
                 />
               )}
-              <span>{isFavorited ? "已收藏" : "收藏"} · {favoriteCount}</span>
+              <span>{isEn ? (isFavorited ? "Saved" : "Save") : (isFavorited ? "已收藏" : "收藏")} · {favoriteCount}</span>
             </button>
 
             <button
@@ -1852,11 +1872,11 @@ export function PromptDetailDialog({
               <span>
                 {isLocked
                   ? getPersistedLoginUser()
-                    ? (detail.item.sourceType === "artwork" ? "积分永久解锁" : "升级会员")
-                    : "登录解锁"
+                    ? (isEn ? "Unlock with Pass" : "开通会员解锁")
+                    : (isEn ? "Sign in to Unlock" : "登录解锁")
                   : isCopied
-                    ? "已复制"
-                    : "复制完整提示词"}
+                    ? (isEn ? "Copied" : "已复制")
+                    : (isEn ? "Copy Full Prompt" : "复制完整提示词")}
               </span>
             </button>
 
@@ -1928,7 +1948,7 @@ export function PromptDetailDialog({
               ) : (
                 <img
                   src={detail.item.image}
-                  alt={`${detail.item.title} 作品预览`}
+                  alt={isEn ? `${dialogTitle} UI preview` : `${dialogTitle} 作品预览`}
                   className="h-full w-full object-cover"
                 />
               )}
@@ -2296,13 +2316,19 @@ export function FrontendPromptLibraryPage() {
   useDocumentMeta(
     routedArtwork
       ? isEn
-        ? `${routedArtwork.title} — Frontend UI Prompt & Live Preview | OwnAI`
-        : `${routedArtwork.title} · 前端提示词 · OwnAI`
+        ? `${routedArtwork.titleEn || routedArtwork.title} — Frontend UI Prompt & Live Preview | OwnAI`
+        : `${routedArtwork.titleEn ? `${routedArtwork.titleEn} (${routedArtwork.title})` : routedArtwork.title} · 前端提示词 · OwnAI`
       : isEn
         ? "Frontend UI Prompt Library — 920+ Landing Pages, SaaS Dashboards, Components & Shaders | OwnAI"
         : "前端提示词库｜网页 UI、组件与交互提示词 · OwnAI",
-    routedArtwork?.description ||
-      (isEn
+    routedArtwork
+      ? (isEn
+          ? routedArtwork.summaryEn || routedArtwork.description
+          : routedArtwork.description || routedArtwork.summaryEn) ||
+        (isEn
+          ? "Curated frontend UI prompt with live preview and React/Tailwind code specs for Codex, Google Antigravity, Claude Code & Cursor."
+          : "附真实渲染效果的前端 UI 提示词与设计规范，深度适配 Codex、Antigravity、Claude 与 Cursor。")
+      : (isEn
         ? "Browse 920+ production-ready frontend UI prompts, React/Tailwind source bundles, and GLSL shaders for Codex, Google Antigravity, Claude Code, and Cursor with live visual previews."
         : "按页面类型与风格浏览 OwnAI 前端提示词，全面适配 Codex、Antigravity、Claude 与 Cursor，每条附真实渲染效果；免费提示词可直接复制全文。"),
     {
@@ -2966,8 +2992,15 @@ export function FrontendPromptLibraryPage() {
                     : "text-[var(--chat-muted)] hover:bg-[var(--chat-control-soft)]",
                 )}
               >
-                会员专享
+                {isEn ? "Pass" : "会员专享"}
               </button>
+              <Link
+                to="/topics"
+                className="ml-auto inline-flex h-8 items-center gap-1 rounded-[7px] border border-[var(--chat-border)] bg-[var(--chat-control-soft)] px-2.5 text-[12px] font-medium text-[var(--chat-ink)] transition-colors hover:bg-[var(--chat-control-hover)]"
+              >
+                <span>{isEn ? "Topic Hubs (26)" : "专题导览 (26)"}</span>
+                <ChevronRight className="h-3.5 w-3.5" />
+              </Link>
             </div>
             <div className="px-4 py-3 sm:px-5">
               <ResourceHotSort value={hotDays} onChange={setHotDays} appearance="panel" />

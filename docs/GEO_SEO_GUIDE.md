@@ -22,7 +22,8 @@ Bytespider 等 AI 爬虫基本不执行 JavaScript，只能看到空的 `#root`�
 | --- | --- | --- | --- |
 | `/` | 保留壳里的首页 meta | 站点介绍、核心页面、最新 12 条免费提示词、最新 10 篇免费教程 | 保留壳里的 WebSite/Organization |
 | `/frontend-prompts` | 注入 | 全部免费提示词（上限 300）与会员提示词（上限 100）链接 | CollectionPage + ItemList + BreadcrumbList |
-| `/prompts/:id` | 注入 | 封面、分类标签、摘要与说明；免费提示词附全文，会员提示词只给开通/解锁说明 | CreativeWork（`isAccessibleForFree`）+ BreadcrumbList |
+| `/topics` 与 `/topics/:slug` | 注入；未知 slug 返回 404 + `noindex` | 26 个海外程序化 SEO 专题页（Codex / Antigravity / Claude / Cursor、分类与高频标签） | CollectionPage + ItemList + BreadcrumbList |
+| `/prompts/:id` | 注入（含 `titleEn`/`summaryEn` 双语元数据） | 封面、分类标签、英文/中文摘要与说明；免费提示词附全文，会员提示词只给开通/解锁说明 | CreativeWork（`isAccessibleForFree` + `alternateName`）+ BreadcrumbList |
 | `/tutorials` | 注入 | 免费教程书与最新 50 篇免费文章 | CollectionPage + ItemList + BreadcrumbList |
 | `/tutorials/books/:id` | 注入；会员书 `noindex` | 简介、章节与文章链接 | 免费书：Course + BreadcrumbList |
 | `/tutorials/posts/:id` | 注入 | 面包屑、正文、上一篇/下一篇 | Article（含 `dateModified`）+ BreadcrumbList |
@@ -157,5 +158,5 @@ grep -Eo 'GPTBot|OAI-SearchBot|ChatGPT-User|ClaudeBot|Claude-SearchBot|Perplexit
 ## 4. 未覆盖与 Nginx 扩展说明
 
 - `/artwork/deconstruction/:id` 仍走 `ProtectedRoute`，深度解构内容不对爬虫公开。
-- 如需让 Nginx 也把 `/pricing`、`/ownai-design`、`/video-backgrounds`、`/contact`、`/legal/*` 路由给后端 `/api/seo/render`（后端 `SeoContentService` 已支持），可将上方正则 `location` 扩展为：
-  `location ~ ^/(tutorials(/(posts|books)/[0-9]+)?|frontend-prompts|prompts/[0-9]+|pricing|ownai-design|video-backgrounds|contact|legal/(privacy|terms|service-rules|consumer))/?$`
+- 如需让 Nginx 也把 `/topics`、`/topics/:slug`、`/pricing`、`/ownai-design`、`/video-backgrounds`、`/codex-reset`、`/contact`、`/legal/*` 路由给后端 `/api/seo/render`（后端 `SeoContentService` 已支持），可将上方正则 `location` 扩展为：
+  `location ~ ^/(tutorials(/(posts|books)/[0-9]+)?|frontend-prompts|prompts/[0-9]+|topics(/[a-z0-9-]+)?|pricing|ownai-design|video-backgrounds|codex-reset|contact|legal/(privacy|terms|service-rules|consumer))/?$`

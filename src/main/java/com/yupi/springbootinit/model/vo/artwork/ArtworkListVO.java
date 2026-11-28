@@ -16,6 +16,14 @@ public class ArtworkListVO implements Serializable {
 
     private String title;
 
+    private String titleEn;
+
+    private String summaryEn;
+
+    private String categoryNameEn;
+
+    private List<String> tagNamesEn;
+
     private String coverUrl;
 
     private String videoUrl;

@@ -6,6 +6,34 @@ const projectRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "
 const outputPath = path.join(projectRoot, "dist", "sitemap.xml");
 const apiBaseUrl = (process.env.SITEMAP_API_BASE_URL || "https://ownai.icu/api").replace(/\/$/, "");
 const siteUrl = "https://ownai.icu";
+const topicSlugs = [
+  "codex-ui-prompts",
+  "antigravity-ui-prompts",
+  "claude-code-ui-prompts",
+  "cursor-ui-prompts",
+  "landing-page-prompts",
+  "ui-section-prompts",
+  "mobile-app-ui-prompts",
+  "interactive-ui-components",
+  "web-app-dashboard-prompts",
+  "glsl-shader-backgrounds",
+  "saas-landing-pages",
+  "ai-startup-landing-pages",
+  "portfolio-agency-websites",
+  "3d-immersive-websites",
+  "ecommerce-fashion-websites",
+  "bento-grid-sections",
+  "mobile-health-dashboards",
+  "faq-cta-sections",
+  "social-proof-testimonials",
+  "navbar-footer-sections",
+  "pricing-table-sections",
+  "particle-dot-matrix-shaders",
+  "micro-interaction-buttons",
+  "auth-login-ui",
+  "analytics-dashboard-ui",
+  "hero-section-prompts",
+];
 
 async function request(pathname, init) {
   const response = await fetch(`${apiBaseUrl}${pathname}`, {
@@ -55,6 +83,8 @@ try {
   const urls = [
     `${siteUrl}/`,
     `${siteUrl}/frontend-prompts`,
+    `${siteUrl}/topics`,
+    ...topicSlugs.map((slug) => `${siteUrl}/topics/${slug}`),
     `${siteUrl}/ownai-design`,
     `${siteUrl}/tutorials`,
     `${siteUrl}/video-backgrounds`,

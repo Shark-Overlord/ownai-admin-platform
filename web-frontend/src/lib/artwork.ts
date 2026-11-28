@@ -1,4 +1,5 @@
 import { getBlob, getJson, getText, postJson, RequestError } from "@/lib/request";
+import { translateTaxonomyName } from "@/data/seoTopics";
 import {
   isSupportedArtworkCoverUrl,
   isSupportedArtworkVideoUrl,
@@ -73,8 +74,12 @@ interface ArtworkHomeOverviewItemVO {
   imageWidth?: number | string;
   memberOnly?: number;
   previewMediaUrl?: string;
+  summaryEn?: string;
+  categoryNameEn?: string;
+  tagNamesEn?: string[];
   tagList?: TagVO[] | null;
   title?: string;
+  titleEn?: string;
   videoUrl?: string;
 }
 
@@ -452,12 +457,23 @@ export function normalizeArtworkToSiteItem(artwork: ArtworkVO): SiteItem {
     artwork.tagList
       ?.map((tag) => tag.name?.trim())
       .filter((tag): tag is string => Boolean(tag)) ?? [];
+  const rawCategory = tagNames[0] || artwork.category?.name?.trim() || "Uncategorized";
+  const tagsEn =
+    artwork.tagNamesEn?.filter((tag): tag is string => Boolean(tag?.trim())) ??
+    tagNames.map((tag) => translateTaxonomyName(tag, "en-US"));
+  const categoryEn =
+    tagsEn[0] ||
+    getTrimmedText(artwork.categoryNameEn) ||
+    translateTaxonomyName(rawCategory, "en-US");
 
   return {
     id: String(artwork.id),
     title: artwork.title?.trim() || "Untitled reference",
+    titleEn: getTrimmedText(artwork.titleEn) || undefined,
     description: artwork.summary?.trim() || artwork.description?.trim() || "",
-    category: tagNames[0] || artwork.category?.name?.trim() || "Uncategorized",
+    summaryEn: getTrimmedText(artwork.summaryEn) || undefined,
+    category: rawCategory,
+    categoryEn,
     sourceType: "artwork",
     memberOnly: artwork.memberOnly,
     canAccess: artwork.canAccess ?? artwork.canAccessPrompt,
@@ -470,6 +486,7 @@ export function normalizeArtworkToSiteItem(artwork: ArtworkVO): SiteItem {
     isDeconstructed:
       artwork.isDeconstructed === true || artwork.isDeconstructed === 1,
     tags: tagNames,
+    tagsEn,
     image: normalizeArtworkImage(
       getFirstCoverImageUrl([artwork.coverUrl, artwork.imageUrl]),
     ),
@@ -814,13 +831,24 @@ export async function getArtworkHomeOverview(options?: { signal?: AbortSignal })
       item.tagList
         ?.map((tag) => getTrimmedText(tag.name))
         .filter((tag): tag is string => Boolean(tag)) ?? [];
+    const rawCategory =
+      tagNames[0] || getTrimmedText(item.category?.name) || "前端组件";
+    const tagsEn =
+      item.tagNamesEn?.filter((tag): tag is string => Boolean(tag?.trim())) ??
+      tagNames.map((tag) => translateTaxonomyName(tag, "en-US"));
+    const categoryEn =
+      tagsEn[0] ||
+      getTrimmedText(item.categoryNameEn) ||
+      translateTaxonomyName(rawCategory, "en-US");
 
     return {
       id: String(item.id),
       title: getTrimmedText(item.title) || "未命名作品",
+      titleEn: getTrimmedText(item.titleEn) || undefined,
       description: "最近更新的前端组件提示词",
-      category:
-        tagNames[0] || getTrimmedText(item.category?.name) || "前端组件",
+      summaryEn: getTrimmedText(item.summaryEn) || undefined,
+      category: rawCategory,
+      categoryEn,
       sourceType: "artwork" as const,
       memberOnly: item.memberOnly,
       canAccess: item.canAccess,
@@ -832,6 +860,7 @@ export async function getArtworkHomeOverview(options?: { signal?: AbortSignal })
       hasSourceCode: item.hasSourceCode === true,
       isDeconstructed: item.isDeconstructed === true,
       tags: tagNames,
+      tagsEn,
       image: normalizeArtworkOverviewCover(
         getFirstCoverImageUrl([item.coverUrl, item.imageUrl]),
       ),

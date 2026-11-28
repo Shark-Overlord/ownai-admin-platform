@@ -56,7 +56,9 @@ CREATE TABLE IF NOT EXISTS artwork
 (
     id            BIGINT AUTO_INCREMENT PRIMARY KEY,
     title         VARCHAR(128)                           NOT NULL,
-    summary       VARCHAR(512)                          NULL,
+    titleEn       VARCHAR(255)                           NULL,
+    summary       VARCHAR(512)                           NULL,
+    summaryEn     VARCHAR(512)                           NULL,
     description   TEXT                                  NULL,
     coverUrl      VARCHAR(1024)                         NULL,
     videoUrl      VARCHAR(1024)                         NULL,

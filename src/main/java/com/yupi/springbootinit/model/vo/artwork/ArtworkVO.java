@@ -16,7 +16,15 @@ public class ArtworkVO implements Serializable, NativeDraftAwareVO {
 
     private String title;
 
+    private String titleEn;
+
     private String summary;
+
+    private String summaryEn;
+
+    private String categoryNameEn;
+
+    private List<String> tagNamesEn;
 
     private String description;
 

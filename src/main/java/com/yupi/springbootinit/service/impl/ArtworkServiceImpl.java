@@ -396,7 +396,11 @@ public class ArtworkServiceImpl extends ServiceImpl<ArtworkMapper, Artwork> impl
         if (StringUtils.isNotBlank(safeRequest.getSearchText())) {
             queryWrapper.and(wrapper -> wrapper.like("title", safeRequest.getSearchText())
                     .or()
+                    .like("titleEn", safeRequest.getSearchText())
+                    .or()
                     .like("summary", safeRequest.getSearchText())
+                    .or()
+                    .like("summaryEn", safeRequest.getSearchText())
                     .or()
                     .like("description", safeRequest.getSearchText()));
         }
@@ -686,15 +690,42 @@ public class ArtworkServiceImpl extends ServiceImpl<ArtworkMapper, Artwork> impl
             ArtworkVO artworkVO = new ArtworkVO();
             BeanUtils.copyProperties(artwork, artworkVO);
             fillArtworkAspectRatio(artworkVO);
-            artworkVO.setCategory(categoryMap.get(artwork.getCategoryId()));
-            artworkVO.setTagList(artworkTagMap.getOrDefault(artwork.getId(), Collections.emptyList()));
+            CategoryVO categoryVO = categoryMap.get(artwork.getCategoryId());
+            List<TagVO> tags = artworkTagMap.getOrDefault(artwork.getId(), Collections.emptyList());
+            artworkVO.setCategory(categoryVO);
+            artworkVO.setTagList(tags);
             boolean canAccess = ArtworkStatusEnum.PUBLISHED.getValue().equals(artwork.getStatus())
                     && !Integer.valueOf(1).equals(artwork.getIsDelete())
                     && (artwork.getMemberOnly() == null || artwork.getMemberOnly() == 0
                     || hasMemberAccess(artwork, loginUser) || unlockedIds.contains(artwork.getId()));
             artworkVO.setCanAccessPrompt(canAccess);
             artworkVO.setPermanentlyUnlocked(unlockedIds.contains(artwork.getId()));
-            artworkVO.setHasSourceCode(StringUtils.isNotBlank(artwork.getSourceZipUrl()));
+            boolean hasSourceCode = StringUtils.isNotBlank(artwork.getSourceZipUrl());
+            artworkVO.setHasSourceCode(hasSourceCode);
+
+            String rawCategoryName = categoryVO == null ? null : categoryVO.getName();
+            String primaryTagName = tags.isEmpty() ? null : tags.get(0).getName();
+            List<String> tagNames = tags.stream().map(TagVO::getName).collect(Collectors.toList());
+            String resolvedTitleEn = StringUtils.isNotBlank(artwork.getTitleEn())
+                    ? artwork.getTitleEn().trim()
+                    : com.yupi.springbootinit.seo.ArtworkEnglishSeoHelper.resolveTitleEn(
+                            artwork.getId(), artwork.getTitle(), rawCategoryName, primaryTagName);
+            String resolvedSummaryEn = StringUtils.isNotBlank(artwork.getSummaryEn())
+                    ? artwork.getSummaryEn().trim()
+                    : com.yupi.springbootinit.seo.ArtworkEnglishSeoHelper.resolveSummaryEn(
+                            artwork.getId(),
+                            resolvedTitleEn,
+                            rawCategoryName,
+                            primaryTagName,
+                            hasSourceCode,
+                            Integer.valueOf(1).equals(artwork.getIsDeconstructed()),
+                            artwork.getMemberOnly() == null || artwork.getMemberOnly() == 0);
+            artworkVO.setTitleEn(resolvedTitleEn);
+            artworkVO.setSummaryEn(resolvedSummaryEn);
+            artworkVO.setCategoryNameEn(
+                    com.yupi.springbootinit.seo.ArtworkEnglishSeoHelper.translateCategoryName(rawCategoryName));
+            artworkVO.setTagNamesEn(
+                    com.yupi.springbootinit.seo.ArtworkEnglishSeoHelper.translateTagNames(tagNames));
             return artworkVO;
         }).collect(Collectors.toList());
         fillFavoriteInfo(artworkVOList, loginUser == null ? null : loginUser.getId());
@@ -709,6 +740,10 @@ public class ArtworkServiceImpl extends ServiceImpl<ArtworkMapper, Artwork> impl
             ArtworkListVO item = new ArtworkListVO();
             item.setId(artworkVO.getId());
             item.setTitle(artworkVO.getTitle());
+            item.setTitleEn(artworkVO.getTitleEn());
+            item.setSummaryEn(artworkVO.getSummaryEn());
+            item.setCategoryNameEn(artworkVO.getCategoryNameEn());
+            item.setTagNamesEn(artworkVO.getTagNamesEn());
             item.setCoverUrl(artworkVO.getCoverUrl());
             item.setVideoUrl(artworkVO.getVideoUrl());
             item.setCategory(artworkVO.getCategory());

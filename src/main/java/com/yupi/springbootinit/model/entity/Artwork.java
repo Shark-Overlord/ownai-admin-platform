@@ -21,7 +21,11 @@ public class Artwork implements Serializable {
 
     private String title;
 
+    private String titleEn;
+
     private String summary;
+
+    private String summaryEn;
 
     private String description;
 

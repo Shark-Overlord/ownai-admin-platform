@@ -21,6 +21,7 @@ import com.yupi.springbootinit.service.ArtworkService;
 import com.yupi.springbootinit.service.BlogFrontService;
 import java.text.SimpleDateFormat;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.Comparator;
 import java.util.Date;
@@ -75,13 +76,17 @@ public class SeoContentService {
     private static final Pattern POST_PATH = Pattern.compile("^/tutorials/posts/(\\d{1,19})$");
     private static final Pattern BOOK_PATH = Pattern.compile("^/tutorials/books/(\\d{1,19})$");
     private static final Pattern PROMPT_PATH = Pattern.compile("^/prompts/(\\d{1,19})$");
+    private static final Pattern TOPIC_PATH = Pattern.compile("^/topics/([a-z0-9-]+)$");
     private static final Pattern H1_OPEN = Pattern.compile("(?i)<h1(?=[\\s>])");
     private static final Pattern H1_CLOSE = Pattern.compile("(?i)</h1\\s*>");
+    private static final int TOPIC_ITEM_LIMIT = 60;
 
     /** Public pages that are indexable without login, in sitemap order. */
     private static final String[][] CORE_PAGES = {
-            {"/frontend-prompts", "前端提示词库",
+            {"/frontend-prompts", "前端提示词库 / Prompt Library",
                     "按页面类型和风格分类的网页、组件与交互提示词，附真实渲染效果，免费提示词可直接查看全文"},
+            {"/topics", "Frontend UI Prompt Topics / 专题词库导航",
+                    "Curated 26 topic hubs by AI coding agent (Codex, Antigravity, Claude Code, Cursor), page type, and UI pattern"},
             {"/ownai-design", "OwnAI Design 浏览器插件",
                     "复制网页组件结构、样式与交互信息，生成适用于 Codex、Antigravity、Claude 和 Cursor 的 UI 复刻提示词"},
             {"/tutorials", "系统教程", "前端开发、智能体构建和 Vibe Coding 实战教程与免费文章"},
@@ -131,6 +136,7 @@ public class SeoContentService {
 
     private static boolean isRenderable(String path) {
         return "/".equals(path) || "/tutorials".equals(path) || "/frontend-prompts".equals(path)
+                || "/topics".equals(path) || TOPIC_PATH.matcher(path).matches()
                 || "/pricing".equals(path) || "/ownai-design".equals(path) || "/contact".equals(path)
                 || "/video-backgrounds".equals(path) || "/codex-reset".equals(path)
                 || "/legal/privacy".equals(path) || "/legal/terms".equals(path)
@@ -148,6 +154,9 @@ public class SeoContentService {
         }
         if ("/frontend-prompts".equals(path)) {
             return promptLibrary();
+        }
+        if ("/topics".equals(path)) {
+            return topicsIndex();
         }
         if ("/pricing".equals(path)) {
             return pricing();
@@ -167,7 +176,11 @@ public class SeoContentService {
         if (path.startsWith("/legal/")) {
             return legalPage(path);
         }
-        Matcher matcher = POST_PATH.matcher(path);
+        Matcher matcher = TOPIC_PATH.matcher(path);
+        if (matcher.matches()) {
+            return topicHub(matcher.group(1));
+        }
+        matcher = POST_PATH.matcher(path);
         if (matcher.matches()) {
             Long id = parseId(matcher.group(1));
             return id == null ? SeoPage.notFound() : post(id);
@@ -193,6 +206,9 @@ public class SeoContentService {
         appendUrl(xml, seen, SITE + "/", null);
         for (String[] page : CORE_PAGES) {
             appendUrl(xml, seen, SITE + page[0], null);
+        }
+        for (SeoTopicCatalog.TopicDef topic : SeoTopicCatalog.allTopics()) {
+            appendUrl(xml, seen, topicUrl(topic.getSlug()), null);
         }
         for (String legal : LEGAL_PATHS) {
             appendUrl(xml, seen, SITE + legal, null);
@@ -230,11 +246,20 @@ public class SeoContentService {
             }
             text.append('\n');
         }
+        text.append("\n## Topic Hubs (Codex · Antigravity · Claude · Cursor)\n\n");
+        for (SeoTopicCatalog.TopicDef topic : SeoTopicCatalog.allTopics()) {
+            appendLlmsLink(text, topic.getTitleEn() + " / " + topic.getTitleZh(),
+                    topicUrl(topic.getSlug()), topic.getDescriptionEn());
+        }
         List<PromptEntry> freePrompts = current.freePrompts();
         if (!freePrompts.isEmpty()) {
-            text.append("\n## 免费前端提示词\n\n");
+            text.append("\n## 免费前端提示词 / Free Frontend UI Prompts\n\n");
             for (PromptEntry prompt : freePrompts) {
-                appendLlmsLink(text, prompt.title, promptUrl(prompt.id), prompt.summary);
+                String label = prompt.titleEn.equalsIgnoreCase(prompt.title)
+                        ? prompt.titleEn
+                        : prompt.titleEn + " (" + prompt.title + ")";
+                String note = firstNonBlank(prompt.summaryEn, prompt.summary);
+                appendLlmsLink(text, label, promptUrl(prompt.id), note);
             }
         }
         if (!current.books.isEmpty()) {
@@ -520,6 +545,156 @@ public class SeoContentService {
         return page;
     }
 
+    private SeoPage topicsIndex() {
+        Catalog current = catalog();
+        String url = SITE + "/topics";
+        String title = "Frontend UI Prompt Topics — Codex, Antigravity, Claude & Cursor | 专题词库 · OwnAI";
+        String desc = "Browse 26 curated UI prompt topic hubs across OpenAI Codex, Google Antigravity, Claude Code, Cursor, SaaS landing pages, Bento sections, analytics dashboards, and GLSL shaders.";
+        List<String[]> crumbs = Collections.singletonList(new String[]{"Topics / 专题词库", url});
+
+        StringBuilder body = new StringBuilder(breadcrumbHtml(crumbs));
+        body.append("<main><h1>Frontend UI Prompt Topics · 前端提示词专题词库</h1><p>")
+                .append(esc(desc)).append("</p>");
+        List<Map<String, Object>> items = new ArrayList<>();
+        appendTopicGroup(body, items, current.prompts, "AI Coding Agent Workflows / AI 编程工具工作流", "agent");
+        appendTopicGroup(body, items, current.prompts, "UI Categories / 核心页面分类", "category");
+        appendTopicGroup(body, items, current.prompts, "Component & Vertical Hubs / 高频垂直场景", "tag");
+        body.append("<p><a href=\"/frontend-prompts\">Browse All 920+ Prompts / 浏览全部提示词</a></p></main>");
+
+        Map<String, Object> collection = node("CollectionPage");
+        collection.put("@id", url);
+        collection.put("name", title);
+        collection.put("url", url);
+        collection.put("description", desc);
+        collection.put("inLanguage", Arrays.asList("en-US", "zh-CN"));
+        collection.put("isPartOf", Collections.singletonMap("@id", SITE + "/#website"));
+        if (!items.isEmpty()) {
+            Map<String, Object> list = node("ItemList");
+            list.put("itemListElement", items);
+            collection.put("mainEntity", list);
+        }
+
+        SeoPage page = basePage(title, desc, url, DEFAULT_IMAGE);
+        page.setJsonLd(graph(collection, breadcrumbLd(crumbs)));
+        page.setBodyHtml(body.toString());
+        return page;
+    }
+
+    private void appendTopicGroup(
+            StringBuilder body,
+            List<Map<String, Object>> ldItems,
+            List<PromptEntry> allPrompts,
+            String heading,
+            String group) {
+        body.append("<section><h2>").append(esc(heading)).append("</h2><ul>");
+        for (SeoTopicCatalog.TopicDef topic : SeoTopicCatalog.allTopics()) {
+            if (!group.equals(topic.getGroup())) {
+                continue;
+            }
+            long count = allPrompts.stream()
+                    .filter(p -> topic.matches(p.categoryId, p.tagIds))
+                    .count();
+            String href = "/topics/" + topic.getSlug();
+            body.append("<li><a href=\"").append(href).append("\">")
+                    .append(esc(topic.getTitleEn())).append(" · ").append(esc(topic.getTitleZh())).append("</a>");
+            if (count > 0) {
+                body.append(" (").append(count).append(")");
+            }
+            body.append(": ").append(esc(topic.getDescriptionEn())).append("</li>");
+
+            Map<String, Object> item = node("ListItem");
+            item.put("position", ldItems.size() + 1);
+            item.put("url", SITE + href);
+            item.put("name", topic.getTitleEn());
+            ldItems.add(item);
+        }
+        body.append("</ul></section>");
+    }
+
+    private SeoPage topicHub(String slug) {
+        SeoTopicCatalog.TopicDef topic = SeoTopicCatalog.bySlug(slug);
+        if (topic == null) {
+            return SeoPage.notFound();
+        }
+        Catalog current = catalog();
+        List<PromptEntry> matched = current.prompts.stream()
+                .filter(entry -> topic.matches(entry.categoryId, entry.tagIds))
+                .collect(Collectors.toList());
+        String url = topicUrl(topic.getSlug());
+        String title = topic.getTitleEn() + " | " + topic.getTitleZh() + " · OwnAI";
+        String desc = topic.getDescriptionEn();
+        String image = matched.stream()
+                .map(entry -> entry.coverUrl)
+                .filter(StringUtils::isNotBlank)
+                .findFirst()
+                .orElse(DEFAULT_IMAGE);
+
+        List<String[]> crumbs = Arrays.asList(
+                new String[]{"Topics / 专题词库", SITE + "/topics"},
+                new String[]{topic.getTitleEn(), url});
+
+        StringBuilder body = new StringBuilder(breadcrumbHtml(crumbs));
+        body.append("<main><h1>").append(esc(topic.getTitleEn())).append(" · ").append(esc(topic.getTitleZh()))
+                .append("</h1><p>").append(esc(topic.getDescriptionEn())).append("</p>")
+                .append("<p>").append(esc(topic.getDescriptionZh())).append("</p>")
+                .append("<section><h2>Workflow for Codex, Antigravity, Claude &amp; Cursor</h2>")
+                .append("<p>").append(esc(topic.getGuideEn())).append("</p>")
+                .append("<p>").append(esc(topic.getGuideZh())).append("</p></section>");
+
+        if (!matched.isEmpty()) {
+            body.append("<section><h2>Curated UI Prompts (").append(matched.size()).append(")</h2><ul>");
+            for (PromptEntry entry : matched.subList(0, Math.min(TOPIC_ITEM_LIMIT, matched.size()))) {
+                body.append("<li><a href=\"/prompts/").append(entry.id).append("\">")
+                        .append(esc(entry.titleEn));
+                if (!entry.titleEn.equalsIgnoreCase(entry.title)) {
+                    body.append(" (").append(esc(entry.title)).append(")");
+                }
+                body.append("</a>: ").append(esc(abbreviate(firstNonBlank(entry.summaryEn, entry.summary), 160)))
+                        .append("</li>");
+            }
+            body.append("</ul></section>");
+        }
+
+        if (!topic.getRelatedSlugs().isEmpty()) {
+            body.append("<section><h2>Related Topics / 相关专题</h2><ul>");
+            for (String relSlug : topic.getRelatedSlugs()) {
+                SeoTopicCatalog.TopicDef rel = SeoTopicCatalog.bySlug(relSlug);
+                if (rel != null) {
+                    body.append("<li><a href=\"/topics/").append(rel.getSlug()).append("\">")
+                            .append(esc(rel.getTitleEn())).append("</a></li>");
+                }
+            }
+            body.append("</ul></section>");
+        }
+        body.append("<p><a href=\"/frontend-prompts\">Browse All UI Prompts</a> · <a href=\"/pricing\">Membership ($9 / $39 / $79)</a></p></main>");
+
+        Map<String, Object> collection = node("CollectionPage");
+        collection.put("@id", url);
+        collection.put("name", topic.getTitleEn());
+        collection.put("url", url);
+        collection.put("description", desc);
+        collection.put("inLanguage", Arrays.asList("en-US", "zh-CN"));
+        collection.put("isPartOf", Collections.singletonMap("@id", SITE + "/#website"));
+        List<Map<String, Object>> items = new ArrayList<>();
+        for (PromptEntry entry : matched.subList(0, Math.min(30, matched.size()))) {
+            Map<String, Object> item = node("ListItem");
+            item.put("position", items.size() + 1);
+            item.put("url", promptUrl(entry.id));
+            item.put("name", entry.titleEn);
+            items.add(item);
+        }
+        if (!items.isEmpty()) {
+            Map<String, Object> list = node("ItemList");
+            list.put("itemListElement", items);
+            collection.put("mainEntity", list);
+        }
+
+        SeoPage page = basePage(title, desc, url, image);
+        page.setJsonLd(graph(collection, breadcrumbLd(crumbs)));
+        page.setBodyHtml(body.toString());
+        return page;
+    }
+
     private SeoPage prompt(Long id) {
         ArtworkDetailVO artwork;
         try {
@@ -534,37 +709,64 @@ public class SeoContentService {
         boolean free = Boolean.TRUE.equals(artwork.getCanAccessPrompt());
         String url = promptUrl(artwork.getId());
         String title = StringUtils.defaultIfBlank(StringUtils.trim(artwork.getTitle()), "未命名提示词");
-        String description = abbreviate(firstNonBlank(artwork.getSummary(), artwork.getDescription(),
-                title + " 的前端界面提示词与真实渲染效果"), 160);
-        String image = StringUtils.defaultIfBlank(artwork.getCoverUrl(), DEFAULT_IMAGE);
         String category = artwork.getCategory() == null ? null : StringUtils.trimToNull(artwork.getCategory().getName());
         List<String> tags = artwork.getTagList() == null ? Collections.<String>emptyList()
                 : artwork.getTagList().stream().map(tag -> StringUtils.trimToNull(tag.getName()))
                         .filter(Objects::nonNull).collect(Collectors.toList());
+        String primaryTag = tags.isEmpty() ? null : tags.get(0);
+        String titleEn = StringUtils.isNotBlank(artwork.getTitleEn())
+                ? artwork.getTitleEn().trim()
+                : ArtworkEnglishSeoHelper.resolveTitleEn(artwork.getId(), title, category, primaryTag);
+        String summaryEn = StringUtils.isNotBlank(artwork.getSummaryEn())
+                ? artwork.getSummaryEn().trim()
+                : ArtworkEnglishSeoHelper.resolveSummaryEn(
+                        artwork.getId(),
+                        titleEn,
+                        category,
+                        primaryTag,
+                        Boolean.TRUE.equals(artwork.getHasSourceCode()),
+                        Integer.valueOf(1).equals(artwork.getIsDeconstructed()),
+                        free);
+        String categoryEn = ArtworkEnglishSeoHelper.translateCategoryName(category);
+        List<Long> tagIds = artwork.getTagList() == null ? Collections.emptyList()
+                : artwork.getTagList().stream()
+                        .map(tag -> tag.getId())
+                        .filter(Objects::nonNull)
+                        .collect(Collectors.toList());
+        SeoTopicCatalog.TopicDef bestTopic = SeoTopicCatalog.findBestTopic(artwork.getCategoryId(), tagIds);
+        String description = abbreviate(firstNonBlank(summaryEn, artwork.getSummary(), artwork.getDescription(),
+                titleEn + " frontend UI prompt and live preview for Codex, Antigravity & Claude"), 160);
+        String image = StringUtils.defaultIfBlank(artwork.getCoverUrl(), DEFAULT_IMAGE);
         Date updatedAt = artwork.getUpdateTime() != null ? artwork.getUpdateTime() : artwork.getCreateTime();
         List<String[]> crumbs = new ArrayList<>();
         crumbs.add(new String[]{"前端提示词库", SITE + "/frontend-prompts"});
-        crumbs.add(new String[]{title, url});
+        if (bestTopic != null) {
+            crumbs.add(new String[]{bestTopic.getTitleEn(), topicUrl(bestTopic.getSlug())});
+        }
+        crumbs.add(new String[]{titleEn, url});
 
         StringBuilder body = new StringBuilder(breadcrumbHtml(crumbs));
-        body.append("<article><h1>").append(esc(title)).append("</h1><p>");
-        List<String> metaParts = new ArrayList<>();
-        if (category != null) {
-            metaParts.add("分类：" + esc(category));
+        body.append("<article><h1>").append(esc(titleEn));
+        if (!titleEn.equalsIgnoreCase(title)) {
+            body.append(" · ").append(esc(title));
         }
+        body.append("</h1><p>");
+        List<String> metaParts = new ArrayList<>();
+        metaParts.add("Category: " + esc(categoryEn) + (category != null ? " (" + esc(category) + ")" : ""));
         if (!tags.isEmpty()) {
             metaParts.add("标签：" + esc(String.join("、", tags)));
         }
-        metaParts.add(free ? "免费" : "会员专享");
+        metaParts.add(free ? "Free / 免费" : "Member Pass / 会员专享");
         if (updatedAt != null) {
             metaParts.add("<time datetime=\"" + isoDate(updatedAt) + "\">更新于 " + displayDate(updatedAt) + "</time>");
         }
         body.append(String.join(" · ", metaParts)).append("</p>");
         if (StringUtils.isNotBlank(artwork.getCoverUrl())) {
             body.append("<figure><img src=\"").append(esc(artwork.getCoverUrl())).append("\" alt=\"")
-                    .append(esc(title)).append(" 渲染效果\" loading=\"lazy\" /><figcaption>")
-                    .append(esc(title)).append(" 的真实渲染效果</figcaption></figure>");
+                    .append(esc(titleEn)).append(" UI preview\" loading=\"lazy\" /><figcaption>")
+                    .append(esc(titleEn)).append(" live UI preview / 真实渲染效果</figcaption></figure>");
         }
+        body.append("<section><h2>Overview</h2><p>").append(esc(summaryEn)).append("</p></section>");
         if (StringUtils.isNotBlank(artwork.getSummary())) {
             body.append("<p>").append(esc(artwork.getSummary().trim())).append("</p>");
         }
@@ -573,39 +775,54 @@ public class SeoContentService {
             body.append(paragraphs(artwork.getDescription()));
         }
         if (free && StringUtils.isNotBlank(artwork.getPromptContent())) {
-            body.append("<h2>提示词全文</h2><pre><code>").append(esc(artwork.getPromptContent()))
+            body.append("<h2>提示词全文 / Full Prompt</h2><pre><code>").append(esc(artwork.getPromptContent()))
                     .append("</code></pre>");
         } else {
-            body.append("<section><h2>完整提示词</h2><p>该提示词为会员内容。开通会员后可复制完整提示词");
+            body.append("<section><h2>完整提示词 / Full UI Prompt &amp; Source</h2><p>该提示词为会员内容。开通会员后可复制完整提示词");
             if (Boolean.TRUE.equals(artwork.getHasSourceCode())) {
                 body.append("、下载源码");
             }
             if (Integer.valueOf(1).equals(artwork.getIsDeconstructed())) {
                 body.append("并查看深度解构");
             }
-            body.append("；支持月费、年费与永久买断通行证。</p><p><a href=\"/pricing\">查看会员方案</a></p></section>");
+            body.append("；支持 $9 / $39 / $79 (¥29 / ¥128 / ¥298) 一次性月费、年费与永久买断通行证。</p><p><a href=\"/pricing\">View Membership Plans / 查看会员方案</a></p></section>");
         }
-        body.append("</article><p><a href=\"/frontend-prompts\">浏览更多前端提示词</a></p>");
+        body.append("</article><p><a href=\"/frontend-prompts\">Browse More UI Prompts / 浏览更多前端提示词</a>");
+        if (bestTopic != null) {
+            body.append(" · <a href=\"/topics/").append(bestTopic.getSlug()).append("\">")
+                    .append(esc(bestTopic.getTitleEn())).append("</a>");
+        }
+        body.append("</p>");
 
         Map<String, Object> work = node("CreativeWork");
         work.put("@id", url);
-        work.put("name", title);
+        work.put("name", titleEn);
+        if (!titleEn.equalsIgnoreCase(title)) {
+            work.put("alternateName", title);
+        }
         work.put("description", description);
         work.put("image", image);
         work.put("url", url);
-        work.put("inLanguage", "zh-CN");
+        work.put("inLanguage", Arrays.asList("en-US", "zh-CN"));
         work.put("isAccessibleForFree", free);
-        putIfNotNull(work, "genre", category);
-        if (!tags.isEmpty()) {
-            work.put("keywords", String.join(",", tags));
+        putIfNotNull(work, "genre", categoryEn);
+        List<String> allKeywords = new ArrayList<>();
+        allKeywords.addAll(ArtworkEnglishSeoHelper.translateTagNames(tags));
+        allKeywords.addAll(tags);
+        if (!allKeywords.isEmpty()) {
+            work.put("keywords", String.join(",", allKeywords));
         }
         putIfNotNull(work, "dateCreated", artwork.getCreateTime() == null ? null : isoDate(artwork.getCreateTime()));
         putIfNotNull(work, "dateModified", updatedAt == null ? null : isoDate(updatedAt));
         work.put("author", organization());
         work.put("publisher", organization());
-        work.put("isPartOf", Collections.singletonMap("@id", SITE + "/frontend-prompts"));
+        work.put("isPartOf", Collections.singletonMap("@id",
+                bestTopic != null ? topicUrl(bestTopic.getSlug()) : SITE + "/frontend-prompts"));
 
-        SeoPage page = basePage(title + " · 前端提示词 · OwnAI", description, url, image);
+        String pageTitle = titleEn.equalsIgnoreCase(title)
+                ? titleEn + " — UI Prompt · 前端提示词 · OwnAI"
+                : titleEn + " (" + title + ") · 前端提示词 · OwnAI";
+        SeoPage page = basePage(pageTitle, description, url, image);
         page.setType("article");
         page.setJsonLd(graph(work, breadcrumbLd(crumbs)));
         page.setBodyHtml(body.toString());
@@ -1071,6 +1288,10 @@ public class SeoContentService {
         return SITE + "/prompts/" + id;
     }
 
+    private static String topicUrl(String slug) {
+        return SITE + "/topics/" + slug;
+    }
+
     private static String isoDate(Date date) {
         SimpleDateFormat format = new SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ssXXX");
         format.setTimeZone(TimeZone.getTimeZone("Asia/Shanghai"));
@@ -1142,15 +1363,36 @@ public class SeoContentService {
     private static final class PromptEntry {
         private final Long id;
         private final String title;
+        private final String titleEn;
         private final String summary;
+        private final String summaryEn;
+        private final String coverUrl;
+        private final Long categoryId;
+        private final Set<Long> tagIds;
         private final boolean free;
         private final Date createdAt;
         private final Date updatedAt;
 
-        private PromptEntry(Long id, String title, String summary, boolean free, Date createdAt, Date updatedAt) {
+        private PromptEntry(
+                Long id,
+                String title,
+                String titleEn,
+                String summary,
+                String summaryEn,
+                String coverUrl,
+                Long categoryId,
+                Set<Long> tagIds,
+                boolean free,
+                Date createdAt,
+                Date updatedAt) {
             this.id = id;
             this.title = title;
+            this.titleEn = titleEn;
             this.summary = summary;
+            this.summaryEn = summaryEn;
+            this.coverUrl = coverUrl;
+            this.categoryId = categoryId;
+            this.tagIds = tagIds;
             this.free = free;
             this.createdAt = createdAt;
             this.updatedAt = updatedAt;
@@ -1158,10 +1400,42 @@ public class SeoContentService {
 
         private static PromptEntry of(ArtworkVO artwork) {
             // Anonymous listing: canAccessPrompt is true only for memberOnly=0.
-            return new PromptEntry(artwork.getId(),
-                    StringUtils.defaultIfBlank(StringUtils.trim(artwork.getTitle()), "未命名提示词"),
+            String title = StringUtils.defaultIfBlank(StringUtils.trim(artwork.getTitle()), "未命名提示词");
+            String categoryName = artwork.getCategory() == null ? null : artwork.getCategory().getName();
+            String primaryTagName = (artwork.getTagList() != null && !artwork.getTagList().isEmpty())
+                    ? artwork.getTagList().get(0).getName() : null;
+            boolean free = Boolean.TRUE.equals(artwork.getCanAccessPrompt());
+            String titleEn = StringUtils.isNotBlank(artwork.getTitleEn())
+                    ? artwork.getTitleEn().trim()
+                    : ArtworkEnglishSeoHelper.resolveTitleEn(artwork.getId(), title, categoryName, primaryTagName);
+            String summaryEn = StringUtils.isNotBlank(artwork.getSummaryEn())
+                    ? artwork.getSummaryEn().trim()
+                    : ArtworkEnglishSeoHelper.resolveSummaryEn(
+                            artwork.getId(),
+                            titleEn,
+                            categoryName,
+                            primaryTagName,
+                            Boolean.TRUE.equals(artwork.getHasSourceCode()),
+                            Integer.valueOf(1).equals(artwork.getIsDeconstructed()),
+                            free);
+            Long resolvedCategoryId = artwork.getCategoryId() != null
+                    ? artwork.getCategoryId()
+                    : (artwork.getCategory() != null ? artwork.getCategory().getId() : null);
+            Set<Long> resolvedTagIds = artwork.getTagList() == null ? Collections.emptySet()
+                    : artwork.getTagList().stream()
+                            .map(tag -> tag.getId())
+                            .filter(Objects::nonNull)
+                            .collect(Collectors.toSet());
+            return new PromptEntry(
+                    artwork.getId(),
+                    title,
+                    titleEn,
                     StringUtils.trimToNull(artwork.getSummary()),
-                    Boolean.TRUE.equals(artwork.getCanAccessPrompt()),
+                    summaryEn,
+                    StringUtils.trimToNull(artwork.getCoverUrl()),
+                    resolvedCategoryId,
+                    resolvedTagIds,
+                    free,
                     artwork.getCreateTime(),
                     artwork.getUpdateTime() != null ? artwork.getUpdateTime() : artwork.getCreateTime());
         }

@@ -16,8 +16,11 @@ export type PromptAccessState = "public" | "unlocked" | "locked";
 export interface SiteItem {
   id: string;
   title: string;
+  titleEn?: string;
   description: string;
+  summaryEn?: string;
   category: string;
+  categoryEn?: string;
   sourceType?: "artwork" | "promptAsset";
   memberOnly?: number;
   canAccess?: boolean;
@@ -28,6 +31,7 @@ export interface SiteItem {
   hasSourceCode?: boolean;
   isDeconstructed?: boolean;
   tags: string[];
+  tagsEn?: string[];
   assetTags?: string[];
   assetTagTexts?: string[];
   sceneTags?: string[];
@@ -297,8 +301,12 @@ export interface ArtworkVO {
   sort?: number;
   status?: number;
   summary?: string;
+  summaryEn?: string;
+  categoryNameEn?: string;
+  tagNamesEn?: string[];
   tagList?: TagVO[];
   title: string;
+  titleEn?: string;
   videoUrl?: string;
   viewCount?: number;
 }
