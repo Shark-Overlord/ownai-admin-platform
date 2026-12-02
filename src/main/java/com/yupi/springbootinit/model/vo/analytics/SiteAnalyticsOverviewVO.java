@@ -27,6 +27,12 @@ public class SiteAnalyticsOverviewVO implements Serializable {
 
     private List<DimensionMetric> deviceDistribution = new ArrayList<>();
 
+    private List<DimensionMetric> countryDistribution = new ArrayList<>();
+
+    private List<DimensionMetric> chinaProvinceDistribution = new ArrayList<>();
+
+    private List<DimensionMetric> topCities = new ArrayList<>();
+
     private TutorialContentSummary tutorialContentSummary = new TutorialContentSummary();
 
     private List<TutorialBookMetric> tutorialBooks = new ArrayList<>();

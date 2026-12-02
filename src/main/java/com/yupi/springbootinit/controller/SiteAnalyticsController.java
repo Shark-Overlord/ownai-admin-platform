@@ -9,6 +9,7 @@ import com.yupi.springbootinit.model.entity.User;
 import com.yupi.springbootinit.model.vo.analytics.SiteAnalyticsOverviewVO;
 import com.yupi.springbootinit.service.SiteAnalyticsService;
 import com.yupi.springbootinit.service.UserService;
+import com.yupi.springbootinit.utils.NetUtils;
 import io.swagger.annotations.Api;
 import io.swagger.annotations.ApiOperation;
 import java.time.LocalDate;
@@ -39,7 +40,7 @@ public class SiteAnalyticsController {
             HttpServletRequest request) {
         User loginUser = userService.getLoginUserPermitNull(request);
         return ResultUtils.success(siteAnalyticsService.trackPageView(
-                trackRequest, loginUser, request.getHeader("User-Agent")));
+                trackRequest, loginUser, request.getHeader("User-Agent"), NetUtils.getIpAddress(request)));
     }
 
     @GetMapping("/admin/overview")

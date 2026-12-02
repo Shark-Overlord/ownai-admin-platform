@@ -13,6 +13,9 @@ CREATE TABLE IF NOT EXISTS site_visit_event (
     utmCampaign VARCHAR(150) NULL,
     deviceType VARCHAR(32) NOT NULL DEFAULT 'other',
     browserName VARCHAR(50) NOT NULL DEFAULT 'Other',
+    countryName VARCHAR(64) NOT NULL DEFAULT '未知' COMMENT 'Resolved country/region name from IP',
+    provinceName VARCHAR(64) NOT NULL DEFAULT '' COMMENT 'Resolved province/state name from IP',
+    cityName VARCHAR(64) NOT NULL DEFAULT '' COMMENT 'Resolved city name from IP',
     eventTime DATETIME NOT NULL,
     createTime DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
     PRIMARY KEY (id),
@@ -20,7 +23,9 @@ CREATE TABLE IF NOT EXISTS site_visit_event (
     KEY idx_site_visit_visitor_time (visitorHash, eventTime),
     KEY idx_site_visit_user_time (userId, eventTime),
     KEY idx_site_visit_page_time (pagePath, eventTime),
-    KEY idx_site_visit_source_time (sourceName, eventTime)
+    KEY idx_site_visit_source_time (sourceName, eventTime),
+    KEY idx_site_visit_country_time (countryName, eventTime),
+    KEY idx_site_visit_province_time (countryName, provinceName, eventTime)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='Frontend page view events';
 
 CREATE TABLE IF NOT EXISTS site_analytics_daily (
@@ -37,7 +42,7 @@ CREATE TABLE IF NOT EXISTS site_analytics_daily (
 CREATE TABLE IF NOT EXISTS site_analytics_dimension_daily (
     id BIGINT NOT NULL AUTO_INCREMENT,
     statDate DATE NOT NULL,
-    dimensionType VARCHAR(20) NOT NULL COMMENT 'page/source/device',
+    dimensionType VARCHAR(20) NOT NULL COMMENT 'page/source/device/country/china_province/city',
     dimensionValue VARCHAR(255) NOT NULL,
     pv BIGINT NOT NULL DEFAULT 0,
     uv BIGINT NOT NULL DEFAULT 0,
