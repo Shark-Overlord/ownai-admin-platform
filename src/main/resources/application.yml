@@ -84,6 +84,18 @@ ownai:
   network:
     trusted-proxy-cidrs: ${OWNAI_TRUSTED_PROXY_CIDRS:}
     trusted-origin-secret: ${OWNAI_TRUSTED_ORIGIN_SECRET:}
+  oauth:
+    google:
+      enabled: ${OWNAI_OAUTH_GOOGLE_ENABLED:false}
+      client-id: ${OWNAI_OAUTH_GOOGLE_CLIENT_ID:}
+      jwks-url: ${OWNAI_OAUTH_GOOGLE_JWKS_URL:https://www.googleapis.com/oauth2/v3/certs}
+    github:
+      enabled: ${OWNAI_OAUTH_GITHUB_ENABLED:false}
+      client-id: ${OWNAI_OAUTH_GITHUB_CLIENT_ID:}
+      client-secret: ${OWNAI_OAUTH_GITHUB_CLIENT_SECRET:}
+      token-url: ${OWNAI_OAUTH_GITHUB_TOKEN_URL:https://github.com/login/oauth/access_token}
+      user-url: ${OWNAI_OAUTH_GITHUB_USER_URL:https://api.github.com/user}
+      emails-url: ${OWNAI_OAUTH_GITHUB_EMAILS_URL:https://api.github.com/user/emails}
   mcp:
     allow-anonymous-preview: ${OWNAI_MCP_ALLOW_ANONYMOUS_PREVIEW:true}
     web-base-url: ${OWNAI_MCP_WEB_BASE_URL:https://ownai.icu}

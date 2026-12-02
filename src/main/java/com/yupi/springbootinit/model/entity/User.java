@@ -26,6 +26,10 @@ public class User implements Serializable {
 
     private String mpOpenId;
 
+    private String googleSub;
+
+    private String githubId;
+
     private String userName;
 
     private String userAvatar;

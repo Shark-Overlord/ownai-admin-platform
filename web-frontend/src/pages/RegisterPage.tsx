@@ -1,9 +1,14 @@
 import { useEffect, useState } from "react";
 import * as DialogPrimitive from "@radix-ui/react-dialog";
 import { X } from "lucide-react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 import { AuthShell } from "@/components/auth/AuthShell";
-import { registerUserByEmail, sendRegisterEmailCode } from "@/lib/auth";
+import { OAuthButtons } from "@/components/auth/OAuthButtons";
+import {
+  persistLoginUser,
+  registerAndLoginByEmail,
+  sendRegisterEmailCode,
+} from "@/lib/auth";
 import { usePreferredLocale } from "@/lib/locale";
 
 const REGISTER_PAGE_COPY = {
@@ -29,7 +34,7 @@ const REGISTER_PAGE_COPY = {
     passwordsRequired: "Please complete both password fields",
     passwordsMismatch: "Passwords do not match",
     codeSent: "Verification code sent, please check your inbox",
-    success: "Account created, redirecting to sign in",
+    success: "Account created, signing you in...",
     registerFailed: "Registration failed",
     submitting: "Creating account...",
     submit: "Create account",
@@ -71,7 +76,7 @@ const REGISTER_PAGE_COPY = {
     passwordsRequired: "请填写两次密码",
     passwordsMismatch: "两次输入的密码不一致",
     codeSent: "验证码已发送，请检查邮箱",
-    success: "注册成功，正在前往登录页",
+    success: "注册成功，正在自动登录...",
     registerFailed: "注册失败",
     submitting: "注册中...",
     submit: "注册",
@@ -100,7 +105,21 @@ function isValidEmail(value: string) {
 export function RegisterPage() {
   const { locale } = usePreferredLocale();
   const copy = REGISTER_PAGE_COPY[locale];
+  const location = useLocation();
   const navigate = useNavigate();
+  const queryRedirect = new URLSearchParams(location.search).get("redirectTo");
+  const safeQueryRedirect =
+    queryRedirect && queryRedirect.startsWith("/") && !queryRedirect.startsWith("//")
+      ? queryRedirect
+      : "";
+  const redirectTo =
+    (location.state as { redirectTo?: string } | null)?.redirectTo ||
+    safeQueryRedirect ||
+    "/";
+  const loginTarget =
+    redirectTo && redirectTo !== "/"
+      ? `/auth/login?redirectTo=${encodeURIComponent(redirectTo)}`
+      : "/auth/login";
   const [form, setForm] = useState({
     checkPassword: "",
     emailCode: "",
@@ -175,19 +194,31 @@ export function RegisterPage() {
     return true;
   };
 
+  const finishOAuthRedirect = (_user: unknown, targetPath = redirectTo) => {
+    setError("");
+    setSuccess(copy.success);
+    window.setTimeout(() => {
+      navigate(targetPath, { replace: true });
+    }, 500);
+  };
+
   const submitRegistration = async () => {
     try {
       setIsSubmitting(true);
-      await registerUserByEmail({
+      const user = await registerAndLoginByEmail({
         checkPassword: form.checkPassword,
         emailCode: form.emailCode.trim(),
         userEmail: form.userEmail.trim(),
         userPassword: form.userPassword,
       });
+      persistLoginUser({
+        ...user,
+        userAccount: user.userAccount || form.userEmail.trim(),
+      });
       setSuccess(copy.success);
       window.setTimeout(() => {
-        navigate("/auth/login", { replace: true });
-      }, 900);
+        navigate(redirectTo, { replace: true });
+      }, 600);
     } catch (submitError) {
       setError(
         submitError instanceof Error
@@ -223,10 +254,10 @@ export function RegisterPage() {
     <AuthShell
       switchLabel={copy.switchLabel}
       switchCta={copy.switchCta}
-      switchTo="/auth/login"
+      switchTo={loginTarget}
     >
       <div className="w-full max-w-[400px] mx-auto">
-        <div className="mb-8 space-y-2 text-left">
+        <div className="mb-6 space-y-2 text-left">
           <h2 className="text-[28px] sm:text-[32px] font-semibold tracking-[-0.04em] text-white leading-[1.2]">
             {copy.title}
           </h2>
@@ -234,6 +265,15 @@ export function RegisterPage() {
             {copy.subtitle}
           </p>
         </div>
+
+        <OAuthButtons
+          redirectTo={redirectTo}
+          onSuccess={finishOAuthRedirect}
+          onError={(msg) => {
+            setSuccess("");
+            setError(msg);
+          }}
+        />
 
         <form className="space-y-4" onSubmit={handleSubmit}>
           <label className="block">
@@ -349,7 +389,7 @@ export function RegisterPage() {
         <p className="mt-6 text-center text-[13px] text-zinc-400">
           {copy.footerLabel}{" "}
           <Link
-            to="/auth/login"
+            to={loginTarget}
             className="font-medium text-white underline underline-offset-4 transition-opacity hover:opacity-80"
           >
             {copy.footerCta}

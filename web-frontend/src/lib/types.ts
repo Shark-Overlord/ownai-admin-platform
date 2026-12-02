@@ -149,6 +149,18 @@ export interface UserEmailRegisterRequest {
   userPassword: string;
 }
 
+export interface EmailCodeLoginRequest {
+  userEmail: string;
+  emailCode: string;
+}
+
+export interface OAuthClientConfig {
+  googleEnabled: boolean;
+  googleClientId?: string;
+  githubEnabled: boolean;
+  githubClientId?: string;
+}
+
 export interface LoginCaptchaResponse {
   captchaId: string;
   imageBase64?: string;

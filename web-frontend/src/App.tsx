@@ -11,6 +11,7 @@ const HomePage = lazy(() => import("@/pages/HomePage").then(module => ({ default
 const OwnAIDesignPage = lazy(() => import("@/pages/OwnAIDesignPage").then(module => ({ default: module.OwnAIDesignPage })));
 const ImageStudio2Page = lazy(() => import("@/pages/ImageStudio2Page").then(module => ({ default: module.ImageStudio2Page })));
 const LoginPage = lazy(() => import("@/pages/LoginPage").then(module => ({ default: module.LoginPage })));
+const OAuthCallbackPage = lazy(() => import("@/pages/OAuthCallbackPage").then(module => ({ default: module.OAuthCallbackPage })));
 const LegalPage = lazy(() => import("@/pages/LegalPage").then(module => ({ default: module.LegalPage })));
 const ProfilePage = lazy(() => import("@/pages/ProfilePage").then(module => ({ default: module.ProfilePage })));
 const PricingPage = lazy(() => import("@/pages/PricingPage").then(module => ({ default: module.PricingPage })));
@@ -124,6 +125,7 @@ function App() {
       <Route path="/pricing" element={<PricingPage />} />
       <Route path="/pricing/payment-result" element={<PricingPaymentResultPage />} />
       <Route path="/auth/login" element={<LoginPage />} />
+      <Route path="/auth/callback/github" element={<OAuthCallbackPage />} />
       <Route path="/auth/register" element={<RegisterPage />} />
       <Route path="/mcp/auth" element={<McpAuthPage />} />
       <Route path="*" element={<Navigate to="/" replace />} />
