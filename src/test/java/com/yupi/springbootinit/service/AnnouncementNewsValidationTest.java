@@ -126,4 +126,38 @@ class AnnouncementNewsValidationTest {
         verify(service).updateById(saved.capture());
         assertEquals(scheduled, saved.getValue().getPublishTime());
     }
+
+    @Test
+    void unreadCountCachesPerUserForThirtySecondsAndEvictsOnReadOrPublish() {
+        AnnouncementServiceImpl service = spy(new AnnouncementServiceImpl());
+        com.yupi.springbootinit.service.AnnouncementReadService readService =
+                mock(com.yupi.springbootinit.service.AnnouncementReadService.class);
+        ReflectionTestUtils.setField(service, "announcementReadService", readService);
+
+        Announcement published = new Announcement();
+        published.setId(101L);
+        published.setStatus("published");
+        doReturn(Collections.singletonList(published)).when(service)
+                .list(any(com.baomidou.mybatisplus.core.conditions.Wrapper.class));
+        doReturn(published).when(service).getOne(any());
+        doReturn(true).when(service).updateById(any(Announcement.class));
+        when(readService.count(any(com.baomidou.mybatisplus.core.conditions.Wrapper.class)))
+                .thenReturn(0L, 1L, 0L);
+
+        User user = new User();
+        user.setId(88L);
+
+        assertEquals(0L, service.getUnreadCount(null));
+        assertEquals(1L, service.getUnreadCount(user));
+        assertEquals(1L, service.getUnreadCount(user));
+        verify(readService, times(1)).count(any());
+
+        service.markRead(101L, user);
+        assertEquals(0L, service.getUnreadCount(user));
+        verify(readService, times(2)).count(any());
+
+        service.publishAnnouncement(101L);
+        assertEquals(1L, service.getUnreadCount(user));
+        verify(readService, times(3)).count(any());
+    }
 }

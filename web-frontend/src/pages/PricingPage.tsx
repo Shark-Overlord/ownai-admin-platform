@@ -11,6 +11,7 @@ import {
   getAuthSessionEventName,
   getPersistedAuthToken,
   getPersistedLoginUser,
+  isAuthStorageEvent,
 } from "@/lib/auth-session";
 import { usePreferredLocale, type AppLocale } from "@/lib/locale";
 import { useDocumentMeta } from "@/hooks/useDocumentMeta";
@@ -333,10 +334,15 @@ export function PricingPage() {
 
   useEffect(() => {
     const syncLoginUser = () => setLoginUser(getPersistedLoginUser());
-    window.addEventListener("storage", syncLoginUser);
+    const handleStorage = (event: StorageEvent) => {
+      if (isAuthStorageEvent(event)) {
+        syncLoginUser();
+      }
+    };
+    window.addEventListener("storage", handleStorage);
     window.addEventListener(getAuthSessionEventName(), syncLoginUser);
     return () => {
-      window.removeEventListener("storage", syncLoginUser);
+      window.removeEventListener("storage", handleStorage);
       window.removeEventListener(getAuthSessionEventName(), syncLoginUser);
     };
   }, []);

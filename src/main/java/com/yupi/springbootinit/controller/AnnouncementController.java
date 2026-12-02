@@ -135,7 +135,10 @@ public class AnnouncementController {
     @GetMapping("/unread/count")
     @ApiOperation("Get unread announcement count")
     public BaseResponse<Long> getUnreadCount(HttpServletRequest request) {
-        User loginUser = userService.getLoginUser(request);
+        User loginUser = userService.getLoginUserPermitNull(request);
+        if (loginUser == null) {
+            return ResultUtils.success(0L);
+        }
         return ResultUtils.success(announcementService.getUnreadCount(loginUser));
     }
 }

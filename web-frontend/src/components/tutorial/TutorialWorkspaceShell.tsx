@@ -26,7 +26,7 @@ import {
   logoutUser,
   updatePersistedLoginUser,
 } from "@/lib/auth";
-import { getAuthSessionEventName } from "@/lib/auth-session";
+import { getAuthSessionEventName, isAuthStorageEvent } from "@/lib/auth-session";
 import type { LoginUserVO } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
@@ -176,26 +176,47 @@ export function TutorialWorkspaceShell({
 
   useEffect(() => {
     const syncLoginUser = () => setLoginUser(getPersistedLoginUser() as PersistedLoginUser | null);
+    const handleStorage = (event: StorageEvent) => {
+      if (isAuthStorageEvent(event)) {
+        syncLoginUser();
+      }
+    };
     const eventName = getAuthSessionEventName();
-    window.addEventListener("storage", syncLoginUser);
+    window.addEventListener("storage", handleStorage);
     window.addEventListener(eventName, syncLoginUser);
     return () => {
-      window.removeEventListener("storage", syncLoginUser);
+      window.removeEventListener("storage", handleStorage);
       window.removeEventListener(eventName, syncLoginUser);
     };
   }, []);
 
   useEffect(() => {
     let active = true;
-    if (!loginUser) {
+    const loginUserId = loginUser?.id;
+    if (!loginUserId) {
       setAnnouncementUnreadCount(0);
       return () => { active = false; };
     }
-    void getUnreadAnnouncementCount()
-      .then((count) => { if (active) setAnnouncementUnreadCount(Math.max(0, count)); })
-      .catch(() => { if (active) setAnnouncementUnreadCount(0); });
-    return () => { active = false; };
-  }, [loginUser]);
+    const fetchUnreadCount = () => {
+      if (typeof document !== "undefined" && document.visibilityState === "hidden") {
+        return;
+      }
+      void getUnreadAnnouncementCount()
+        .then((count) => { if (active) setAnnouncementUnreadCount(Math.max(0, count)); })
+        .catch(() => { if (active) setAnnouncementUnreadCount(0); });
+    };
+    fetchUnreadCount();
+    const handleVisibilityChange = () => {
+      if (document.visibilityState === "visible") {
+        fetchUnreadCount();
+      }
+    };
+    document.addEventListener("visibilitychange", handleVisibilityChange);
+    return () => {
+      active = false;
+      document.removeEventListener("visibilitychange", handleVisibilityChange);
+    };
+  }, [loginUser?.id]);
 
   const handleSignOut = async () => {
     try {

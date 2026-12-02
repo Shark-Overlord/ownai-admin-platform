@@ -42,7 +42,7 @@ import {
   updatePersistedLoginUser,
 } from "@/lib/auth";
 import { getUnreadAnnouncementCount } from "@/lib/announcement";
-import { getAuthSessionEventName } from "@/lib/auth-session";
+import { getAuthSessionEventName, isAuthStorageEvent } from "@/lib/auth-session";
 import {
   compactButtonBase,
   compactButtonDanger,
@@ -301,42 +301,62 @@ export function Navbar({ banner }: { banner?: ReactNode } = {}) {
     const syncLoginUser = () => {
       setLoginUser(getPersistedLoginUser() as PersistedLoginUser | null);
     };
+    const handleStorage = (event: StorageEvent) => {
+      if (isAuthStorageEvent(event)) {
+        syncLoginUser();
+      }
+    };
 
-    window.addEventListener("storage", syncLoginUser);
+    window.addEventListener("storage", handleStorage);
     window.addEventListener(authSessionEvent, syncLoginUser);
 
     return () => {
-      window.removeEventListener("storage", syncLoginUser);
+      window.removeEventListener("storage", handleStorage);
       window.removeEventListener(authSessionEvent, syncLoginUser);
     };
   }, []);
 
   useEffect(() => {
     let isCurrent = true;
+    const loginUserId = loginUser?.id;
 
-    if (!loginUser) {
+    if (!loginUserId) {
       setUnreadAnnouncementCount(0);
       return () => {
         isCurrent = false;
       };
     }
 
-    getUnreadAnnouncementCount()
-      .then((count) => {
-        if (isCurrent) {
-          setUnreadAnnouncementCount(Math.max(0, count));
-        }
-      })
-      .catch(() => {
-        if (isCurrent) {
-          setUnreadAnnouncementCount(0);
-        }
-      });
+    const fetchUnreadCount = () => {
+      if (typeof document !== "undefined" && document.visibilityState === "hidden") {
+        return;
+      }
+      void getUnreadAnnouncementCount()
+        .then((count) => {
+          if (isCurrent) {
+            setUnreadAnnouncementCount(Math.max(0, count));
+          }
+        })
+        .catch(() => {
+          if (isCurrent) {
+            setUnreadAnnouncementCount(0);
+          }
+        });
+    };
+
+    fetchUnreadCount();
+    const handleVisibilityChange = () => {
+      if (document.visibilityState === "visible") {
+        fetchUnreadCount();
+      }
+    };
+    document.addEventListener("visibilitychange", handleVisibilityChange);
 
     return () => {
       isCurrent = false;
+      document.removeEventListener("visibilitychange", handleVisibilityChange);
     };
-  }, [loginUser]);
+  }, [loginUser?.id]);
 
   useEffect(() => {
     if (location.pathname === "/profile" || location.pathname === "/projects") {

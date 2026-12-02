@@ -74,7 +74,11 @@ import {
   logoutUser,
   updatePersistedLoginUser,
 } from "@/lib/auth";
-import { getAuthSessionEventName, getPersistedAuthToken } from "@/lib/auth-session";
+import {
+  getAuthSessionEventName,
+  getPersistedAuthToken,
+  isAuthStorageEvent,
+} from "@/lib/auth-session";
 import {
   getArtworkAccessState,
   isSupportedArtworkVideoUrl,
@@ -525,42 +529,62 @@ function FrontendPromptSidebar({
     const syncLoginUser = () => {
       setLoginUser(getPersistedLoginUser() as PersistedLoginUser | null);
     };
+    const handleStorage = (event: StorageEvent) => {
+      if (isAuthStorageEvent(event)) {
+        syncLoginUser();
+      }
+    };
 
-    window.addEventListener("storage", syncLoginUser);
+    window.addEventListener("storage", handleStorage);
     window.addEventListener(authSessionEvent, syncLoginUser);
 
     return () => {
-      window.removeEventListener("storage", syncLoginUser);
+      window.removeEventListener("storage", handleStorage);
       window.removeEventListener(authSessionEvent, syncLoginUser);
     };
   }, []);
 
   useEffect(() => {
     let isActive = true;
+    const loginUserId = loginUser?.id;
 
-    if (!loginUser) {
+    if (!loginUserId) {
       onAnnouncementUnreadCountChange(0);
       return () => {
         isActive = false;
       };
     }
 
-    getUnreadAnnouncementCount()
-      .then((count) => {
-        if (isActive) {
-          onAnnouncementUnreadCountChange(Math.max(0, count));
-        }
-      })
-      .catch(() => {
-        if (isActive) {
-          onAnnouncementUnreadCountChange(0);
-        }
-      });
+    const fetchUnreadCount = () => {
+      if (typeof document !== "undefined" && document.visibilityState === "hidden") {
+        return;
+      }
+      void getUnreadAnnouncementCount()
+        .then((count) => {
+          if (isActive) {
+            onAnnouncementUnreadCountChange(Math.max(0, count));
+          }
+        })
+        .catch(() => {
+          if (isActive) {
+            onAnnouncementUnreadCountChange(0);
+          }
+        });
+    };
+
+    fetchUnreadCount();
+    const handleVisibilityChange = () => {
+      if (document.visibilityState === "visible") {
+        fetchUnreadCount();
+      }
+    };
+    document.addEventListener("visibilitychange", handleVisibilityChange);
 
     return () => {
       isActive = false;
+      document.removeEventListener("visibilitychange", handleVisibilityChange);
     };
-  }, [loginUser, onAnnouncementUnreadCountChange]);
+  }, [loginUser?.id, onAnnouncementUnreadCountChange]);
 
   useEffect(() => {
     const nextCollapsedIds = new Set<string>();

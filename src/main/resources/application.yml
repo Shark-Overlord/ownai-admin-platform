@@ -81,6 +81,9 @@ mybatis-plus:
 ownai:
   seo:
     index-path: ${OWNAI_SEO_INDEX_PATH:/www/wwwroot/ownai/index.html}
+  network:
+    trusted-proxy-cidrs: ${OWNAI_TRUSTED_PROXY_CIDRS:}
+    trusted-origin-secret: ${OWNAI_TRUSTED_ORIGIN_SECRET:}
   mcp:
     allow-anonymous-preview: ${OWNAI_MCP_ALLOW_ANONYMOUS_PREVIEW:true}
     web-base-url: ${OWNAI_MCP_WEB_BASE_URL:https://ownai.icu}

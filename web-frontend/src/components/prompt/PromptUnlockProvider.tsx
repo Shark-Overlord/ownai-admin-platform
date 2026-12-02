@@ -5,7 +5,11 @@ import { Check, Crown, LoaderCircle, RefreshCw, X } from "lucide-react";
 import "./PromptUnlockProvider.css";
 import { openAlipayCheckoutWindow, submitAlipayPaymentForm } from "@/lib/alipay-checkout";
 import { getArtworkDetail } from "@/lib/artwork";
-import { getAuthSessionEventName, getPersistedLoginUser } from "@/lib/auth-session";
+import {
+  getAuthSessionEventName,
+  getPersistedLoginUser,
+  isAuthStorageEvent,
+} from "@/lib/auth-session";
 import { usePreferredLocale, type AppLocale } from "@/lib/locale";
 import {
   createMemberPayment,
@@ -188,11 +192,16 @@ export function PromptUnlockProvider({ children }: { children: ReactNode }) {
         finish(false);
       }
     };
+    const handleStorage = (event: StorageEvent) => {
+      if (isAuthStorageEvent(event)) {
+        checkOwner();
+      }
+    };
     window.addEventListener(getAuthSessionEventName(), checkOwner);
-    window.addEventListener("storage", checkOwner);
+    window.addEventListener("storage", handleStorage);
     return () => {
       window.removeEventListener(getAuthSessionEventName(), checkOwner);
-      window.removeEventListener("storage", checkOwner);
+      window.removeEventListener("storage", handleStorage);
       resolveRef.current?.(false);
     };
   }, []);
