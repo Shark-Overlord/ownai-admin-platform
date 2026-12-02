@@ -39,10 +39,14 @@ interface FilterBarProps {
 
 const categoryIcons: Record<string, typeof LayoutGrid> = {
   All: LayoutGrid,
+  "官网落地页": Globe,
   "官网与落地页": Globe,
   "页面区块": Layers,
+  "Web 应用": AppWindow,
   "Web 应用与后台": AppWindow,
+  "动态背景": Sparkles,
   "Shader 与动态背景": Sparkles,
+  "交互组件": Zap,
   "交互组件与动效": Zap,
   "移动端 App": Smartphone,
   "布局": Layout,

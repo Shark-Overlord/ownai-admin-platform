@@ -94,13 +94,13 @@ function categorizeArtworks(records) {
     const tags = (item.tagList || []).map((t) => t.name || "").join(" ");
     const text = `${item.title || ""} ${item.summary || ""} ${cat} ${tags}`;
 
-    if (cat === "官网与落地页" || cat === "落地页" || /落地页|官网|品牌|Studio|叙事/i.test(text)) {
+    if (cat === "官网落地页" || cat === "官网与落地页" || cat === "落地页" || /落地页|官网|品牌|Studio|叙事/i.test(text)) {
       groups.landing.items.push(item);
     } else if (cat === "移动端 App" || cat === "App界面" || /移动端|iOS|手机|对话界面/i.test(text)) {
       groups.mobile.items.push(item);
-    } else if (cat === "Web 应用与后台" || /看板|数据|SaaS|向导|后台|管理/i.test(text)) {
+    } else if (cat === "Web 应用" || cat === "Web 应用与后台" || /看板|数据|SaaS|向导|后台|管理/i.test(text)) {
       groups.dashboard.items.push(item);
-    } else if (cat === "Shader 与动态背景" || cat === "动效" || /Shader|流场|点阵|动效|粒子|呼吸|3D/i.test(text)) {
+    } else if (cat === "动态背景" || cat === "Shader 与动态背景" || cat === "动效" || /Shader|流场|点阵|动效|粒子|呼吸|3D/i.test(text)) {
       groups.motion.items.push(item);
     } else {
       groups.component.items.push(item);

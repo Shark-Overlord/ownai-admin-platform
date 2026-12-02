@@ -180,6 +180,8 @@ function TopicDetailView({
   const [isLoadingMore, setIsLoadingMore] = useState(false);
   const [error, setError] = useState("");
 
+  const tagIdsKey = topic.tagIds?.join(",") ?? "";
+
   useEffect(() => {
     const controller = new AbortController();
     setIsLoading(true);
@@ -191,7 +193,7 @@ function TopicDetailView({
       current: 1,
       pageSize: PAGE_SIZE,
       categoryId: topic.categoryId,
-      tagIdList: topic.tagId ? [topic.tagId] : undefined,
+      tagIdList: topic.tagIds?.length ? [...topic.tagIds] : undefined,
       signal: controller.signal,
     })
       .then((res) => {
@@ -213,7 +215,7 @@ function TopicDetailView({
       });
 
     return () => controller.abort();
-  }, [topic.categoryId, topic.slug, topic.tagId]);
+  }, [topic.categoryId, topic.slug, tagIdsKey]);
 
   const handleLoadMore = async () => {
     if (isLoadingMore || !hasMore) {
@@ -225,7 +227,7 @@ function TopicDetailView({
         current: currentPage + 1,
         pageSize: PAGE_SIZE,
         categoryId: topic.categoryId,
-        tagIdList: topic.tagId ? [topic.tagId] : undefined,
+        tagIdList: topic.tagIds?.length ? [...topic.tagIds] : undefined,
       });
       setItems((prev) => [...prev, ...res.items]);
       setCurrentPage(res.current);

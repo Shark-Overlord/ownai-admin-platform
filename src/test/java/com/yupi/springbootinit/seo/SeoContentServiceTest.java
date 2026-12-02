@@ -249,8 +249,8 @@ class SeoContentServiceTest {
         ArtworkVO saasItem = artwork(30L, true, "CloudPulse SaaS Hero");
         saasItem.setCategoryId(2125976112830390274L);
         com.yupi.springbootinit.model.vo.TagVO saasTag = new com.yupi.springbootinit.model.vo.TagVO();
-        saasTag.setId(2125976115569270786L);
-        saasTag.setName("SaaS 与企业服务");
+        saasTag.setId(2128089757320249346L);
+        saasTag.setName("SaaS");
         saasItem.setTagList(java.util.Collections.singletonList(saasTag));
         when(artworkService.listArtworkVOByPage(any(ArtworkQueryRequest.class), isNull(), eq(false)))
                 .thenReturn(page(java.util.Collections.singletonList(saasItem)));
