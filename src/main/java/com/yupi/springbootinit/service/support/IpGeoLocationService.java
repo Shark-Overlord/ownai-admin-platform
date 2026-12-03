@@ -4,9 +4,11 @@ import jakarta.annotation.PostConstruct;
 import jakarta.annotation.PreDestroy;
 import java.io.InputStream;
 import java.net.InetAddress;
+import java.net.URL;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
+import java.nio.file.StandardCopyOption;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.HashSet;
@@ -61,6 +63,22 @@ public class IpGeoLocationService {
 
     @PostConstruct
     public void init() {
+        try {
+            Path xdbFile = resolveXdbFile();
+            if (xdbFile != null) {
+                Config v4Config = Config.custom()
+                        .setCachePolicy(Config.VIndexCache)
+                        .setSearchers(4)
+                        .setXdbPath(xdbFile.toAbsolutePath().toString())
+                        .asV4();
+                this.ip2Region = Ip2Region.create(v4Config, null);
+                log.info("Loaded ip2region IPv4 database with VIndexCache from {}", xdbFile.toAbsolutePath());
+                return;
+            }
+        } catch (Exception e) {
+            log.warn("VIndexCache init failed ({}), falling back to classpath BufferCache", e.getMessage());
+        }
+
         try (InputStream is = openXdbStream()) {
             if (is == null) {
                 log.warn("Missing {} on classpath; IP geolocation disabled", CLASSPATH_XDB);
@@ -208,6 +226,45 @@ public class IpGeoLocationService {
             return trimmed;
         }
         return trimmed + "省";
+    }
+
+    private Path resolveXdbFile() throws Exception {
+        if (StringUtils.isNotBlank(externalXdbPath)) {
+            Path path = Paths.get(externalXdbPath.trim());
+            if (Files.isRegularFile(path)) {
+                return path;
+            }
+        }
+        URL resourceUrl = IpGeoLocationService.class.getResource(CLASSPATH_XDB);
+        if (resourceUrl == null) {
+            return null;
+        }
+        long expectedSize = -1L;
+        try {
+            expectedSize = resourceUrl.openConnection().getContentLengthLong();
+        } catch (Exception ignored) {
+            // Proceed to extract when content length cannot be queried upfront.
+        }
+        Path target = Paths.get(System.getProperty("java.io.tmpdir"), "ownai-ip2region_v4.xdb");
+        if (Files.isRegularFile(target) && expectedSize > 0 && Files.size(target) == expectedSize) {
+            return target;
+        }
+        Path parent = target.getParent();
+        if (parent != null) {
+            Files.createDirectories(parent);
+        }
+        Path tempFile = Files.createTempFile(parent, "ownai-ip2region-", ".tmp");
+        try (InputStream is = resourceUrl.openStream()) {
+            Files.copy(is, tempFile, StandardCopyOption.REPLACE_EXISTING);
+            Files.move(tempFile, target, StandardCopyOption.REPLACE_EXISTING);
+            return target;
+        } catch (Exception e) {
+            Files.deleteIfExists(tempFile);
+            if (Files.isRegularFile(target) && Files.size(target) > 0) {
+                return target;
+            }
+            throw e;
+        }
     }
 
     private InputStream openXdbStream() throws Exception {

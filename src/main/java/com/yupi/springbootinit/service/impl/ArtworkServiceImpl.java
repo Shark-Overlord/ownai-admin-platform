@@ -337,6 +337,13 @@ public class ArtworkServiceImpl extends ServiceImpl<ArtworkMapper, Artwork> impl
 
     private static final int HOME_OVERVIEW_MIN_ITEMS = 12;
     private static final int HOME_OVERVIEW_FALLBACK_LIMIT = 24;
+    private static final String[] ARTWORK_LIST_SELECT_COLUMNS = {
+            "id", "externalKey", "title", "titleEn", "summary", "summaryEn", "description",
+            "coverUrl", "videoUrl", "imageWidth", "imageHeight", "promptContent", "categoryId",
+            "cashPrice", "pointsPrice", "memberOnly", "status", "htmlUrl", "sourceZipUrl",
+            "isDeconstructed", "deviceFrame", "userId", "viewCount", "sort",
+            "createTime", "updateTime", "isDelete"
+    };
 
     @Override
     public ArtworkHomeOverviewVO getHomeOverview(User loginUser) {
@@ -345,6 +352,7 @@ public class ArtworkServiceImpl extends ServiceImpl<ArtworkMapper, Artwork> impl
                 .eq("status", ArtworkStatusEnum.PUBLISHED.getValue())
                 .eq("isDelete", 0);
         QueryWrapper<Artwork> recentWrapper = new QueryWrapper<Artwork>()
+                .select(ARTWORK_LIST_SELECT_COLUMNS)
                 .eq("status", ArtworkStatusEnum.PUBLISHED.getValue())
                 .eq("isDelete", 0)
                 .ge("createTime", recentThreeDaysStart)
@@ -355,6 +363,7 @@ public class ArtworkServiceImpl extends ServiceImpl<ArtworkMapper, Artwork> impl
         List<Artwork> displayArtworks = recentArtworks;
         if (recentThreeDaysCount < HOME_OVERVIEW_MIN_ITEMS) {
             QueryWrapper<Artwork> fallbackWrapper = new QueryWrapper<Artwork>()
+                    .select(ARTWORK_LIST_SELECT_COLUMNS)
                     .eq("status", ArtworkStatusEnum.PUBLISHED.getValue())
                     .eq("isDelete", 0)
                     .orderByDesc("createTime", "id")
@@ -386,6 +395,7 @@ public class ArtworkServiceImpl extends ServiceImpl<ArtworkMapper, Artwork> impl
 
     private QueryWrapper<Artwork> buildArtworkQueryWrapper(ArtworkQueryRequest safeRequest, boolean adminView) {
         QueryWrapper<Artwork> queryWrapper = new QueryWrapper<>();
+        queryWrapper.select(ARTWORK_LIST_SELECT_COLUMNS);
         if (!adminView) {
             queryWrapper.eq("status", ArtworkStatusEnum.PUBLISHED.getValue());
         } else if (safeRequest.getStatus() != null) {
