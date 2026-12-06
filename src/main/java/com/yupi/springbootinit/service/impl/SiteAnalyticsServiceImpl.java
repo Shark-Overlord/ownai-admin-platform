@@ -7,6 +7,7 @@ import com.yupi.springbootinit.model.dto.analytics.PageViewTrackRequest;
 import com.yupi.springbootinit.model.entity.User;
 import com.yupi.springbootinit.model.vo.analytics.SiteAnalyticsOverviewVO;
 import com.yupi.springbootinit.service.SiteAnalyticsService;
+import com.yupi.springbootinit.service.support.IpGeoLocationService;
 import com.yupi.springbootinit.utils.AnalyticsBotDetector;
 import java.net.URI;
 import java.nio.charset.StandardCharsets;
@@ -25,6 +26,7 @@ import java.util.regex.Pattern;
 import javax.crypto.Mac;
 import javax.crypto.spec.SecretKeySpec;
 import org.apache.commons.lang3.StringUtils;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.core.RowCallbackHandler;
@@ -56,15 +58,29 @@ public class SiteAnalyticsServiceImpl implements SiteAnalyticsService {
 
     private final JdbcTemplate jdbcTemplate;
 
+    private final IpGeoLocationService ipGeoLocationService;
+
     @Value("${site.analytics.hash-secret:ownai-site-analytics-local}")
     private String hashSecret;
 
     public SiteAnalyticsServiceImpl(JdbcTemplate jdbcTemplate) {
+        this(jdbcTemplate, null);
+    }
+
+    @Autowired
+    public SiteAnalyticsServiceImpl(JdbcTemplate jdbcTemplate,
+            @Autowired(required = false) IpGeoLocationService ipGeoLocationService) {
         this.jdbcTemplate = jdbcTemplate;
+        this.ipGeoLocationService = ipGeoLocationService;
     }
 
     @Override
     public boolean trackPageView(PageViewTrackRequest request, User loginUser, String userAgent) {
+        return trackPageView(request, loginUser, userAgent, null);
+    }
+
+    @Override
+    public boolean trackPageView(PageViewTrackRequest request, User loginUser, String userAgent, String clientIp) {
         if (request == null || StringUtils.isBlank(request.getVisitorId())
                 || !VISITOR_ID_PATTERN.matcher(request.getVisitorId().trim()).matches()) {
             throw new BusinessException(ErrorCode.PARAMS_ERROR, "Invalid visitorId");
@@ -108,13 +124,17 @@ public class SiteAnalyticsServiceImpl implements SiteAnalyticsService {
                 StringUtils.defaultIfBlank(referrerDomain, "direct"));
         String deviceType = resolveDeviceType(userAgent);
         String browserName = resolveBrowserName(userAgent);
+        IpGeoLocationService.GeoLocation geo = ipGeoLocationService != null
+                ? ipGeoLocationService.resolve(clientIp)
+                : IpGeoLocationService.GeoLocation.UNKNOWN;
 
         jdbcTemplate.update("INSERT INTO site_visit_event "
                         + "(id, visitorHash, userId, pagePath, sourceName, referrerDomain, utmSource, utmMedium, "
-                        + "utmCampaign, deviceType, browserName, eventTime, createTime) "
-                        + "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                        + "utmCampaign, deviceType, browserName, countryName, provinceName, cityName, eventTime, createTime) "
+                        + "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
                 IdWorker.getId(), visitorHash, userId, pagePath, sourceName, referrerDomain, utmSource,
-                utmMedium, utmCampaign, deviceType, browserName, now, now);
+                utmMedium, utmCampaign, deviceType, browserName,
+                geo.getCountry(), geo.getProvince(), geo.getCity(), now, now);
         return true;
     }
 
@@ -151,6 +171,9 @@ public class SiteAnalyticsServiceImpl implements SiteAnalyticsService {
         overview.setTopPages(queryDimensions("page", startDate, endDate, 10));
         overview.setTopSources(queryDimensions("source", startDate, endDate, 10));
         overview.setDeviceDistribution(queryDimensions("device", startDate, endDate, 20));
+        overview.setCountryDistribution(queryDimensions("country", startDate, endDate, 200));
+        overview.setChinaProvinceDistribution(queryDimensions("china_province", startDate, endDate, 50));
+        overview.setTopCities(queryDimensions("city", startDate, endDate, 20));
         overview.setTutorialContentSummary(queryTutorialContentSummary());
         overview.setTutorialBooks(queryTutorialBookMetrics());
         overview.setTutorialPosts(queryTutorialPostMetrics());
@@ -198,20 +221,30 @@ public class SiteAnalyticsServiceImpl implements SiteAnalyticsService {
         }
 
         jdbcTemplate.update("DELETE FROM site_analytics_dimension_daily WHERE statDate = ?", sqlDate);
-        aggregateDimension(sqlDate, start, end, "page", PAGE_DIMENSION_EXPRESSION);
-        aggregateDimension(sqlDate, start, end, "source", "sourceName");
-        aggregateDimension(sqlDate, start, end, "device", "deviceType");
+        aggregateDimension(sqlDate, start, end, "page", PAGE_DIMENSION_EXPRESSION, null);
+        aggregateDimension(sqlDate, start, end, "source", "sourceName", null);
+        aggregateDimension(sqlDate, start, end, "device", "deviceType", null);
+        aggregateDimension(sqlDate, start, end, "country", "countryName", null);
+        aggregateDimension(sqlDate, start, end, "china_province", "provinceName",
+                "countryName = '中国' AND provinceName <> ''");
+        aggregateDimension(sqlDate, start, end, "city", "CONCAT(countryName, ' · ', cityName)",
+                "cityName <> ''");
     }
 
     private void aggregateDimension(java.sql.Date date, Timestamp start, Timestamp end,
-            String dimensionType, String columnName) {
-        jdbcTemplate.update("INSERT INTO site_analytics_dimension_daily "
-                        + "(statDate, dimensionType, dimensionValue, pv, uv, dau, createTime, updateTime) "
-                        + "SELECT ?, ?, " + columnName + ", COUNT(1), COUNT(DISTINCT visitorHash), "
-                        + "COUNT(DISTINCT CASE WHEN userId IS NOT NULL THEN userId END), NOW(), NOW() "
-                        + "FROM site_visit_event WHERE eventTime >= ? AND eventTime < ? "
-                        + "GROUP BY " + columnName,
-                date, dimensionType, start, end);
+            String dimensionType, String columnName, String extraWhereClause) {
+        StringBuilder sql = new StringBuilder();
+        sql.append("INSERT INTO site_analytics_dimension_daily ")
+                .append("(statDate, dimensionType, dimensionValue, pv, uv, dau, createTime, updateTime) ")
+                .append("SELECT ?, ?, ").append(columnName)
+                .append(", COUNT(1), COUNT(DISTINCT visitorHash), ")
+                .append("COUNT(DISTINCT CASE WHEN userId IS NOT NULL THEN userId END), NOW(), NOW() ")
+                .append("FROM site_visit_event WHERE eventTime >= ? AND eventTime < ? ");
+        if (StringUtils.isNotBlank(extraWhereClause)) {
+            sql.append("AND ").append(extraWhereClause).append(' ');
+        }
+        sql.append("GROUP BY ").append(columnName);
+        jdbcTemplate.update(sql.toString(), date, dimensionType, start, end);
     }
 
     private Map<LocalDate, SiteAnalyticsOverviewVO.DailyMetric> queryDailyMetrics(LocalDate startDate,
@@ -280,10 +313,17 @@ public class SiteAnalyticsServiceImpl implements SiteAnalyticsService {
         LocalDate rawStart = max(startDate, liveCutoff);
         if (!rawStart.isAfter(endDate)) {
             String column = resolveDimensionColumn(dimensionType);
-            jdbcTemplate.query("SELECT " + column + " AS dimensionValue, COUNT(1) AS pv, "
-                            + "COUNT(DISTINCT visitorHash) AS uv, "
-                            + "COUNT(DISTINCT CASE WHEN userId IS NOT NULL THEN userId END) AS dau "
-                            + "FROM site_visit_event WHERE eventTime >= ? AND eventTime < ? GROUP BY " + column,
+            String extraWhere = resolveDimensionExtraWhere(dimensionType);
+            StringBuilder rawSql = new StringBuilder();
+            rawSql.append("SELECT ").append(column).append(" AS dimensionValue, COUNT(1) AS pv, ")
+                    .append("COUNT(DISTINCT visitorHash) AS uv, ")
+                    .append("COUNT(DISTINCT CASE WHEN userId IS NOT NULL THEN userId END) AS dau ")
+                    .append("FROM site_visit_event WHERE eventTime >= ? AND eventTime < ? ");
+            if (StringUtils.isNotBlank(extraWhere)) {
+                rawSql.append("AND ").append(extraWhere).append(' ');
+            }
+            rawSql.append("GROUP BY ").append(column);
+            jdbcTemplate.query(rawSql.toString(),
                     (RowCallbackHandler) row -> mergeDimension(values, row.getString("dimensionValue"), row.getLong("pv"),
                             row.getLong("uv"), row.getLong("dau")),
                     startOfDay(rawStart), startOfDay(endDate.plusDays(1)));
@@ -438,7 +478,26 @@ public class SiteAnalyticsServiceImpl implements SiteAnalyticsService {
         if ("device".equals(dimensionType)) {
             return "deviceType";
         }
+        if ("country".equals(dimensionType)) {
+            return "countryName";
+        }
+        if ("china_province".equals(dimensionType)) {
+            return "provinceName";
+        }
+        if ("city".equals(dimensionType)) {
+            return "CONCAT(countryName, ' · ', cityName)";
+        }
         throw new BusinessException(ErrorCode.PARAMS_ERROR, "Unsupported analytics dimension");
+    }
+
+    private String resolveDimensionExtraWhere(String dimensionType) {
+        if ("china_province".equals(dimensionType)) {
+            return "countryName = '中国' AND provinceName <> ''";
+        }
+        if ("city".equals(dimensionType)) {
+            return "cityName <> ''";
+        }
+        return null;
     }
 
     private SiteAnalyticsOverviewVO.MetricSummary queryRangeSummary(LocalDate startDate, LocalDate endDate) {

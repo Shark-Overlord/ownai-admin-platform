@@ -150,6 +150,28 @@ class ContentExternalControllerTest {
     }
 
     @Test
+    void deleteCategoryShouldSucceed() throws Exception {
+        when(contentExternalService.deleteCategory(eq(888L))).thenReturn(true);
+
+        mockMvc.perform(delete("/content/v1/categories/888"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.code").value(0))
+                .andExpect(jsonPath("$.data").value(true));
+    }
+
+    @Test
+    void reclassifyArtworksShouldSucceed() throws Exception {
+        when(contentExternalService.reclassifyArtworks(any())).thenReturn(2);
+
+        mockMvc.perform(post("/content/v1/categories/reclassify-artworks")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"items\":[{\"artworkId\":1,\"categoryId\":2,\"tagId\":3}]}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.code").value(0))
+                .andExpect(jsonPath("$.data").value(2));
+    }
+
+    @Test
     void removeTagFromCategoryShouldSucceed() throws Exception {
         when(contentExternalService.removeTagFromCategory(eq(888L), eq(999L))).thenReturn(true);
 

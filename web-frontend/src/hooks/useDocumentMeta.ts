@@ -3,6 +3,7 @@ import { useEffect } from "react";
 export interface DocumentMetaOptions {
   canonical?: string | null;
   image?: string | null;
+  ogLocale?: "en_US" | "zh_CN" | null;
   robots?: string | null;
   structuredData?: Record<string, unknown> | Record<string, unknown>[] | null;
   type?: "article" | "website";
@@ -63,6 +64,7 @@ export function useDocumentMeta(
 
     setMeta('meta[name="description"]', { name: "description" }, description);
     setMeta('meta[name="robots"]', { name: "robots" }, options.robots);
+    setMeta('meta[property="og:locale"]', { property: "og:locale" }, options.ogLocale);
     setMeta('meta[property="og:title"]', { property: "og:title" }, title);
     setMeta('meta[property="og:description"]', { property: "og:description" }, description);
     setMeta('meta[property="og:type"]', { property: "og:type" }, options.type ?? "website");
@@ -105,5 +107,5 @@ export function useDocumentMeta(
     }
 
     return () => cleanups.reverse().forEach((cleanup) => cleanup());
-  }, [description, options.canonical, options.image, options.robots, options.type, structuredDataJson, title]);
+  }, [description, options.canonical, options.image, options.ogLocale, options.robots, options.type, structuredDataJson, title]);
 }

@@ -16,6 +16,11 @@ public class MemberPaymentCreateVO implements Serializable {
      */
     private String paymentFormHtml;
 
+    /**
+     * Hosted checkout URL for redirect-based providers such as Creem.
+     */
+    private String checkoutUrl;
+
     private String orderStatus;
 
     private Date expiresAt;

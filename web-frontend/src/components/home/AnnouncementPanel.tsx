@@ -145,7 +145,7 @@ export function AnnouncementPanel({
 
   const refreshUnreadCount = async () => {
     try {
-      const count = await getUnreadAnnouncementCount();
+      const count = await getUnreadAnnouncementCount({ force: true });
       onUnreadCountChange(Math.max(0, count));
     } catch {
       onUnreadCountChange(0);

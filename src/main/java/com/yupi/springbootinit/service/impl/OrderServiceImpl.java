@@ -55,57 +55,8 @@ public class OrderServiceImpl extends ServiceImpl<ArtworkOrderMapper, ArtworkOrd
     @Transactional(rollbackFor = Exception.class)
     public ArtworkOrder createOrder(OrderCreateRequest orderCreateRequest, User loginUser) {
         ThrowUtils.throwIf(orderCreateRequest == null || orderCreateRequest.getArtworkId() == null, ErrorCode.PARAMS_ERROR);
-        OrderTypeEnum orderTypeEnum = OrderTypeEnum.getEnumByValue(orderCreateRequest.getOrderType());
-        ThrowUtils.throwIf(orderTypeEnum == null, ErrorCode.PARAMS_ERROR, "订单类型错误");
         ThrowUtils.throwIf(loginUser == null || loginUser.getId() == null, ErrorCode.NOT_LOGIN_ERROR);
-        ThrowUtils.throwIf(!OrderTypeEnum.POINTS.equals(orderTypeEnum), ErrorCode.OPERATION_ERROR,
-                "作品现金支付暂未开放，请使用积分兑换");
-        // Acquire the account lock before any snapshot reads, and use fresh membership/balance.
-        User lockedUser = userMapper.selectByIdForUpdate(loginUser.getId());
-        ThrowUtils.throwIf(lockedUser == null, ErrorCode.NOT_LOGIN_ERROR);
-        loginUser = lockedUser;
-        Artwork artwork = artworkMapper.selectById(orderCreateRequest.getArtworkId());
-        ThrowUtils.throwIf(artwork == null, ErrorCode.NOT_FOUND_ERROR, "作品不存在");
-        ThrowUtils.throwIf(!ArtworkStatusEnum.PUBLISHED.getValue().equals(artwork.getStatus()), ErrorCode.OPERATION_ERROR,
-                "仅支持购买已发布作品");
-        ArtworkOrder existing = this.getOne(new QueryWrapper<ArtworkOrder>()
-                .eq("userId", loginUser.getId()).eq("artworkId", artwork.getId())
-                .eq("orderType", "points").eq("orderStatus", "completed").gt("pointsAmount", 0)
-                .exists("SELECT 1 FROM point_record p WHERE p.userId = artwork_order.userId "
-                        + "AND p.relatedType = 'order' AND p.relatedId = artwork_order.id "
-                        + "AND p.changeType = 'redeem_consume' AND p.changeAmount = -artwork_order.pointsAmount")
-                .orderByAsc("id").last("LIMIT 1"));
-        if (existing != null) {
-            artworkService.grantArtworkAccess(artwork.getId(), loginUser.getId(), existing.getId(), "points_exchange");
-            return existing;
-        }
-        if (artworkService.hasArtworkAccess(artwork.getId(), loginUser)) {
-            return null; // Already free/member-accessible: success, without an order or debit.
-        }
-        ArtworkOrder artworkOrder = new ArtworkOrder();
-        artworkOrder.setOrderNo(generateOrderNo());
-        artworkOrder.setUserId(loginUser.getId());
-        artworkOrder.setArtworkId(artwork.getId());
-        artworkOrder.setOrderType(orderTypeEnum.getValue());
-        artworkOrder.setPaymentChannel(orderCreateRequest.getPaymentChannel());
-        artworkOrder.setOrderStatus(OrderStatusEnum.PENDING.getValue());
-        Integer pointsAmount = artwork.getPointsPrice();
-        ThrowUtils.throwIf(pointsAmount == null || pointsAmount <= 0, ErrorCode.OPERATION_ERROR, "该作品不支持积分兑换");
-        ThrowUtils.throwIf(orderCreateRequest.getExpectedPointsPrice() != null
-                        && !pointsAmount.equals(orderCreateRequest.getExpectedPointsPrice()),
-                ErrorCode.OPERATION_ERROR, "积分价格已变化，请重新确认");
-        artworkOrder.setPaymentChannel("points");
-        artworkOrder.setOrderAmount(BigDecimal.ZERO);
-        artworkOrder.setPointsAmount(pointsAmount);
-        artworkOrder.setOrderStatus(OrderStatusEnum.COMPLETED.getValue());
-        artworkOrder.setPayTime(new Date());
-        artworkOrder.setFinishTime(new Date());
-        boolean result = this.save(artworkOrder);
-        ThrowUtils.throwIf(!result, ErrorCode.OPERATION_ERROR, "订单创建失败");
-        pointService.deductPoints(loginUser.getId(), pointsAmount, PointChangeTypeEnum.REDEEM_CONSUME, "order",
-                artworkOrder.getId(), "积分兑换作品");
-        artworkService.grantArtworkAccess(artwork.getId(), loginUser.getId(), artworkOrder.getId(), "points_exchange");
-        return artworkOrder;
+        throw new BusinessException(ErrorCode.OPERATION_ERROR, "单篇作品兑换已下线，请开通会员解锁全站资源");
     }
 
     @Override

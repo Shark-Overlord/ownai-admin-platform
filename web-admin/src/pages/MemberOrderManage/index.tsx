@@ -47,8 +47,13 @@ export default function MemberOrderManage() {
     },
     {
       title: '支付渠道', dataIndex: 'paymentChannel', width: 120, search: false, ellipsis: true,
-      render: (_: any, row: MemberOrderVO) => row.paymentChannel?.toLowerCase() === 'stripe'
-        ? '历史支付' : (row.paymentChannel || '-'),
+      render: (_: any, row: MemberOrderVO) => {
+        const ch = row.paymentChannel?.toLowerCase();
+        if (ch === 'alipay') return '支付宝';
+        if (ch === 'creem') return 'Creem 海外卡';
+        if (ch === 'stripe') return '历史支付';
+        return row.paymentChannel || '-';
+      },
     },
     { title: '支付时间', dataIndex: 'payTime', width: 180, search: false, valueType: 'dateTime' },
     { title: '创建时间', dataIndex: 'createTime', width: 180, search: false, valueType: 'dateTime' },

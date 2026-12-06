@@ -81,9 +81,38 @@ mybatis-plus:
 ownai:
   seo:
     index-path: ${OWNAI_SEO_INDEX_PATH:/www/wwwroot/ownai/index.html}
+  network:
+    trusted-proxy-cidrs: ${OWNAI_TRUSTED_PROXY_CIDRS:}
+    trusted-origin-secret: ${OWNAI_TRUSTED_ORIGIN_SECRET:}
+  oauth:
+    google:
+      enabled: ${OWNAI_OAUTH_GOOGLE_ENABLED:false}
+      client-id: ${OWNAI_OAUTH_GOOGLE_CLIENT_ID:}
+      jwks-url: ${OWNAI_OAUTH_GOOGLE_JWKS_URL:https://www.googleapis.com/oauth2/v3/certs}
+    github:
+      enabled: ${OWNAI_OAUTH_GITHUB_ENABLED:false}
+      client-id: ${OWNAI_OAUTH_GITHUB_CLIENT_ID:}
+      client-secret: ${OWNAI_OAUTH_GITHUB_CLIENT_SECRET:}
+      token-url: ${OWNAI_OAUTH_GITHUB_TOKEN_URL:https://github.com/login/oauth/access_token}
+      user-url: ${OWNAI_OAUTH_GITHUB_USER_URL:https://api.github.com/user}
+      emails-url: ${OWNAI_OAUTH_GITHUB_EMAILS_URL:https://api.github.com/user/emails}
   mcp:
     allow-anonymous-preview: ${OWNAI_MCP_ALLOW_ANONYMOUS_PREVIEW:true}
     web-base-url: ${OWNAI_MCP_WEB_BASE_URL:https://ownai.icu}
     oauth2:
       client-id: ${OWNAI_MCP_OAUTH2_CLIENT_ID:ownai-workbuddy-client}
       client-secret: ${OWNAI_MCP_OAUTH2_CLIENT_SECRET:}
+
+creem:
+  enabled: ${CREEM_ENABLED:true}
+  base-url: ${CREEM_BASE_URL:https://api.creem.io}
+  api-key: ${CREEM_API_KEY:}
+  webhook-secret: ${CREEM_WEBHOOK_SECRET:}
+  frontend-return-url: ${CREEM_FRONTEND_RETURN_URL:https://ownai.icu/pricing/payment-result}
+  pending-order-timeout-minutes: ${CREEM_PENDING_TIMEOUT_MINUTES:30}
+  month-product-id: ${CREEM_PRODUCT_MONTH:prod_5y7PPZnM6AgC9es8aUXuCg}
+  year-product-id: ${CREEM_PRODUCT_YEAR:prod_6X3Uu9te4gXaFzGdcQSIH9}
+  lifetime-product-id: ${CREEM_PRODUCT_LIFETIME:prod_1IZPVeX48NYWRD9vNCGrEN}
+  month-usd-price: ${CREEM_USD_MONTH:9.00}
+  year-usd-price: ${CREEM_USD_YEAR:39.00}
+  lifetime-usd-price: ${CREEM_USD_LIFETIME:79.00}

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { Suspense, lazy, useCallback, useEffect, useMemo, useState } from 'react';
 import { PageContainer } from '@ant-design/pro-components';
 import { Card, Col, DatePicker, Row, Segmented, Space, Spin, Statistic, Table, Tabs, Tag, Typography } from 'antd';
 import { BarChartOutlined, BookOutlined, EyeOutlined, FileTextOutlined, StarOutlined, TeamOutlined, UserOutlined } from '@ant-design/icons';
@@ -11,6 +11,8 @@ import {
   type TutorialBookMetric,
   type TutorialPostMetric,
 } from '../../api/siteAnalytics';
+
+const VisitorGeoMapCard = lazy(() => import('../../components/analytics/VisitorGeoMapCard'));
 
 const { RangePicker } = DatePicker;
 
@@ -302,6 +304,21 @@ export default function SiteAnalytics() {
         <Card title="访问趋势" style={{ marginTop: 16 }}>
           <TrafficTrendChart data={overview?.dailyTrend || []} />
         </Card>
+
+        <Suspense
+          fallback={
+            <Card title="访客地域分布" style={{ marginTop: 16 }}>
+              <Spin />
+            </Card>
+          }
+        >
+          <VisitorGeoMapCard
+            countryDistribution={overview?.countryDistribution || []}
+            chinaProvinceDistribution={overview?.chinaProvinceDistribution || []}
+            topCities={overview?.topCities || []}
+            loading={loading}
+          />
+        </Suspense>
 
         <Card
           title="教程内容表现"

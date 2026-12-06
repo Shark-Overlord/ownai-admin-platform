@@ -56,7 +56,6 @@ class PointRechargeSettlementIntegrationTest {
         @Bean PointRecordMapper pointRecordMapper(SqlSessionTemplate s) {
             return mock(PointRecordMapper.class, org.mockito.AdditionalAnswers.delegatesTo(s.getMapper(PointRecordMapper.class)));
         }
-        @Bean PointCheckInConfigService pointCheckInConfigService() { return mock(PointCheckInConfigService.class); }
         @Bean MemberPriceConfigService memberPriceConfigService() { return mock(MemberPriceConfigService.class); }
         @Bean AlipayProperties alipayProperties() { return new AlipayProperties(); }
         @Bean PointService pointService() { return new PointServiceImpl(); }

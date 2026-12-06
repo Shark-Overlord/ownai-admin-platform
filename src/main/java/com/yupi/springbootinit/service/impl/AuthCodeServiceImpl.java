@@ -127,6 +127,20 @@ public class AuthCodeServiceImpl implements AuthCodeService {
     }
 
     @Override
+    public boolean sendLoginOrRegisterEmailCode(String userEmail, String ip) {
+        String normalizedEmail = normalizeEmail(userEmail);
+        validateEmailFormat(normalizedEmail);
+        checkEmailSendRate(normalizedEmail, ip);
+
+        String code = randomNumberCode(6);
+        long now = System.currentTimeMillis();
+        emailCodeMap.put(normalizedEmail,
+                new EmailCodeRecord(code, now + EMAIL_CODE_EXPIRE_MILLIS, now));
+        sendEmailCode(normalizedEmail, code);
+        return true;
+    }
+
+    @Override
     public void validateEmailRegisterCode(String userEmail, String emailCode) {
         String normalizedEmail = normalizeEmail(userEmail);
         validateEmailFormat(normalizedEmail);
@@ -191,9 +205,10 @@ public class AuthCodeServiceImpl implements AuthCodeService {
             SimpleMailMessage message = new SimpleMailMessage();
             message.setFrom(mailFrom);
             message.setTo(email);
-            message.setSubject("OwnAI registration verification code");
-            message.setText("Your OwnAI registration verification code is: " + code
-                    + "\nThis code expires in 10 minutes. If you did not request it, ignore this email.");
+            message.setSubject("OwnAI Verification Code / 登录验证码: " + code);
+            message.setText("Your OwnAI verification code is: " + code
+                    + "\n\n您本次的 OwnAI 邮箱验证码为：" + code
+                    + "\nThis code expires in 10 minutes / 验证码 10 分钟内有效。如非本人操作请忽略。");
             javaMailSender.send(message);
         } catch (Exception e) {
             log.error("send register email code failed, email={}", email, e);

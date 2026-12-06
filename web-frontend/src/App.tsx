@@ -11,6 +11,7 @@ const HomePage = lazy(() => import("@/pages/HomePage").then(module => ({ default
 const OwnAIDesignPage = lazy(() => import("@/pages/OwnAIDesignPage").then(module => ({ default: module.OwnAIDesignPage })));
 const ImageStudio2Page = lazy(() => import("@/pages/ImageStudio2Page").then(module => ({ default: module.ImageStudio2Page })));
 const LoginPage = lazy(() => import("@/pages/LoginPage").then(module => ({ default: module.LoginPage })));
+const OAuthCallbackPage = lazy(() => import("@/pages/OAuthCallbackPage").then(module => ({ default: module.OAuthCallbackPage })));
 const LegalPage = lazy(() => import("@/pages/LegalPage").then(module => ({ default: module.LegalPage })));
 const ProfilePage = lazy(() => import("@/pages/ProfilePage").then(module => ({ default: module.ProfilePage })));
 const PricingPage = lazy(() => import("@/pages/PricingPage").then(module => ({ default: module.PricingPage })));
@@ -22,13 +23,19 @@ const TutorialPostPage = lazy(() => import("@/pages/TutorialPostPage").then(modu
 const VideoBackgroundLibraryPage = lazy(() => import("@/pages/VideoBackgroundLibraryPage").then(module => ({ default: module.VideoBackgroundLibraryPage })));
 const McpAuthPage = lazy(() => import("@/pages/McpAuthPage").then(module => ({ default: module.McpAuthPage })));
 const CodexResetMonitorPage = lazy(() => import("@/pages/CodexResetMonitorPage").then(module => ({ default: module.CodexResetMonitorPage })));
+const TopicHubPage = lazy(() => import("@/pages/TopicHubPage").then(module => ({ default: module.TopicHubPage })));
 const TrafficTagsPage = lazy(() => import("@/pages/TrafficTagsPage").then(module => ({ default: module.TrafficTagsPage })));
 import { useRobotsMeta } from "@/hooks/useDocumentMeta";
+import { isValidTopicSlug } from "@/data/seoTopics";
 import { useTheme } from "@/lib/theme";
 import { AnnouncementPopup } from "@/components/home/AnnouncementPopup";
 
 function RouteRobotsPolicy() {
   const location = useLocation();
+  const topicMatch = location.pathname.match(/^\/topics\/([a-z0-9-]+)$/);
+  const isIndexableTopic =
+    location.pathname === "/topics" ||
+    Boolean(topicMatch && isValidTopicSlug(topicMatch[1]));
   const potentiallyIndexable =
     location.pathname === "/" ||
     location.pathname === "/ownai-design" ||
@@ -36,6 +43,7 @@ function RouteRobotsPolicy() {
     location.pathname === "/traffic-tags" ||
     location.pathname === "/tutorials" ||
     location.pathname === "/frontend-prompts" ||
+    isIndexableTopic ||
     location.pathname === "/video-backgrounds" ||
     location.pathname === "/pricing" ||
     /^\/prompts\/\d+$/.test(location.pathname) ||
@@ -80,6 +88,8 @@ function App() {
         <Route path="/frontend-prompts" />
         <Route path="/prompts/:promptId" />
       </Route>
+      <Route path="/topics" element={<TopicHubPage />} />
+      <Route path="/topics/:slug" element={<TopicHubPage />} />
       <Route
         path="/artwork/deconstruction/:id"
         element={
@@ -115,6 +125,7 @@ function App() {
       <Route path="/pricing" element={<PricingPage />} />
       <Route path="/pricing/payment-result" element={<PricingPaymentResultPage />} />
       <Route path="/auth/login" element={<LoginPage />} />
+      <Route path="/auth/callback/github" element={<OAuthCallbackPage />} />
       <Route path="/auth/register" element={<RegisterPage />} />
       <Route path="/mcp/auth" element={<McpAuthPage />} />
       <Route path="*" element={<Navigate to="/" replace />} />

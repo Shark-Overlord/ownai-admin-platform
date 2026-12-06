@@ -141,4 +141,26 @@ class ArtworkAccessTest {
         assertEquals(1, overview.getRecentItems().size());
         assertEquals("Fallback Component", overview.getRecentItems().get(0).getTitle());
     }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void listArtworkVOByPageShouldExcludeDeconstructionBlobColumns() {
+        ArtworkServiceImpl artworkService = Mockito.spy(new ArtworkServiceImpl());
+        org.mockito.ArgumentCaptor<com.baomidou.mybatisplus.core.conditions.Wrapper<Artwork>> captor =
+                org.mockito.ArgumentCaptor.forClass(com.baomidou.mybatisplus.core.conditions.Wrapper.class);
+
+        Mockito.doReturn(new com.baomidou.mybatisplus.extension.plugins.pagination.Page<Artwork>(1, 20, 0))
+                .when(artworkService)
+                .page(Mockito.any(com.baomidou.mybatisplus.extension.plugins.pagination.Page.class), captor.capture());
+
+        artworkService.listArtworkVOByPage(new com.yupi.springbootinit.model.dto.artwork.ArtworkQueryRequest(), null, false);
+
+        String sqlSelect = ((com.baomidou.mybatisplus.core.conditions.query.QueryWrapper<Artwork>) captor.getValue()).getSqlSelect();
+        assertTrue(sqlSelect != null && sqlSelect.contains("coverUrl"));
+        assertFalse(sqlSelect.contains("standaloneHtml"));
+        assertFalse(sqlSelect.contains("partsData"));
+        assertFalse(sqlSelect.contains("assetsData"));
+        assertFalse(sqlSelect.contains("deconstructedPrompt"));
+        assertFalse(sqlSelect.contains("promptData"));
+    }
 }

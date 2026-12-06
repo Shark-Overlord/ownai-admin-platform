@@ -9,6 +9,8 @@ public interface SiteAnalyticsService {
 
     boolean trackPageView(PageViewTrackRequest request, User loginUser, String userAgent);
 
+    boolean trackPageView(PageViewTrackRequest request, User loginUser, String userAgent, String clientIp);
+
     SiteAnalyticsOverviewVO getOverview(LocalDate startDate, LocalDate endDate);
 
     SiteAnalyticsOverviewVO.MetricSummary getTodayMetrics();

@@ -24,6 +24,7 @@ import java.util.Date;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 import jakarta.annotation.Resource;
@@ -44,6 +45,12 @@ public class AnnouncementServiceImpl extends ServiceImpl<AnnouncementMapper, Ann
 
     private static final String TYPE_SITE_UPDATE = "site_update";
 
+    private static final long UNREAD_COUNT_CACHE_TTL_MILLIS = 30_000L;
+
+    private static final int MAX_UNREAD_COUNT_CACHE_SIZE = 10_000;
+
+    private final ConcurrentHashMap<Long, CachedUnreadCount> unreadCountCache = new ConcurrentHashMap<>();
+
     @Resource
     private AnnouncementReadService announcementReadService;
 
@@ -62,6 +69,7 @@ public class AnnouncementServiceImpl extends ServiceImpl<AnnouncementMapper, Ann
         announcement.setCreateUserId(adminUser == null ? null : adminUser.getId());
         boolean result = this.save(announcement);
         ThrowUtils.throwIf(!result, ErrorCode.OPERATION_ERROR);
+        evictAllUnreadCountCache();
         return announcement.getId();
     }
 
@@ -93,6 +101,7 @@ public class AnnouncementServiceImpl extends ServiceImpl<AnnouncementMapper, Ann
                     .eq("id", existing.getId()).set("expireTime", request.getExpireTime())
                     .set("publishTime", announcement.getPublishTime()));
         }
+        evictAllUnreadCountCache();
         return true;
     }
 
@@ -101,6 +110,7 @@ public class AnnouncementServiceImpl extends ServiceImpl<AnnouncementMapper, Ann
         Announcement existing = getValidAnnouncement(id);
         boolean result = this.removeById(existing.getId());
         ThrowUtils.throwIf(!result, ErrorCode.OPERATION_ERROR);
+        evictAllUnreadCountCache();
         return true;
     }
 
@@ -118,6 +128,7 @@ public class AnnouncementServiceImpl extends ServiceImpl<AnnouncementMapper, Ann
                 ? existing.getPublishTime() : now);
         boolean result = this.updateById(update);
         ThrowUtils.throwIf(!result, ErrorCode.OPERATION_ERROR);
+        evictAllUnreadCountCache();
         return true;
     }
 
@@ -129,6 +140,7 @@ public class AnnouncementServiceImpl extends ServiceImpl<AnnouncementMapper, Ann
         update.setStatus(STATUS_OFFLINE);
         boolean result = this.updateById(update);
         ThrowUtils.throwIf(!result, ErrorCode.OPERATION_ERROR);
+        evictAllUnreadCountCache();
         return true;
     }
 
@@ -172,6 +184,7 @@ public class AnnouncementServiceImpl extends ServiceImpl<AnnouncementMapper, Ann
     public Boolean markRead(Long id, User loginUser) {
         Announcement announcement = getVisibleAnnouncement(id);
         saveReadIfAbsent(announcement.getId(), loginUser.getId());
+        unreadCountCache.remove(loginUser.getId());
         return true;
     }
 
@@ -203,21 +216,52 @@ public class AnnouncementServiceImpl extends ServiceImpl<AnnouncementMapper, Ann
         if (!toSaveList.isEmpty()) {
             announcementReadService.saveBatch(toSaveList);
         }
+        unreadCountCache.remove(loginUser.getId());
         return true;
     }
 
     @Override
     public Long getUnreadCount(User loginUser) {
-        List<Announcement> visibleList = this.list(buildVisibleQueryWrapper(new AnnouncementQueryRequest())
-                .select("id"));
-        if (visibleList == null || visibleList.isEmpty()) {
+        if (loginUser == null || loginUser.getId() == null) {
             return 0L;
         }
-        List<Long> visibleIds = visibleList.stream().map(Announcement::getId).collect(Collectors.toList());
-        long readCount = announcementReadService.count(new QueryWrapper<AnnouncementRead>()
-                .eq("userId", loginUser.getId())
-                .in("announcementId", visibleIds));
-        return visibleIds.size() - readCount;
+        long now = System.currentTimeMillis();
+        CachedUnreadCount cached = unreadCountCache.get(loginUser.getId());
+        if (cached != null && now < cached.expiresAtMillis) {
+            return cached.count;
+        }
+        List<Announcement> visibleList = this.list(buildVisibleQueryWrapper(new AnnouncementQueryRequest())
+                .select("id"));
+        long count;
+        if (visibleList == null || visibleList.isEmpty()) {
+            count = 0L;
+        } else {
+            List<Long> visibleIds = visibleList.stream().map(Announcement::getId).collect(Collectors.toList());
+            long readCount = announcementReadService.count(new QueryWrapper<AnnouncementRead>()
+                    .eq("userId", loginUser.getId())
+                    .in("announcementId", visibleIds));
+            count = Math.max(0L, visibleIds.size() - readCount);
+        }
+        if (unreadCountCache.size() > MAX_UNREAD_COUNT_CACHE_SIZE) {
+            unreadCountCache.clear();
+        }
+        unreadCountCache.put(loginUser.getId(),
+                new CachedUnreadCount(count, now + UNREAD_COUNT_CACHE_TTL_MILLIS));
+        return count;
+    }
+
+    private void evictAllUnreadCountCache() {
+        unreadCountCache.clear();
+    }
+
+    private static final class CachedUnreadCount {
+        private final long count;
+        private final long expiresAtMillis;
+
+        private CachedUnreadCount(long count, long expiresAtMillis) {
+            this.count = count;
+            this.expiresAtMillis = expiresAtMillis;
+        }
     }
 
     private void validateAnnouncement(String title, String content, String status, Date expireTime, Date publishTime) {

@@ -23,12 +23,17 @@ import com.yupi.springbootinit.utils.SqlUtils;
 import io.jsonwebtoken.Claims;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
+import java.util.UUID;
 import java.util.stream.Collectors;
 import jakarta.servlet.http.HttpServletRequest;
 import lombok.extern.slf4j.Slf4j;
 import me.chanjar.weixin.common.bean.WxOAuth2UserInfo;
 import org.apache.commons.lang3.StringUtils;
 import org.springframework.beans.BeanUtils;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.dao.DuplicateKeyException;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.util.DigestUtils;
 
@@ -37,6 +42,9 @@ import org.springframework.util.DigestUtils;
 public class UserServiceImpl extends ServiceImpl<UserMapper, User> implements UserService {
 
     public static final String SALT = "yupi";
+
+    @Autowired(required = false)
+    private JdbcTemplate jdbcTemplate;
 
     @Override
     public long userRegister(String userAccount, String userPassword, String checkPassword) {
@@ -110,6 +118,208 @@ public class UserServiceImpl extends ServiceImpl<UserMapper, User> implements Us
                 throw new BusinessException(ErrorCode.SYSTEM_ERROR, "Register failed");
             }
             return user.getId();
+        }
+    }
+
+    @Override
+    public LoginUserVO userLoginOrRegisterByEmail(String userEmail) {
+        String normalizedEmail = StringUtils.trimToEmpty(userEmail).toLowerCase(Locale.ROOT);
+        if (StringUtils.isBlank(normalizedEmail)
+                || !normalizedEmail.matches("^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\\.[A-Za-z]{2,}$")) {
+            throw new BusinessException(ErrorCode.PARAMS_ERROR, "Invalid email");
+        }
+        synchronized (normalizedEmail.intern()) {
+            User user = findByEmailOrAccount(normalizedEmail);
+            if (user != null) {
+                if (UserRoleEnum.BAN.getValue().equals(user.getUserRole())) {
+                    throw new BusinessException(ErrorCode.FORBIDDEN_ERROR, "账号已被封禁");
+                }
+                if (StringUtils.isBlank(user.getUserEmail())) {
+                    User patch = new User();
+                    patch.setId(user.getId());
+                    patch.setUserEmail(normalizedEmail);
+                    this.updateById(patch);
+                    user.setUserEmail(normalizedEmail);
+                }
+                checkAndExpireMember(user);
+                return toLoginUserWithToken(user);
+            }
+
+            User created = new User();
+            created.setUserAccount(resolveAvailableUserAccount(normalizedEmail, "otp"));
+            created.setUserEmail(isRawColumnValueUnused("userEmail", normalizedEmail) ? normalizedEmail : null);
+            created.setUserPassword("!otp!" + UUID.randomUUID().toString().replace("-", ""));
+            created.setUserName(normalizedEmail.substring(0, normalizedEmail.indexOf("@")));
+            created.setUserRole(UserRoleEnum.USER.getValue());
+            created.setMemberLevel(MemberLevelEnum.NORMAL.getValue());
+            created.setPointBalance(0);
+            if (!saveUserWithUniqueFallback(created, "otp")) {
+                throw new BusinessException(ErrorCode.SYSTEM_ERROR, "Login failed");
+            }
+            return toLoginUserWithToken(created);
+        }
+    }
+
+    @Override
+    public LoginUserVO userRegisterAndLoginByEmail(String userEmail, String userPassword, String checkPassword) {
+        long userId = userRegisterByEmail(userEmail, userPassword, checkPassword);
+        User user = this.getById(userId);
+        if (user == null) {
+            throw new BusinessException(ErrorCode.SYSTEM_ERROR, "Register failed");
+        }
+        return toLoginUserWithToken(user);
+    }
+
+    @Override
+    public LoginUserVO upsertOAuthUser(
+            String provider,
+            String providerId,
+            String verifiedEmail,
+            String displayName,
+            String avatarUrl) {
+        if (!"google".equals(provider) && !"github".equals(provider)) {
+            throw new BusinessException(ErrorCode.PARAMS_ERROR, "Unsupported OAuth provider");
+        }
+        String safeProviderId = StringUtils.trimToNull(providerId);
+        if (safeProviderId == null) {
+            throw new BusinessException(ErrorCode.PARAMS_ERROR, "Missing provider identity");
+        }
+        String normalizedEmail = StringUtils.trimToNull(verifiedEmail);
+        if (normalizedEmail != null) {
+            normalizedEmail = normalizedEmail.toLowerCase(Locale.ROOT);
+        }
+        String safeDisplayName = StringUtils.trimToNull(displayName);
+        String safeAvatarUrl = StringUtils.trimToNull(avatarUrl);
+        if (safeAvatarUrl != null && safeAvatarUrl.length() > 1024) {
+            safeAvatarUrl = safeAvatarUrl.substring(0, 1024);
+        }
+
+        String lockKey = (provider + ":" + safeProviderId).intern();
+        synchronized (lockKey) {
+            String providerColumn = "google".equals(provider) ? "googleSub" : "githubId";
+            User user = this.getOne(new QueryWrapper<User>().eq(providerColumn, safeProviderId));
+
+            if (user == null && normalizedEmail != null) {
+                user = findByEmailOrAccount(normalizedEmail);
+                if (user != null) {
+                    if (UserRoleEnum.BAN.getValue().equals(user.getUserRole())) {
+                        throw new BusinessException(ErrorCode.FORBIDDEN_ERROR, "账号已被封禁");
+                    }
+                    User linkPatch = new User();
+                    linkPatch.setId(user.getId());
+                    if ("google".equals(provider)) {
+                        linkPatch.setGoogleSub(safeProviderId);
+                        user.setGoogleSub(safeProviderId);
+                    } else {
+                        linkPatch.setGithubId(safeProviderId);
+                        user.setGithubId(safeProviderId);
+                    }
+                    if (StringUtils.isBlank(user.getUserEmail())
+                            && isRawColumnValueUnused("userEmail", normalizedEmail)) {
+                        linkPatch.setUserEmail(normalizedEmail);
+                        user.setUserEmail(normalizedEmail);
+                    }
+                    if (StringUtils.isBlank(user.getUserName()) && safeDisplayName != null) {
+                        String trimmedName = StringUtils.left(safeDisplayName, 256);
+                        linkPatch.setUserName(trimmedName);
+                        user.setUserName(trimmedName);
+                    }
+                    if (StringUtils.isBlank(user.getUserAvatar()) && safeAvatarUrl != null) {
+                        linkPatch.setUserAvatar(safeAvatarUrl);
+                        user.setUserAvatar(safeAvatarUrl);
+                    }
+                    this.updateById(linkPatch);
+                }
+            }
+
+            if (user != null) {
+                if (UserRoleEnum.BAN.getValue().equals(user.getUserRole())) {
+                    throw new BusinessException(ErrorCode.FORBIDDEN_ERROR, "账号已被封禁");
+                }
+                checkAndExpireMember(user);
+                return toLoginUserWithToken(user);
+            }
+
+            User created = new User();
+            String preferredAccount = normalizedEmail != null ? normalizedEmail : provider + "_" + safeProviderId;
+            created.setUserAccount(resolveAvailableUserAccount(preferredAccount, provider));
+            if (normalizedEmail != null && isRawColumnValueUnused("userEmail", normalizedEmail)) {
+                created.setUserEmail(normalizedEmail);
+            }
+            created.setUserPassword("!oauth!" + UUID.randomUUID().toString().replace("-", ""));
+            if ("google".equals(provider)) {
+                created.setGoogleSub(safeProviderId);
+            } else {
+                created.setGithubId(safeProviderId);
+            }
+            String fallbackName = normalizedEmail != null && normalizedEmail.contains("@")
+                    ? normalizedEmail.substring(0, normalizedEmail.indexOf("@"))
+                    : provider + "_" + StringUtils.left(safeProviderId, 6);
+            created.setUserName(StringUtils.left(safeDisplayName != null ? safeDisplayName : fallbackName, 256));
+            created.setUserAvatar(safeAvatarUrl);
+            created.setUserRole(UserRoleEnum.USER.getValue());
+            created.setMemberLevel(MemberLevelEnum.NORMAL.getValue());
+            created.setPointBalance(0);
+            if (!saveUserWithUniqueFallback(created, provider)) {
+                throw new BusinessException(ErrorCode.SYSTEM_ERROR, "OAuth sign-in failed");
+            }
+            return toLoginUserWithToken(created);
+        }
+    }
+
+    private User findByEmailOrAccount(String normalizedEmail) {
+        return this.getOne(new QueryWrapper<User>()
+                .eq("userEmail", normalizedEmail)
+                .or()
+                .eq("userAccount", normalizedEmail));
+    }
+
+    private LoginUserVO toLoginUserWithToken(User user) {
+        LoginUserVO loginUserVO = this.getLoginUserVO(user);
+        loginUserVO.setToken(JwtUtils.generateToken(user));
+        return loginUserVO;
+    }
+
+    private String resolveAvailableUserAccount(String preferredAccount, String prefix) {
+        String candidate = StringUtils.left(preferredAccount, 240);
+        if (isRawColumnValueUnused("userAccount", candidate)) {
+            return candidate;
+        }
+        for (int i = 0; i < 5; i++) {
+            String fallback = StringUtils.left(prefix + "_" + UUID.randomUUID().toString().replace("-", ""), 32);
+            if (isRawColumnValueUnused("userAccount", fallback)) {
+                return fallback;
+            }
+        }
+        return prefix + "_" + System.currentTimeMillis();
+    }
+
+    private boolean isRawColumnValueUnused(String columnName, String value) {
+        if (StringUtils.isBlank(value)) {
+            return false;
+        }
+        if (jdbcTemplate != null) {
+            try {
+                Integer count = jdbcTemplate.queryForObject(
+                        "SELECT COUNT(*) FROM `user` WHERE `" + columnName + "` = ?",
+                        Integer.class, value);
+                return count == null || count == 0;
+            } catch (Exception e) {
+                log.debug("Raw user uniqueness lookup skipped for {}: {}", columnName, e.getMessage());
+            }
+        }
+        return this.count(new QueryWrapper<User>().eq(columnName, value)) == 0;
+    }
+
+    private boolean saveUserWithUniqueFallback(User created, String prefix) {
+        try {
+            return this.save(created);
+        } catch (DuplicateKeyException duplicate) {
+            created.setUserAccount(prefix + "_" + UUID.randomUUID().toString().replace("-", "").substring(0, 12));
+            if (created.getUserEmail() != null && !isRawColumnValueUnused("userEmail", created.getUserEmail())) {
+                created.setUserEmail(null);
+            }
+            return this.save(created);
         }
     }
 

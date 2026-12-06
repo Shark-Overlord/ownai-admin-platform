@@ -10,6 +10,8 @@ public interface AuthCodeService {
 
     boolean sendRegisterEmailCode(String userEmail, String ip);
 
+    boolean sendLoginOrRegisterEmailCode(String userEmail, String ip);
+
     void validateEmailRegisterCode(String userEmail, String emailCode);
 
     void invalidateEmailRegisterCode(String userEmail);

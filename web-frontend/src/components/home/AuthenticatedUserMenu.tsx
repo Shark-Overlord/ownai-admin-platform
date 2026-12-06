@@ -9,7 +9,6 @@ import {
   Zap,
 } from "lucide-react";
 import { AnnouncementPanel } from "@/components/home/AnnouncementPanel";
-import { CheckInButton } from "@/components/home/CheckInButton";
 import { UserAvatar } from "@/components/home/UserAvatar";
 import { usePreferredLocale } from "@/lib/locale";
 import { cn } from "@/lib/utils";
@@ -21,7 +20,7 @@ interface AuthenticatedUserMenuProps {
   triggerVariant?: "compact" | "avatar";
   menuPlacement?: "bottom" | "top";
   hasUnreadAnnouncements?: boolean;
-  onPointBalanceChange: (pointBalance: number) => void;
+  onPointBalanceChange?: (pointBalance: number) => void;
   onUnreadAnnouncementCountChange: (count: number) => void;
   user: LoginUserVO & { userAccount?: string };
   onOpenProfile: () => void;
@@ -92,7 +91,6 @@ export function AuthenticatedUserMenu({
   align = "right",
   hasUnreadAnnouncements = false,
   menuPlacement = "bottom",
-  onPointBalanceChange,
   onUnreadAnnouncementCountChange,
   triggerVariant = "compact",
   user,
@@ -257,11 +255,6 @@ export function AuthenticatedUserMenu({
                 <span className="text-[13px] text-[var(--hero-muted)]">{copy.membership}</span>
                 <span className="text-[14px] font-medium text-[var(--hero-ink)]">{memberLabel}</span>
               </div>
-              <CheckInButton
-                className="mb-2"
-                onPointBalanceChange={onPointBalanceChange}
-                variant="menu"
-              />
               <button
                 type="button"
                 onClick={() => {

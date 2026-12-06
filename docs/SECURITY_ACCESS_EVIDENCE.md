@@ -15,6 +15,11 @@
 
 Nginx 直连公网时以 `$remote_addr` 为准。不要信任访问者自带的 `X-Forwarded-For`、`X-Real-IP` 等头；若日后接入 CDN，必须仅将 CDN 的官方出口网段列为可信代理后才可读取其真实客户端 IP 头。
 
+若部分或全部流量经过阿里云 ESA（Edge Security Acceleration）等反向代理，后端 `NetUtils` 仅在以下条件同时成立时才解析真实客户端 IP（优先 `ali-real-client-ip` / `Ali-Cdn-Real-Ip`，回退从右向左剔除可信代理后的 `X-Forwarded-For`）：
+
+1. 后端直连对端为本机回环（`127.0.0.1` / `::1`，由本机 Nginx 将直接 TCP 对端写入 `X-Real-IP`）或已配置的可信代理网段（`ownai.network.trusted-proxy-cidrs` / `OWNAI_TRUSTED_PROXY_CIDRS`）。
+2. 当前代理节点在 `trusted-proxy-cidrs` 内，或携带与 `ownai.network.trusted-origin-secret`（`OWNAI_TRUSTED_ORIGIN_SECRET`，经由 `X-Ownai-Origin-Secret` 回源头）恒定时间校验一致的密钥。未通过校验的公网直连请求会直接忽略所有转发头并返回其真实连接 IP。
+
 ## 留存规则
 
 - 配置文件：`/etc/logrotate.d/ownai-evidence`

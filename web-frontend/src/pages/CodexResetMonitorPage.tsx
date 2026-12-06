@@ -13,6 +13,8 @@ import {
 } from "lucide-react";
 import { Footer } from "@/components/home/Footer";
 import { Navbar } from "@/components/home/Navbar";
+import { useDocumentMeta } from "@/hooks/useDocumentMeta";
+import { usePreferredLocale } from "@/lib/locale";
 import {
   getCodexResetOverview,
   type CodexResetKind,
@@ -131,6 +133,22 @@ function getSignalConfig(kind?: string | null) {
 }
 
 export function CodexResetMonitorPage() {
+  const { locale } = usePreferredLocale();
+  const isEn = locale === "en-US";
+  useDocumentMeta(
+    isEn
+      ? "OpenAI Codex Quota & Reset Signal Tracker | OwnAI"
+      : "Codex 额度重置信号实时监控与历史热力图｜OwnAI",
+    isEn
+      ? "Live community tracker and 30-week historical heatmap for OpenAI Codex usage quota resets and reset card drops — free developer utility by OwnAI."
+      : "实时追踪 OpenAI Codex 全员重置与重置卡发放信号，提供 30 周历史热力图与浏览器桌面提醒。",
+    {
+      canonical: "https://ownai.icu/codex-reset",
+      image: "https://ownai.icu/images/design-everything-dark-bg.png",
+      ogLocale: isEn ? "en_US" : "zh_CN",
+      robots: "index, follow",
+    },
+  );
   const [data, setData] = useState<CodexResetOverview | null>(() => {
     if (typeof window === "undefined") return null;
     try {

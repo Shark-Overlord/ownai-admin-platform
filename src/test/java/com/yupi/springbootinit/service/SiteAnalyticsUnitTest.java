@@ -8,6 +8,7 @@ import com.yupi.springbootinit.model.dto.analytics.PageViewTrackRequest;
 import com.yupi.springbootinit.model.entity.User;
 import com.yupi.springbootinit.model.vo.analytics.SiteAnalyticsOverviewVO;
 import com.yupi.springbootinit.service.impl.SiteAnalyticsServiceImpl;
+import com.yupi.springbootinit.service.support.IpGeoLocationService;
 import com.yupi.springbootinit.utils.AnalyticsBotDetector;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -108,5 +109,63 @@ class SiteAnalyticsUnitTest {
         assertEquals(2L, overview.getDeviceDistribution().get(0).getPv());
         assertEquals(1L, overview.getDeviceDistribution().get(0).getUv());
         assertEquals(1L, overview.getDeviceDistribution().get(0).getDau());
+    }
+
+    @Test
+    void shouldTrackAndAggregateVisitorGeoDistribution() {
+        IpGeoLocationService geoService = new IpGeoLocationService();
+        geoService.init();
+        try {
+            SiteAnalyticsServiceImpl geoEnabledService = new SiteAnalyticsServiceImpl(db, geoService);
+            ReflectionTestUtils.setField(geoEnabledService, "hashSecret", "unit-test-secret");
+
+            LocalDate today = LocalDate.now(BUSINESS_ZONE);
+
+            assertTrue(geoEnabledService.trackPageView(
+                    trackReq("visitor_cn_js_000001", "/#/prompts/101"), null, "Mozilla/5.0 Chrome/120", "114.114.114.114"));
+            assertTrue(geoEnabledService.trackPageView(
+                    trackReq("visitor_cn_zj_000002", "/#/prompts/102"), null, "Mozilla/5.0 Chrome/120", "223.5.5.5"));
+            assertTrue(geoEnabledService.trackPageView(
+                    trackReq("visitor_us_00000003", "/#/prompts/103"), null, "Mozilla/5.0 Chrome/120", "8.8.8.8"));
+            assertTrue(geoEnabledService.trackPageView(
+                    trackReq("visitor_lan_0000004", "/#/prompts/104"), null, "Mozilla/5.0 Chrome/120", "127.0.0.1"));
+
+            SiteAnalyticsOverviewVO liveOverview = geoEnabledService.getOverview(today, today);
+            assertEquals(3, liveOverview.getCountryDistribution().size());
+            assertTrue(liveOverview.getCountryDistribution().stream()
+                    .anyMatch(item -> "中国".equals(item.getName()) && item.getPv() == 2L && item.getUv() == 2L));
+            assertTrue(liveOverview.getCountryDistribution().stream()
+                    .anyMatch(item -> "美国".equals(item.getName()) && item.getPv() == 1L));
+            assertTrue(liveOverview.getCountryDistribution().stream()
+                    .anyMatch(item -> "内网".equals(item.getName()) && item.getPv() == 1L));
+            assertTrue(liveOverview.getChinaProvinceDistribution().stream()
+                    .anyMatch(item -> "江苏省".equals(item.getName()) && item.getPv() == 1L));
+            assertTrue(liveOverview.getChinaProvinceDistribution().stream()
+                    .anyMatch(item -> "浙江省".equals(item.getName()) && item.getPv() == 1L));
+            assertFalse(liveOverview.getTopCities().isEmpty());
+
+            geoEnabledService.aggregateRecentDays();
+            Integer countryAggRows = db.queryForObject(
+                    "SELECT COUNT(1) FROM site_analytics_dimension_daily WHERE dimensionType = 'country'",
+                    Integer.class);
+            Integer provinceAggRows = db.queryForObject(
+                    "SELECT COUNT(1) FROM site_analytics_dimension_daily WHERE dimensionType = 'china_province'",
+                    Integer.class);
+            assertTrue(countryAggRows != null && countryAggRows == 3);
+            assertTrue(provinceAggRows != null && provinceAggRows == 2);
+
+            SiteAnalyticsOverviewVO afterAgg = geoEnabledService.getOverview(today, today);
+            assertEquals(3, afterAgg.getCountryDistribution().size());
+            assertEquals(2, afterAgg.getChinaProvinceDistribution().size());
+        } finally {
+            geoService.destroy();
+        }
+    }
+
+    private static PageViewTrackRequest trackReq(String visitorId, String pagePath) {
+        PageViewTrackRequest req = new PageViewTrackRequest();
+        req.setVisitorId(visitorId);
+        req.setPagePath(pagePath);
+        return req;
     }
 }

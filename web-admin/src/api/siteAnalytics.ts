@@ -72,6 +72,9 @@ export interface SiteAnalyticsOverview {
   topPages: TrafficDimensionMetric[];
   topSources: TrafficDimensionMetric[];
   deviceDistribution: TrafficDimensionMetric[];
+  countryDistribution: TrafficDimensionMetric[];
+  chinaProvinceDistribution: TrafficDimensionMetric[];
+  topCities: TrafficDimensionMetric[];
   tutorialContentSummary: TutorialContentSummary;
   tutorialBooks: TutorialBookMetric[];
   tutorialPosts: TutorialPostMetric[];

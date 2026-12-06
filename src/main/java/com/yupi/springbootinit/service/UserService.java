@@ -30,6 +30,17 @@ public interface UserService extends IService<User> {
 
     long userRegisterByEmail(String userEmail, String userPassword, String checkPassword);
 
+    LoginUserVO userLoginOrRegisterByEmail(String userEmail);
+
+    LoginUserVO userRegisterAndLoginByEmail(String userEmail, String userPassword, String checkPassword);
+
+    LoginUserVO upsertOAuthUser(
+            String provider,
+            String providerId,
+            String verifiedEmail,
+            String displayName,
+            String avatarUrl);
+
     /**
      * 用户登录
      *

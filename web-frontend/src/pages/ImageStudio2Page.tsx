@@ -68,7 +68,7 @@ import {
   logoutUser,
   updatePersistedLoginUser,
 } from "@/lib/auth";
-import { getAuthSessionEventName } from "@/lib/auth-session";
+import { getAuthSessionEventName, isAuthStorageEvent } from "@/lib/auth-session";
 import {
   addPromptAssetFavorite,
   cancelPromptAssetFavorite,
@@ -3733,12 +3733,17 @@ export function ImageStudio2Page() {
     const syncUser = () => {
       setCurrentUser(getPersistedLoginUser());
     };
+    const handleStorage = (event: StorageEvent) => {
+      if (isAuthStorageEvent(event)) {
+        syncUser();
+      }
+    };
 
-    window.addEventListener("storage", syncUser);
+    window.addEventListener("storage", handleStorage);
     window.addEventListener(sessionEventName, syncUser);
 
     return () => {
-      window.removeEventListener("storage", syncUser);
+      window.removeEventListener("storage", handleStorage);
       window.removeEventListener(sessionEventName, syncUser);
     };
   }, []);

@@ -130,6 +130,10 @@ class ArtworkControllerTest {
         ArtworkVO artworkVO = new ArtworkVO();
         artworkVO.setId(1L);
         artworkVO.setTitle("Demo Artwork");
+        artworkVO.setTitleEn("Demo Artwork En");
+        artworkVO.setSummaryEn("Demo artwork English summary for Codex, Antigravity & Claude.");
+        artworkVO.setCategoryNameEn("Landing Pages & Websites");
+        artworkVO.setTagNamesEn(Collections.singletonList("SaaS & Enterprise"));
         artworkVO.setImageWidth(1200);
         artworkVO.setImageHeight(800);
         artworkVO.setImageAspectRatio(1.5D);
@@ -149,6 +153,9 @@ class ArtworkControllerTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.code").value(0))
                 .andExpect(jsonPath("$.data.records[0].title").value("Demo Artwork"))
+                .andExpect(jsonPath("$.data.records[0].titleEn").value("Demo Artwork En"))
+                .andExpect(jsonPath("$.data.records[0].summaryEn").value("Demo artwork English summary for Codex, Antigravity & Claude."))
+                .andExpect(jsonPath("$.data.records[0].categoryNameEn").value("Landing Pages & Websites"))
                 .andExpect(jsonPath("$.data.records[0].imageWidth").value(1200))
                 .andExpect(jsonPath("$.data.records[0].imageHeight").value(800))
                 .andExpect(jsonPath("$.data.records[0].imageAspectRatio").value(1.5))

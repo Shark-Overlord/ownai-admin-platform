@@ -16,8 +16,11 @@ export type PromptAccessState = "public" | "unlocked" | "locked";
 export interface SiteItem {
   id: string;
   title: string;
+  titleEn?: string;
   description: string;
+  summaryEn?: string;
   category: string;
+  categoryEn?: string;
   sourceType?: "artwork" | "promptAsset";
   memberOnly?: number;
   canAccess?: boolean;
@@ -28,6 +31,7 @@ export interface SiteItem {
   hasSourceCode?: boolean;
   isDeconstructed?: boolean;
   tags: string[];
+  tagsEn?: string[];
   assetTags?: string[];
   assetTagTexts?: string[];
   sceneTags?: string[];
@@ -145,6 +149,18 @@ export interface UserEmailRegisterRequest {
   userPassword: string;
 }
 
+export interface EmailCodeLoginRequest {
+  userEmail: string;
+  emailCode: string;
+}
+
+export interface OAuthClientConfig {
+  googleEnabled: boolean;
+  googleClientId?: string;
+  githubEnabled: boolean;
+  githubClientId?: string;
+}
+
 export interface LoginCaptchaResponse {
   captchaId: string;
   imageBase64?: string;
@@ -186,18 +202,6 @@ export interface ProfileUpdateRequest {
   userAvatar?: string;
   userName?: string;
   userProfile?: string;
-}
-
-export interface CheckInStatusResponse {
-  checkedInToday?: boolean;
-  lastCheckInDate?: string;
-  pointBalance?: number;
-  rewardPoints?: number;
-  status?: string | number;
-}
-
-export interface CheckInResponse {
-  rewardPoints?: number;
 }
 
 export type AnnouncementType =
@@ -309,8 +313,12 @@ export interface ArtworkVO {
   sort?: number;
   status?: number;
   summary?: string;
+  summaryEn?: string;
+  categoryNameEn?: string;
+  tagNamesEn?: string[];
   tagList?: TagVO[];
   title: string;
+  titleEn?: string;
   videoUrl?: string;
   viewCount?: number;
 }
@@ -386,6 +394,9 @@ export interface MemberPriceConfigPlan {
   planType: "month" | "year" | "lifetime";
   pointsPrice?: number | null;
   cashPrice?: number | null;
+  usdPrice?: number | null;
+  creemProductId?: string | null;
+  creemEnabled?: boolean;
   status?: number;
   updateTime?: string;
 }
@@ -394,9 +405,11 @@ export interface MemberPaymentCreateResult {
   expiresAt?: string | null;
   orderNo: string;
   orderStatus: string;
-  paymentChannel: "alipay";
+  paymentChannel: "alipay" | "creem";
   /** Signed Alipay form returned by the server. Submit it with POST; do not treat it as a URL. */
-  paymentFormHtml: string;
+  paymentFormHtml?: string;
+  /** Hosted checkout URL for redirect providers such as Creem. */
+  checkoutUrl?: string;
 }
 
 export interface MemberPaymentStatus {
@@ -410,7 +423,7 @@ export interface MemberPaymentStatus {
   memberExpireTime?: string | null;
   orderNo: string;
   orderStatus: "pending" | "completed" | "cancelled" | "expired" | "failed";
-  paymentChannel: "alipay";
+  paymentChannel: "alipay" | "creem";
 }
 
 export interface MemberOrderQueryRequest {

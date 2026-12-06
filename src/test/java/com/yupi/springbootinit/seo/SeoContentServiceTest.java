@@ -105,13 +105,38 @@ class SeoContentServiceTest {
 
     @Test
     void unsupportedPathsNeverHitTheDatabase() {
-        assertNull(service.resolve("/pricing"));
+        assertNull(service.resolve("/unknown-route"));
         assertNull(service.resolve("/tutorials/posts/abc"));
         assertNull(service.resolve("tutorials"));
         assertNull(service.resolve("/tutorials/posts/99999999999999999999"), "20 digits never match");
         assertEquals(404, service.resolve("/tutorials/posts/9999999999999999999").getStatus(), "overflows long");
+
+        SeoPage pricing = service.resolve("/pricing");
+        assertNotNull(pricing);
+        assertEquals(200, pricing.getStatus());
+        assertEquals("https://ownai.icu/pricing", pricing.getCanonical());
+        assertTrue(pricing.getJsonLd().contains("\"priceCurrency\":\"USD\""));
+
+        SeoPage design = service.resolve("/ownai-design");
+        assertEquals("https://ownai.icu/ownai-design", design.getCanonical());
+        assertTrue(design.getJsonLd().contains("\"SoftwareApplication\""));
+
+        SeoPage contact = service.resolve("/contact");
+        assertEquals("https://ownai.icu/contact", contact.getCanonical());
+        assertTrue(contact.getBodyHtml().contains("xh1092968780@gmail.com"));
+
+        SeoPage legal = service.resolve("/legal/consumer");
+        assertEquals("https://ownai.icu/legal/consumer", legal.getCanonical());
+
+        SeoPage codexReset = service.resolve("/codex-reset");
+        assertNotNull(codexReset);
+        assertEquals(200, codexReset.getStatus());
+        assertEquals("https://ownai.icu/codex-reset", codexReset.getCanonical());
+
         verify(blogFrontService, never()).getPost(any(), any());
         verify(blogFrontService, never()).listPosts(any(), any());
+        verify(artworkService, never()).getPublicArtworkSnapshot(any());
+        verify(artworkService, never()).listArtworkVOByPage(any(), any(), eq(false));
     }
 
     @Test
@@ -138,6 +163,9 @@ class SeoContentServiceTest {
         assertFalse(sitemap.contains("/tutorials/posts/102"));
         assertFalse(sitemap.contains("/tutorials/posts/103"));
         assertTrue(llms.startsWith("# OwnAI\n\n> "));
+        assertTrue(llms.contains("Codex"));
+        assertTrue(llms.contains("Antigravity"));
+        assertTrue(llms.contains("Claude"));
         assertTrue(llms.contains("- [免费文章](https://ownai.icu/tutorials/posts/100)"));
         assertFalse(llms.contains("会员文章"));
         // Catalog is cached across sitemap and llms.txt.
@@ -153,11 +181,13 @@ class SeoContentServiceTest {
 
         SeoPage page = service.resolve("/prompts/5");
 
-        assertEquals("玻璃拟态登录页 · 前端提示词 · OwnAI", page.getTitle());
+        assertTrue(page.getTitle().contains("玻璃拟态登录页"));
+        assertTrue(page.getTitle().contains("Glassmorphism"));
         assertEquals("https://ownai.icu/prompts/5", page.getCanonical());
         assertTrue(page.getBodyHtml().contains("<pre><code>生成一个 &lt;glass&gt; 登录页</code></pre>"));
         assertTrue(page.getBodyHtml().contains("<p>第一段</p><p>第二段</p>"));
         assertTrue(page.getJsonLd().contains("\"isAccessibleForFree\":true"));
+        assertTrue(page.getJsonLd().contains("\"alternateName\":\"玻璃拟态登录页\""));
     }
 
     @Test
@@ -171,6 +201,7 @@ class SeoContentServiceTest {
         SeoPage page = service.resolve("/prompts/6");
 
         assertFalse(page.getBodyHtml().contains("SECRET PROMPT"));
+        assertFalse(page.getBodyHtml().contains("积分永久解锁"));
         assertTrue(page.getBodyHtml().contains("会员内容"));
         assertTrue(page.getBodyHtml().contains("下载源码"));
         assertTrue(page.getJsonLd().contains("\"isAccessibleForFree\":false"));
@@ -201,11 +232,56 @@ class SeoContentServiceTest {
         assertTrue(sitemap.contains("<loc>https://ownai.icu/prompts/20</loc>"));
         assertTrue(sitemap.contains("<loc>https://ownai.icu/prompts/21</loc>"));
         assertTrue(sitemap.contains("<loc>https://ownai.icu/frontend-prompts</loc>"));
-        assertTrue(llms.contains("- [免费卡片](https://ownai.icu/prompts/20)"));
+        assertTrue(sitemap.contains("<loc>https://ownai.icu/topics</loc>"));
+        assertTrue(sitemap.contains("<loc>https://ownai.icu/topics/codex-ui-prompts</loc>"));
+        assertTrue(sitemap.contains("<loc>https://ownai.icu/topics/antigravity-ui-prompts</loc>"));
+        assertTrue(llms.contains("Topic Hubs (Codex · Antigravity · Claude · Cursor)"));
+        assertTrue(llms.contains("https://ownai.icu/prompts/20)"));
+        assertTrue(llms.contains("免费卡片"));
         assertFalse(llms.contains("会员卡片"));
         assertFalse(llms.contains("FREE TEXT"));
         assertTrue(library.getBodyHtml().contains("共 2 条提示词，其中 1 条免费公开全文"));
         assertTrue(library.getBodyHtml().indexOf("/prompts/20") < library.getBodyHtml().indexOf("/prompts/21"));
+    }
+
+    @Test
+    void topicHubsRenderCuratedPromptsAnd404UnknownSlugs() {
+        ArtworkVO saasItem = artwork(30L, true, "CloudPulse SaaS Hero");
+        saasItem.setCategoryId(2125976112830390274L);
+        com.yupi.springbootinit.model.vo.TagVO saasTag = new com.yupi.springbootinit.model.vo.TagVO();
+        saasTag.setId(2128089757320249346L);
+        saasTag.setName("SaaS");
+        saasItem.setTagList(java.util.Collections.singletonList(saasTag));
+        when(artworkService.listArtworkVOByPage(any(ArtworkQueryRequest.class), isNull(), eq(false)))
+                .thenReturn(page(java.util.Collections.singletonList(saasItem)));
+
+        SeoPage index = service.resolve("/topics");
+        assertNotNull(index);
+        assertEquals(200, index.getStatus());
+        assertEquals("https://ownai.icu/topics", index.getCanonical());
+        assertTrue(index.getBodyHtml().contains("/topics/codex-ui-prompts"));
+        assertTrue(index.getBodyHtml().contains("/topics/antigravity-ui-prompts"));
+
+        SeoPage codex = service.resolve("/topics/codex-ui-prompts");
+        assertNotNull(codex);
+        assertEquals(200, codex.getStatus());
+        assertEquals("https://ownai.icu/topics/codex-ui-prompts", codex.getCanonical());
+        assertTrue(codex.getBodyHtml().contains("CloudPulse SaaS Hero"));
+        assertTrue(codex.getJsonLd().contains("\"CollectionPage\""));
+
+        SeoPage saasHub = service.resolve("/topics/saas-landing-pages");
+        assertNotNull(saasHub);
+        assertEquals(200, saasHub.getStatus());
+        assertTrue(saasHub.getBodyHtml().contains("CloudPulse SaaS Hero"));
+
+        SeoPage shaderHub = service.resolve("/topics/glsl-shader-backgrounds");
+        assertNotNull(shaderHub);
+        assertFalse(shaderHub.getBodyHtml().contains("CloudPulse SaaS Hero"));
+
+        SeoPage unknown = service.resolve("/topics/does-not-exist");
+        assertNotNull(unknown);
+        assertEquals(404, unknown.getStatus());
+        assertEquals("noindex, nofollow", unknown.getRobots());
     }
 
     private static ArtworkVO artwork(Long id, boolean free, String title) {

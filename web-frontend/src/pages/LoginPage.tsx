@@ -1,22 +1,45 @@
 import { useEffect, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { AuthShell } from "@/components/auth/AuthShell";
-import { getLoginCaptcha, loginUser, persistLoginUser } from "@/lib/auth";
+import { OAuthButtons } from "@/components/auth/OAuthButtons";
+import {
+  getLoginCaptcha,
+  loginByEmailCode,
+  loginUser,
+  persistLoginUser,
+  sendLoginEmailCode,
+} from "@/lib/auth";
 import { usePreferredLocale } from "@/lib/locale";
+import type { LoginUserVO } from "@/lib/types";
 
 interface LoginPageLocationState {
   redirectTo?: string;
 }
 
+type LoginTab = "emailCode" | "password";
+
 const LOGIN_PAGE_COPY = {
   "en-US": {
     switchLabel: "New here?",
     switchCta: "Create account",
-    eyebrow: "Sign in",
-    title: "Welcome back",
-    subtitle: "Use your account and password to continue.",
-    accountLabel: "Account",
-    accountPlaceholder: "Enter your account",
+    title: "Sign in to OwnAI",
+    subtitle: "Continue with one click or enter a 6-digit email verification code.",
+    tabEmailCode: "Email Code",
+    tabPassword: "Password",
+    emailLabel: "Email address",
+    emailPlaceholder: "you@example.com",
+    emailCodeLabel: "Verification code",
+    emailCodePlaceholder: "6-digit code",
+    sendCode: "Send code",
+    sendingCode: "Sending...",
+    resendCode: "{seconds}s",
+    emailRequired: "Please enter a valid email address",
+    emailCodeRequired: "Please enter your email and the 6-digit code",
+    codeSent: "Verification code sent — check your inbox (or spam folder).",
+    emailAutoCreateHint: "New to OwnAI? Entering an email code automatically creates your account.",
+    emailSubmit: "Continue with Email",
+    accountLabel: "Account or Email",
+    accountPlaceholder: "Enter your account or email",
     passwordLabel: "Password",
     passwordPlaceholder: "Enter your password",
     captchaLabel: "Verification code",
@@ -25,24 +48,41 @@ const LOGIN_PAGE_COPY = {
     captchaLoading: "Loading...",
     captchaLoadFailed: "Captcha failed to load, click to retry",
     accountPasswordRequired: "Please complete account, password, and verification code",
-    success: "Signed in successfully, redirecting",
+    success: "Signed in successfully, redirecting...",
     loginFailed: "Login failed",
     submitting: "Signing in...",
     submit: "Sign in",
-    footerLabel: "Don't have an account?",
-    footerCta: "Create one",
+    footerLabel: "Prefer password registration?",
+    footerCta: "Create account with password",
+    agreePrefix: "By continuing, you agree to the ",
+    termsLabel: "Terms",
+    privacyLabel: "Privacy Policy",
+    rulesLabel: "Service Rules",
   },
   "zh-CN": {
-    switchLabel: "还没有账号？",
+    switchLabel: "偏好账号密码？",
     switchCta: "去注册",
-    eyebrow: "登录",
-    title: "欢迎回来",
-    subtitle: "使用你的账号和密码继续访问。",
-    accountLabel: "账号",
-    accountPlaceholder: "请输入账号",
+    title: "欢迎来到 OwnAI",
+    subtitle: "支持第三方一键登录，或输入邮箱验证码免密登录（未注册自动创建账号）。",
+    tabEmailCode: "邮箱免密登录",
+    tabPassword: "账号密码登录",
+    emailLabel: "邮箱",
+    emailPlaceholder: "name@example.com",
+    emailCodeLabel: "邮箱验证码",
+    emailCodePlaceholder: "请输入 6 位验证码",
+    sendCode: "发送验证码",
+    sendingCode: "发送中...",
+    resendCode: "{seconds}s 后重发",
+    emailRequired: "请输入正确的邮箱地址",
+    emailCodeRequired: "请填写邮箱和验证码",
+    codeSent: "验证码已发送，请查收邮件（若未收到请查看垃圾箱）",
+    emailAutoCreateHint: "无需提前注册，验证邮箱即可直接登录或自动创建账号。",
+    emailSubmit: "邮箱一键登录",
+    accountLabel: "账号 / 邮箱",
+    accountPlaceholder: "请输入账号或邮箱",
     passwordLabel: "密码",
     passwordPlaceholder: "请输入密码",
-    captchaLabel: "验证码",
+    captchaLabel: "图形验证码",
     captchaPlaceholder: "请输入验证码",
     captchaRefresh: "刷新",
     captchaLoading: "加载中...",
@@ -52,10 +92,18 @@ const LOGIN_PAGE_COPY = {
     loginFailed: "登录失败",
     submitting: "登录中...",
     submit: "登录",
-    footerLabel: "还没有账号？",
-    footerCta: "立即注册",
+    footerLabel: "想设置固定密码？",
+    footerCta: "使用密码注册",
+    agreePrefix: "登录或继续即表示您已阅读并同意",
+    termsLabel: "《用户协议》",
+    privacyLabel: "《隐私政策》",
+    rulesLabel: "《服务规范》",
   },
 } as const;
+
+function isValidEmail(value: string) {
+  return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value.trim());
+}
 
 export function LoginPage() {
   const loginCaptchaRequired =
@@ -64,6 +112,15 @@ export function LoginPage() {
   const copy = LOGIN_PAGE_COPY[locale];
   const location = useLocation();
   const navigate = useNavigate();
+
+  const [activeTab, setActiveTab] = useState<LoginTab>("emailCode");
+  const [emailForm, setEmailForm] = useState({
+    userEmail: "",
+    emailCode: "",
+  });
+  const [isSendingEmailCode, setIsSendingEmailCode] = useState(false);
+  const [emailCodeCountdown, setEmailCodeCountdown] = useState(0);
+
   const [form, setForm] = useState({
     captchaCode: "",
     userAccount: "",
@@ -78,6 +135,7 @@ export function LoginPage() {
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
+
   const queryRedirect = new URLSearchParams(location.search).get("redirectTo");
   const safeQueryRedirect =
     queryRedirect && queryRedirect.startsWith("/") && !queryRedirect.startsWith("//")
@@ -87,6 +145,21 @@ export function LoginPage() {
     (location.state as LoginPageLocationState | null)?.redirectTo ||
     safeQueryRedirect ||
     "/";
+
+  const registerTarget =
+    redirectTo && redirectTo !== "/"
+      ? `/auth/register?redirectTo=${encodeURIComponent(redirectTo)}`
+      : "/auth/register";
+
+  useEffect(() => {
+    if (emailCodeCountdown <= 0) {
+      return;
+    }
+    const timer = window.setTimeout(() => {
+      setEmailCodeCountdown((current) => Math.max(0, current - 1));
+    }, 1000);
+    return () => window.clearTimeout(timer);
+  }, [emailCodeCountdown]);
 
   const loadCaptcha = async () => {
     setCaptchaError("");
@@ -123,12 +196,62 @@ export function LoginPage() {
   };
 
   useEffect(() => {
-    if (loginCaptchaRequired) {
+    if (activeTab === "password" && loginCaptchaRequired && !captcha && !isCaptchaLoading) {
       void loadCaptcha();
     }
-  }, [loginCaptchaRequired]);
+  }, [activeTab, loginCaptchaRequired]);
 
-  const handleSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
+  const finishLoginRedirect = (_user: LoginUserVO, targetPath = redirectTo) => {
+    setError("");
+    setSuccess(copy.success);
+    window.setTimeout(() => {
+      navigate(targetPath, { replace: true });
+    }, 500);
+  };
+
+  const handleSendEmailCode = async () => {
+    setError("");
+    setSuccess("");
+    if (!isValidEmail(emailForm.userEmail)) {
+      setError(copy.emailRequired);
+      return;
+    }
+    try {
+      setIsSendingEmailCode(true);
+      await sendLoginEmailCode(emailForm.userEmail.trim());
+      setEmailCodeCountdown(60);
+      setSuccess(copy.codeSent);
+    } catch (sendError) {
+      setError(sendError instanceof Error ? sendError.message : copy.loginFailed);
+    } finally {
+      setIsSendingEmailCode(false);
+    }
+  };
+
+  const handleEmailCodeSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    setError("");
+    setSuccess("");
+    if (!isValidEmail(emailForm.userEmail) || !emailForm.emailCode.trim()) {
+      setError(copy.emailCodeRequired);
+      return;
+    }
+    try {
+      setIsSubmitting(true);
+      const user = await loginByEmailCode({
+        userEmail: emailForm.userEmail.trim(),
+        emailCode: emailForm.emailCode.trim(),
+      });
+      persistLoginUser(user);
+      finishLoginRedirect(user);
+    } catch (submitError) {
+      setError(submitError instanceof Error ? submitError.message : copy.loginFailed);
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
+  const handlePasswordSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     setError("");
     setSuccess("");
@@ -145,9 +268,7 @@ export function LoginPage() {
     try {
       setIsSubmitting(true);
       const user = await loginUser({
-        captchaCode: loginCaptchaRequired
-          ? form.captchaCode.trim()
-          : undefined,
+        captchaCode: loginCaptchaRequired ? form.captchaCode.trim() : undefined,
         captchaId: loginCaptchaRequired ? captcha?.captchaId : undefined,
         userAccount: form.userAccount.trim(),
         userPassword: form.userPassword,
@@ -156,14 +277,9 @@ export function LoginPage() {
         ...user,
         userAccount: form.userAccount.trim(),
       });
-      setSuccess(copy.success);
-      window.setTimeout(() => {
-        navigate(redirectTo, { replace: true });
-      }, 800);
+      finishLoginRedirect(user);
     } catch (submitError) {
-      setError(
-        submitError instanceof Error ? submitError.message : copy.loginFailed,
-      );
+      setError(submitError instanceof Error ? submitError.message : copy.loginFailed);
       if (loginCaptchaRequired) {
         void loadCaptcha();
       }
@@ -176,10 +292,10 @@ export function LoginPage() {
     <AuthShell
       switchLabel={copy.switchLabel}
       switchCta={copy.switchCta}
-      switchTo="/auth/register"
+      switchTo={registerTarget}
     >
-      <div className="w-full max-w-[400px] mx-auto">
-        <div className="mb-8 space-y-2 text-left">
+      <div className="mx-auto w-full max-w-[400px]">
+        <div className="mb-6 space-y-2 text-left">
           <h2 className="text-[28px] sm:text-[32px] font-semibold tracking-[-0.04em] text-white leading-[1.2]">
             {copy.title}
           </h2>
@@ -188,122 +304,258 @@ export function LoginPage() {
           </p>
         </div>
 
-        <form className="space-y-4" onSubmit={handleSubmit}>
-          <label className="block">
-            <span className="mb-2 block text-[13px] font-medium text-zinc-200">
-              {copy.accountLabel}
-            </span>
-            <input
-              type="text"
-              autoComplete="username"
-              value={form.userAccount}
-              onChange={(event) =>
-                setForm((current) => ({
-                  ...current,
-                  userAccount: event.target.value,
-                }))
-              }
-              placeholder={copy.accountPlaceholder}
-              className="h-11 w-full rounded-[10px] border border-white/12 bg-white/[0.04] px-3.5 text-[14px] text-white outline-none transition-all duration-150 placeholder:text-zinc-500 focus:border-white/35 focus:bg-white/[0.06] focus:ring-2 focus:ring-white/10"
-            />
-          </label>
+        <OAuthButtons
+          redirectTo={redirectTo}
+          onSuccess={finishLoginRedirect}
+          onError={(msg) => {
+            setSuccess("");
+            setError(msg);
+          }}
+        />
 
-          <label className="block">
-            <div className="mb-2 flex items-center justify-between gap-4">
-              <span className="text-[13px] font-medium text-zinc-200">
-                {copy.passwordLabel}
-              </span>
-            </div>
-            <input
-              type="password"
-              autoComplete="current-password"
-              value={form.userPassword}
-              onChange={(event) =>
-                setForm((current) => ({
-                  ...current,
-                  userPassword: event.target.value,
-                }))
-              }
-              placeholder={copy.passwordPlaceholder}
-              className="h-11 w-full rounded-[10px] border border-white/12 bg-white/[0.04] px-3.5 text-[14px] text-white outline-none transition-all duration-150 placeholder:text-zinc-500 focus:border-white/35 focus:bg-white/[0.06] focus:ring-2 focus:ring-white/10"
-            />
-          </label>
+        <div className="mb-5 grid grid-cols-2 rounded-[10px] border border-white/10 bg-white/[0.03] p-1">
+          <button
+            type="button"
+            onClick={() => {
+              setActiveTab("emailCode");
+              setError("");
+            }}
+            className={`h-9 rounded-[7px] text-[13px] font-medium transition-colors cursor-pointer ${
+              activeTab === "emailCode"
+                ? "bg-white text-black shadow-sm"
+                : "text-zinc-400 hover:text-white"
+            }`}
+          >
+            {copy.tabEmailCode}
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setActiveTab("password");
+              setError("");
+            }}
+            className={`h-9 rounded-[7px] text-[13px] font-medium transition-colors cursor-pointer ${
+              activeTab === "password"
+                ? "bg-white text-black shadow-sm"
+                : "text-zinc-400 hover:text-white"
+            }`}
+          >
+            {copy.tabPassword}
+          </button>
+        </div>
 
-          {loginCaptchaRequired ? (
+        {activeTab === "emailCode" ? (
+          <form className="space-y-4" onSubmit={handleEmailCodeSubmit}>
             <label className="block">
               <span className="mb-2 block text-[13px] font-medium text-zinc-200">
-                {copy.captchaLabel}
+                {copy.emailLabel}
               </span>
-              <div className="grid grid-cols-[minmax(0,1fr)_120px] gap-2.5">
+              <input
+                type="email"
+                autoComplete="email"
+                value={emailForm.userEmail}
+                onChange={(event) =>
+                  setEmailForm((current) => ({
+                    ...current,
+                    userEmail: event.target.value,
+                  }))
+                }
+                placeholder={copy.emailPlaceholder}
+                className="h-11 w-full rounded-[10px] border border-white/12 bg-white/[0.04] px-3.5 text-[14px] text-white outline-none transition-all duration-150 placeholder:text-zinc-500 focus:border-white/35 focus:bg-white/[0.06] focus:ring-2 focus:ring-white/10"
+              />
+            </label>
+
+            <label className="block">
+              <span className="mb-2 block text-[13px] font-medium text-zinc-200">
+                {copy.emailCodeLabel}
+              </span>
+              <div className="grid grid-cols-[minmax(0,1fr)_116px] gap-2.5">
                 <input
                   type="text"
+                  inputMode="numeric"
                   autoComplete="one-time-code"
-                  value={form.captchaCode}
+                  value={emailForm.emailCode}
                   onChange={(event) =>
-                    setForm((current) => ({
+                    setEmailForm((current) => ({
                       ...current,
-                      captchaCode: event.target.value,
+                      emailCode: event.target.value,
                     }))
                   }
-                  placeholder={copy.captchaPlaceholder}
+                  placeholder={copy.emailCodePlaceholder}
                   className="h-11 w-full rounded-[10px] border border-white/12 bg-white/[0.04] px-3.5 text-[14px] text-white outline-none transition-all duration-150 placeholder:text-zinc-500 focus:border-white/35 focus:bg-white/[0.06] focus:ring-2 focus:ring-white/10"
                 />
                 <button
                   type="button"
-                  onClick={loadCaptcha}
-                  disabled={isCaptchaLoading}
-                  className="flex h-11 items-center justify-center overflow-hidden rounded-[10px] border border-white/12 bg-white/[0.04] text-[12px] font-medium text-zinc-300 transition-colors hover:border-white/30 hover:text-white disabled:cursor-not-allowed disabled:opacity-60"
+                  onClick={handleSendEmailCode}
+                  disabled={isSendingEmailCode || emailCodeCountdown > 0}
+                  className="flex h-11 cursor-pointer items-center justify-center rounded-[10px] border border-white/12 bg-white/[0.05] px-2 text-[12px] font-medium text-zinc-200 transition-colors hover:border-white/30 hover:text-white disabled:cursor-not-allowed disabled:opacity-50"
                 >
-                  {captcha?.imageSrc ? (
-                    <img
-                      src={captcha.imageSrc}
-                      alt={copy.captchaRefresh}
-                      className="h-full w-full object-cover"
-                    />
-                  ) : isCaptchaLoading ? (
-                    copy.captchaLoading
-                  ) : (
-                    copy.captchaRefresh
-                  )}
+                  {isSendingEmailCode
+                    ? copy.sendingCode
+                    : emailCodeCountdown > 0
+                      ? copy.resendCode.replace("{seconds}", String(emailCodeCountdown))
+                      : copy.sendCode}
                 </button>
               </div>
-              {captchaError ? (
-                <button
-                  type="button"
-                  onClick={loadCaptcha}
-                  className="mt-1.5 text-left text-[12px] text-rose-400"
-                >
-                  {copy.captchaLoadFailed}
-                </button>
-              ) : null}
             </label>
-          ) : null}
 
-          {error ? (
-            <p className="rounded-[10px] border border-rose-500/20 bg-rose-500/10 px-3.5 py-2.5 text-[13px] leading-5 text-rose-300">
-              {error}
+            <p className="text-[12px] leading-relaxed text-zinc-500">
+              {copy.emailAutoCreateHint}
             </p>
-          ) : null}
 
-          {success ? (
-            <p className="rounded-[10px] border border-emerald-500/20 bg-emerald-500/10 px-3.5 py-2.5 text-[13px] leading-5 text-emerald-300">
-              {success}
-            </p>
-          ) : null}
+            {error ? (
+              <p className="rounded-[10px] border border-rose-500/20 bg-rose-500/10 px-3.5 py-2.5 text-[13px] leading-5 text-rose-300">
+                {error}
+              </p>
+            ) : null}
 
-          <button
-            type="submit"
-            disabled={isSubmitting}
-            className="h-11 w-full rounded-[10px] bg-white text-black text-[14px] font-semibold tracking-tight transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50 shadow-md"
-          >
-            {isSubmitting ? copy.submitting : copy.submit}
-          </button>
-        </form>
+            {success ? (
+              <p className="rounded-[10px] border border-emerald-500/20 bg-emerald-500/10 px-3.5 py-2.5 text-[13px] leading-5 text-emerald-300">
+                {success}
+              </p>
+            ) : null}
 
-        <p className="mt-6 text-center text-[13px] text-zinc-400">
+            <button
+              type="submit"
+              disabled={isSubmitting}
+              className="h-11 w-full cursor-pointer rounded-[10px] bg-white text-[14px] font-semibold tracking-tight text-black shadow-md transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              {isSubmitting ? copy.submitting : copy.emailSubmit}
+            </button>
+          </form>
+        ) : (
+          <form className="space-y-4" onSubmit={handlePasswordSubmit}>
+            <label className="block">
+              <span className="mb-2 block text-[13px] font-medium text-zinc-200">
+                {copy.accountLabel}
+              </span>
+              <input
+                type="text"
+                autoComplete="username"
+                value={form.userAccount}
+                onChange={(event) =>
+                  setForm((current) => ({
+                    ...current,
+                    userAccount: event.target.value,
+                  }))
+                }
+                placeholder={copy.accountPlaceholder}
+                className="h-11 w-full rounded-[10px] border border-white/12 bg-white/[0.04] px-3.5 text-[14px] text-white outline-none transition-all duration-150 placeholder:text-zinc-500 focus:border-white/35 focus:bg-white/[0.06] focus:ring-2 focus:ring-white/10"
+              />
+            </label>
+
+            <label className="block">
+              <div className="mb-2 flex items-center justify-between gap-4">
+                <span className="text-[13px] font-medium text-zinc-200">
+                  {copy.passwordLabel}
+                </span>
+              </div>
+              <input
+                type="password"
+                autoComplete="current-password"
+                value={form.userPassword}
+                onChange={(event) =>
+                  setForm((current) => ({
+                    ...current,
+                    userPassword: event.target.value,
+                  }))
+                }
+                placeholder={copy.passwordPlaceholder}
+                className="h-11 w-full rounded-[10px] border border-white/12 bg-white/[0.04] px-3.5 text-[14px] text-white outline-none transition-all duration-150 placeholder:text-zinc-500 focus:border-white/35 focus:bg-white/[0.06] focus:ring-2 focus:ring-white/10"
+              />
+            </label>
+
+            {loginCaptchaRequired ? (
+              <label className="block">
+                <span className="mb-2 block text-[13px] font-medium text-zinc-200">
+                  {copy.captchaLabel}
+                </span>
+                <div className="grid grid-cols-[minmax(0,1fr)_120px] gap-2.5">
+                  <input
+                    type="text"
+                    autoComplete="one-time-code"
+                    value={form.captchaCode}
+                    onChange={(event) =>
+                      setForm((current) => ({
+                        ...current,
+                        captchaCode: event.target.value,
+                      }))
+                    }
+                    placeholder={copy.captchaPlaceholder}
+                    className="h-11 w-full rounded-[10px] border border-white/12 bg-white/[0.04] px-3.5 text-[14px] text-white outline-none transition-all duration-150 placeholder:text-zinc-500 focus:border-white/35 focus:bg-white/[0.06] focus:ring-2 focus:ring-white/10"
+                  />
+                  <button
+                    type="button"
+                    onClick={loadCaptcha}
+                    disabled={isCaptchaLoading}
+                    className="flex h-11 cursor-pointer items-center justify-center overflow-hidden rounded-[10px] border border-white/12 bg-white/[0.04] text-[12px] font-medium text-zinc-300 transition-colors hover:border-white/30 hover:text-white disabled:cursor-not-allowed disabled:opacity-60"
+                  >
+                    {captcha?.imageSrc ? (
+                      <img
+                        src={captcha.imageSrc}
+                        alt={copy.captchaRefresh}
+                        className="h-full w-full object-cover"
+                      />
+                    ) : isCaptchaLoading ? (
+                      copy.captchaLoading
+                    ) : (
+                      copy.captchaRefresh
+                    )}
+                  </button>
+                </div>
+                {captchaError ? (
+                  <button
+                    type="button"
+                    onClick={loadCaptcha}
+                    className="mt-1.5 text-left text-[12px] text-rose-400"
+                  >
+                    {copy.captchaLoadFailed}
+                  </button>
+                ) : null}
+              </label>
+            ) : null}
+
+            {error ? (
+              <p className="rounded-[10px] border border-rose-500/20 bg-rose-500/10 px-3.5 py-2.5 text-[13px] leading-5 text-rose-300">
+                {error}
+              </p>
+            ) : null}
+
+            {success ? (
+              <p className="rounded-[10px] border border-emerald-500/20 bg-emerald-500/10 px-3.5 py-2.5 text-[13px] leading-5 text-emerald-300">
+                {success}
+              </p>
+            ) : null}
+
+            <button
+              type="submit"
+              disabled={isSubmitting}
+              className="h-11 w-full cursor-pointer rounded-[10px] bg-white text-[14px] font-semibold tracking-tight text-black shadow-md transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              {isSubmitting ? copy.submitting : copy.submit}
+            </button>
+          </form>
+        )}
+
+        <p className="mt-4 text-center text-[11px] leading-relaxed text-zinc-500">
+          {copy.agreePrefix}
+          <Link to="/legal/terms" className="text-zinc-300 underline underline-offset-2 hover:text-white">
+            {copy.termsLabel}
+          </Link>
+          {", "}
+          <Link to="/legal/privacy" className="text-zinc-300 underline underline-offset-2 hover:text-white">
+            {copy.privacyLabel}
+          </Link>
+          {locale === "zh-CN" ? "" : ", "}
+          <Link to="/legal/service-rules" className="text-zinc-300 underline underline-offset-2 hover:text-white">
+            {copy.rulesLabel}
+          </Link>
+        </p>
+
+        <p className="mt-5 text-center text-[13px] text-zinc-400">
           {copy.footerLabel}{" "}
           <Link
-            to="/auth/register"
+            to={registerTarget}
             className="font-medium text-white underline underline-offset-4 transition-opacity hover:opacity-80"
           >
             {copy.footerCta}

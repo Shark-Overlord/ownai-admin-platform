@@ -337,6 +337,13 @@ public class ArtworkServiceImpl extends ServiceImpl<ArtworkMapper, Artwork> impl
 
     private static final int HOME_OVERVIEW_MIN_ITEMS = 12;
     private static final int HOME_OVERVIEW_FALLBACK_LIMIT = 24;
+    private static final String[] ARTWORK_LIST_SELECT_COLUMNS = {
+            "id", "externalKey", "title", "titleEn", "summary", "summaryEn", "description",
+            "coverUrl", "videoUrl", "imageWidth", "imageHeight", "promptContent", "categoryId",
+            "cashPrice", "pointsPrice", "memberOnly", "status", "htmlUrl", "sourceZipUrl",
+            "isDeconstructed", "deviceFrame", "userId", "viewCount", "sort",
+            "createTime", "updateTime", "isDelete"
+    };
 
     @Override
     public ArtworkHomeOverviewVO getHomeOverview(User loginUser) {
@@ -345,6 +352,7 @@ public class ArtworkServiceImpl extends ServiceImpl<ArtworkMapper, Artwork> impl
                 .eq("status", ArtworkStatusEnum.PUBLISHED.getValue())
                 .eq("isDelete", 0);
         QueryWrapper<Artwork> recentWrapper = new QueryWrapper<Artwork>()
+                .select(ARTWORK_LIST_SELECT_COLUMNS)
                 .eq("status", ArtworkStatusEnum.PUBLISHED.getValue())
                 .eq("isDelete", 0)
                 .ge("createTime", recentThreeDaysStart)
@@ -355,6 +363,7 @@ public class ArtworkServiceImpl extends ServiceImpl<ArtworkMapper, Artwork> impl
         List<Artwork> displayArtworks = recentArtworks;
         if (recentThreeDaysCount < HOME_OVERVIEW_MIN_ITEMS) {
             QueryWrapper<Artwork> fallbackWrapper = new QueryWrapper<Artwork>()
+                    .select(ARTWORK_LIST_SELECT_COLUMNS)
                     .eq("status", ArtworkStatusEnum.PUBLISHED.getValue())
                     .eq("isDelete", 0)
                     .orderByDesc("createTime", "id")
@@ -386,6 +395,7 @@ public class ArtworkServiceImpl extends ServiceImpl<ArtworkMapper, Artwork> impl
 
     private QueryWrapper<Artwork> buildArtworkQueryWrapper(ArtworkQueryRequest safeRequest, boolean adminView) {
         QueryWrapper<Artwork> queryWrapper = new QueryWrapper<>();
+        queryWrapper.select(ARTWORK_LIST_SELECT_COLUMNS);
         if (!adminView) {
             queryWrapper.eq("status", ArtworkStatusEnum.PUBLISHED.getValue());
         } else if (safeRequest.getStatus() != null) {
@@ -396,7 +406,11 @@ public class ArtworkServiceImpl extends ServiceImpl<ArtworkMapper, Artwork> impl
         if (StringUtils.isNotBlank(safeRequest.getSearchText())) {
             queryWrapper.and(wrapper -> wrapper.like("title", safeRequest.getSearchText())
                     .or()
+                    .like("titleEn", safeRequest.getSearchText())
+                    .or()
                     .like("summary", safeRequest.getSearchText())
+                    .or()
+                    .like("summaryEn", safeRequest.getSearchText())
                     .or()
                     .like("description", safeRequest.getSearchText()));
         }
@@ -505,7 +519,7 @@ public class ArtworkServiceImpl extends ServiceImpl<ArtworkMapper, Artwork> impl
         ThrowUtils.throwIf(!ArtworkStatusEnum.PUBLISHED.getValue().equals(artwork.getStatus()),
                 ErrorCode.NO_AUTH_ERROR, "作品未发布");
         ThrowUtils.throwIf(!hasArtworkAccess(artworkId, loginUser), ErrorCode.NO_AUTH_ERROR,
-                "请开通会员或使用积分永久解锁该作品");
+                "请开通会员解锁该作品");
         this.lambdaUpdate().eq(Artwork::getId, artworkId)
                 .setSql("viewCount = IFNULL(viewCount, 0) + 1")
                 .update();
@@ -522,7 +536,7 @@ public class ArtworkServiceImpl extends ServiceImpl<ArtworkMapper, Artwork> impl
         ThrowUtils.throwIf(StringUtils.isBlank(artwork.getSourceZipUrl()), ErrorCode.NOT_FOUND_ERROR,
                 "该作品暂未提供源码");
         ThrowUtils.throwIf(!hasArtworkAccess(artworkId, loginUser), ErrorCode.NO_AUTH_ERROR,
-                "请开通会员或使用积分永久解锁该作品");
+                "请开通会员解锁该作品");
         return artwork.getSourceZipUrl();
     }
 
@@ -686,15 +700,42 @@ public class ArtworkServiceImpl extends ServiceImpl<ArtworkMapper, Artwork> impl
             ArtworkVO artworkVO = new ArtworkVO();
             BeanUtils.copyProperties(artwork, artworkVO);
             fillArtworkAspectRatio(artworkVO);
-            artworkVO.setCategory(categoryMap.get(artwork.getCategoryId()));
-            artworkVO.setTagList(artworkTagMap.getOrDefault(artwork.getId(), Collections.emptyList()));
+            CategoryVO categoryVO = categoryMap.get(artwork.getCategoryId());
+            List<TagVO> tags = artworkTagMap.getOrDefault(artwork.getId(), Collections.emptyList());
+            artworkVO.setCategory(categoryVO);
+            artworkVO.setTagList(tags);
             boolean canAccess = ArtworkStatusEnum.PUBLISHED.getValue().equals(artwork.getStatus())
                     && !Integer.valueOf(1).equals(artwork.getIsDelete())
                     && (artwork.getMemberOnly() == null || artwork.getMemberOnly() == 0
                     || hasMemberAccess(artwork, loginUser) || unlockedIds.contains(artwork.getId()));
             artworkVO.setCanAccessPrompt(canAccess);
             artworkVO.setPermanentlyUnlocked(unlockedIds.contains(artwork.getId()));
-            artworkVO.setHasSourceCode(StringUtils.isNotBlank(artwork.getSourceZipUrl()));
+            boolean hasSourceCode = StringUtils.isNotBlank(artwork.getSourceZipUrl());
+            artworkVO.setHasSourceCode(hasSourceCode);
+
+            String rawCategoryName = categoryVO == null ? null : categoryVO.getName();
+            String primaryTagName = tags.isEmpty() ? null : tags.get(0).getName();
+            List<String> tagNames = tags.stream().map(TagVO::getName).collect(Collectors.toList());
+            String resolvedTitleEn = StringUtils.isNotBlank(artwork.getTitleEn())
+                    ? artwork.getTitleEn().trim()
+                    : com.yupi.springbootinit.seo.ArtworkEnglishSeoHelper.resolveTitleEn(
+                            artwork.getId(), artwork.getTitle(), rawCategoryName, primaryTagName);
+            String resolvedSummaryEn = StringUtils.isNotBlank(artwork.getSummaryEn())
+                    ? artwork.getSummaryEn().trim()
+                    : com.yupi.springbootinit.seo.ArtworkEnglishSeoHelper.resolveSummaryEn(
+                            artwork.getId(),
+                            resolvedTitleEn,
+                            rawCategoryName,
+                            primaryTagName,
+                            hasSourceCode,
+                            Integer.valueOf(1).equals(artwork.getIsDeconstructed()),
+                            artwork.getMemberOnly() == null || artwork.getMemberOnly() == 0);
+            artworkVO.setTitleEn(resolvedTitleEn);
+            artworkVO.setSummaryEn(resolvedSummaryEn);
+            artworkVO.setCategoryNameEn(
+                    com.yupi.springbootinit.seo.ArtworkEnglishSeoHelper.translateCategoryName(rawCategoryName));
+            artworkVO.setTagNamesEn(
+                    com.yupi.springbootinit.seo.ArtworkEnglishSeoHelper.translateTagNames(tagNames));
             return artworkVO;
         }).collect(Collectors.toList());
         fillFavoriteInfo(artworkVOList, loginUser == null ? null : loginUser.getId());
@@ -709,6 +750,10 @@ public class ArtworkServiceImpl extends ServiceImpl<ArtworkMapper, Artwork> impl
             ArtworkListVO item = new ArtworkListVO();
             item.setId(artworkVO.getId());
             item.setTitle(artworkVO.getTitle());
+            item.setTitleEn(artworkVO.getTitleEn());
+            item.setSummaryEn(artworkVO.getSummaryEn());
+            item.setCategoryNameEn(artworkVO.getCategoryNameEn());
+            item.setTagNamesEn(artworkVO.getTagNamesEn());
             item.setCoverUrl(artworkVO.getCoverUrl());
             item.setVideoUrl(artworkVO.getVideoUrl());
             item.setCategory(artworkVO.getCategory());

@@ -6,6 +6,7 @@ import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.yupi.springbootinit.common.ErrorCode;
 import com.yupi.springbootinit.config.AlipayProperties;
+import com.yupi.springbootinit.config.CreemProperties;
 import com.yupi.springbootinit.exception.ThrowUtils;
 import com.yupi.springbootinit.mapper.MemberOrderMapper;
 import com.yupi.springbootinit.mapper.UserMapper;
@@ -47,6 +48,9 @@ public class MemberServiceImpl extends ServiceImpl<MemberOrderMapper, MemberOrde
     @Resource
     private AlipayProperties alipayProperties;
 
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private CreemProperties creemProperties;
+
     @Override
     @Transactional(rollbackFor = Exception.class)
     public boolean cancelMemberOrder(String orderNo, User loginUser, boolean adminOperation) {
@@ -59,8 +63,9 @@ public class MemberServiceImpl extends ServiceImpl<MemberOrderMapper, MemberOrde
         }
         ThrowUtils.throwIf(!OrderStatusEnum.PENDING.getValue().equals(order.getOrderStatus()),
                 ErrorCode.OPERATION_ERROR, "Only pending orders can be cancelled");
-        ThrowUtils.throwIf("alipay".equals(order.getPaymentChannel()), ErrorCode.OPERATION_ERROR,
-                "Alipay orders must be closed through the payment provider");
+        ThrowUtils.throwIf("alipay".equals(order.getPaymentChannel()) || "creem".equals(order.getPaymentChannel()),
+                ErrorCode.OPERATION_ERROR,
+                "Provider orders must be closed through the payment provider");
         order.setOrderStatus(OrderStatusEnum.CANCELLED.getValue());
         return this.updateById(order);
     }
@@ -167,10 +172,14 @@ public class MemberServiceImpl extends ServiceImpl<MemberOrderMapper, MemberOrde
             if (user != null) {
                 vo.setUserName(user.getUserName());
             }
-            if (OrderStatusEnum.PENDING.getValue().equals(order.getOrderStatus())
-                    && "alipay".equals(order.getPaymentChannel()) && order.getCreateTime() != null) {
-                vo.setExpiresAt(new Date(order.getCreateTime().getTime()
-                        + alipayProperties.getPendingOrderTimeoutMinutes() * 60_000L));
+            if (OrderStatusEnum.PENDING.getValue().equals(order.getOrderStatus()) && order.getCreateTime() != null) {
+                if ("alipay".equals(order.getPaymentChannel()) && alipayProperties != null) {
+                    vo.setExpiresAt(new Date(order.getCreateTime().getTime()
+                            + alipayProperties.getPendingOrderTimeoutMinutes() * 60_000L));
+                } else if ("creem".equals(order.getPaymentChannel())) {
+                    int timeoutMinutes = creemProperties != null ? creemProperties.getPendingOrderTimeoutMinutes() : 30;
+                    vo.setExpiresAt(new Date(order.getCreateTime().getTime() + timeoutMinutes * 60_000L));
+                }
             }
             return vo;
         }).collect(Collectors.toList());

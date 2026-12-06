@@ -5,6 +5,14 @@ const LOGIN_TOKEN_STORAGE_KEY = "designcollect-login-token";
 const TOKEN_FIELD_CANDIDATES = ["token", "accessToken", "access_token"];
 const AUTH_SESSION_EVENT = "auth-session-changed";
 
+let cachedRawLoginUser: string | null = null;
+let cachedLoginUser: LoginUserVO | null = null;
+
+function setCachedLoginUser(rawValue: string | null, user: LoginUserVO | null) {
+  cachedRawLoginUser = rawValue;
+  cachedLoginUser = user;
+}
+
 function extractAuthToken(payload: unknown) {
   if (!payload || typeof payload !== "object") {
     return null;
@@ -57,7 +65,9 @@ export function persistLoginUser(
   user: LoginUserVO,
   options?: { preserveExistingToken?: boolean },
 ) {
-  localStorage.setItem(LOGIN_USER_STORAGE_KEY, JSON.stringify(user));
+  const serialized = JSON.stringify(user);
+  localStorage.setItem(LOGIN_USER_STORAGE_KEY, serialized);
+  setCachedLoginUser(serialized, user);
   const nextToken = extractAuthToken(user);
 
   if (nextToken) {
@@ -77,6 +87,7 @@ export function clearPersistedLoginUser() {
   } catch { /* Session storage is optional. */ }
   localStorage.removeItem(LOGIN_USER_STORAGE_KEY);
   localStorage.removeItem(LOGIN_TOKEN_STORAGE_KEY);
+  setCachedLoginUser(null, null);
   notifyAuthSessionChange();
 }
 
@@ -84,14 +95,30 @@ export function getPersistedLoginUser() {
   const rawValue = localStorage.getItem(LOGIN_USER_STORAGE_KEY);
 
   if (!rawValue) {
+    setCachedLoginUser(null, null);
     return null;
   }
 
+  if (rawValue === cachedRawLoginUser) {
+    return cachedLoginUser;
+  }
+
   try {
-    return JSON.parse(rawValue) as LoginUserVO;
+    const parsed = JSON.parse(rawValue) as LoginUserVO;
+    setCachedLoginUser(rawValue, parsed);
+    return parsed;
   } catch {
+    setCachedLoginUser(null, null);
     return null;
   }
+}
+
+export function isAuthStorageEvent(event: StorageEvent) {
+  return (
+    event.key === null ||
+    event.key === LOGIN_USER_STORAGE_KEY ||
+    event.key === LOGIN_TOKEN_STORAGE_KEY
+  );
 }
 
 export function updatePersistedLoginUser(patch: Partial<LoginUserVO>) {
