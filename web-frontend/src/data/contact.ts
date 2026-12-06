@@ -26,12 +26,12 @@ export const legalFooterContent: LegalFooterContent = {
     "zh-CN": "本站按照适用法律法规及平台规则提供服务。",
   },
   operatorName: {
-    "en-US": "Feng County Ciyuan Software Development Studio (Sole Proprietorship)",
-    "zh-CN": "凤县词元软件开发工作室（个体工商户）",
+    "en-US": "OwnAI",
+    "zh-CN": "OwnAI",
   },
   principalName: {
-    "en-US": "Xue Hang",
-    "zh-CN": "薛航",
+    "en-US": "OwnAI Team",
+    "zh-CN": "OwnAI 运营团队",
   },
 };
 

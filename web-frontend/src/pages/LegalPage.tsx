@@ -1,7 +1,7 @@
 import { Link, Navigate, useParams } from "react-router-dom";
 import { Footer } from "@/components/home/Footer";
 import { Navbar } from "@/components/home/Navbar";
-import { contactContent, legalFooterContent } from "@/data/contact";
+import { contactContent } from "@/data/contact";
 import { useDocumentMeta } from "@/hooks/useDocumentMeta";
 import { usePreferredLocale, type AppLocale } from "@/lib/locale";
 
@@ -17,7 +17,6 @@ type LegalDocument = {
   sections: LegalSection[];
 };
 
-const supportWechat = contactContent.wechat;
 const supportEmail = contactContent.email;
 
 const ZH_DOCUMENTS: Record<string, LegalDocument> = {
@@ -28,7 +27,7 @@ const ZH_DOCUMENTS: Record<string, LegalDocument> = {
       {
         title: "一、个人信息处理者",
         paragraphs: [
-          `个人信息处理者：${legalFooterContent.operatorName["zh-CN"]}。负责人：${legalFooterContent.principalName["zh-CN"]}。客服邮箱：${supportEmail}；官方微信：${supportWechat}。`,
+          `个人信息处理者：OwnAI 平台运营方。客服与隐私保护联系邮箱：${supportEmail}。`,
         ],
       },
       {
@@ -66,7 +65,7 @@ const ZH_DOCUMENTS: Record<string, LegalDocument> = {
       {
         title: "六、用户权利与账号注销",
         paragraphs: [
-          `你可以申请查询、更正、删除个人信息或注销账号。请发送邮件至 ${supportEmail} 或添加官方微信 ${supportWechat}，注明账号邮箱和具体请求，我们原则上在 15 个工作日内完成核验并回复。`,
+          `你可以申请查询、更正、删除个人信息或注销账号。请发送邮件至 ${supportEmail}，注明账号邮箱和具体请求，我们原则上在 15 个工作日内完成核验并回复。`,
         ],
       },
     ],
@@ -78,14 +77,14 @@ const ZH_DOCUMENTS: Record<string, LegalDocument> = {
       {
         title: "一、协议主体与生效",
         paragraphs: [
-          `本协议由用户与${legalFooterContent.operatorName["zh-CN"]}（OwnAI 运营方）共同订立。用户注册、登录、购买会员或使用本站服务，即表示已阅读并同意本协议。`,
+          "本协议由用户与 OwnAI 运营方共同订立。用户注册、登录、购买会员或使用本站服务，即表示已阅读并同意本协议。",
         ],
       },
       {
         title: "二、账号与安全",
         items: [
           "用户应提供真实有效的注册邮箱并妥善保管账号凭证，会员账号仅供本人使用，禁止共享、出租、转售或批量抓取全站资源。",
-          `如发现异常登录或支付问题，请及时联系 ${supportEmail} 或官方微信 ${supportWechat}。`,
+          `如发现异常登录或支付问题，请及时联系 ${supportEmail}。`,
         ],
       },
       {
@@ -118,7 +117,7 @@ const ZH_DOCUMENTS: Record<string, LegalDocument> = {
       {
         title: "二、违规反馈与申诉",
         paragraphs: [
-          `如对内容处理或账号限制有异议，请发送邮件至 ${supportEmail} 或添加官方微信 ${supportWechat} 提交说明，我们将在 7 个工作日内核实回复。`,
+          `如对内容处理或账号限制有异议，请发送邮件至 ${supportEmail} 提交说明，我们将在 7 个工作日内核实回复。`,
         ],
       },
     ],
@@ -152,7 +151,7 @@ const ZH_DOCUMENTS: Record<string, LegalDocument> = {
       {
         title: "四、退款与发票申请方式",
         paragraphs: [
-          `请发送邮件至 ${supportEmail}（或添加微信 ${supportWechat}），提供订单号、注册邮箱及付款截图，我们将在 3–7 个工作日内处理并原路退回对应支付渠道。`,
+          `请发送邮件至 ${supportEmail}，提供订单号、注册邮箱及付款截图，我们将在 3–7 个工作日内处理并原路退回对应支付渠道。`,
         ],
       },
     ],
@@ -167,7 +166,7 @@ const EN_DOCUMENTS: Record<string, LegalDocument> = {
       {
         title: "1. Data Controller & Contact",
         paragraphs: [
-          `OwnAI is operated by ${legalFooterContent.operatorName["en-US"]}. For privacy inquiries, data access, or account deletion requests, contact us at ${supportEmail} (or WeChat: ${supportWechat}).`,
+          `OwnAI is operated by the OwnAI team. For privacy inquiries, data access, or account deletion requests, contact us at ${supportEmail}.`,
         ],
       },
       {
@@ -208,7 +207,7 @@ const EN_DOCUMENTS: Record<string, LegalDocument> = {
       {
         title: "1. Agreement & Operator",
         paragraphs: [
-          `These Terms of Service constitute a binding agreement between you and ${legalFooterContent.operatorName["en-US"]} ("OwnAI", "we", "us"). By creating an account, purchasing a pass, or using OwnAI, you agree to these Terms.`,
+          `These Terms of Service constitute a binding agreement between you and OwnAI ("we", "us"). By creating an account, purchasing a pass, or using OwnAI, you agree to these Terms.`,
         ],
       },
       {
@@ -323,7 +322,7 @@ export function LegalPage() {
           <h1 className="mt-2 text-[28px] font-semibold tracking-[-0.04em] sm:text-[34px]">{legalDocument.title}</h1>
           <p className="mt-3 max-w-[720px] text-[14px] leading-7 text-[var(--hero-muted)]">{legalDocument.summary}</p>
           <p className="mt-3 text-[12px] text-[var(--hero-muted)]">
-            {isEn ? "Effective Date: October 6, 2026 · Last Updated: November 28, 2026" : "生效日期：2026年10月6日 · 更新日期：2026年11月28日"}
+            {isEn ? "Effective Date: October 6, 2026 · Last Updated: December 6, 2026" : "生效日期：2026年10月6日 · 更新日期：2026年12月6日"}
           </p>
         </header>
 
@@ -356,16 +355,16 @@ export function LegalPage() {
               For billing inquiries, refund requests, or account support, email us at{" "}
               <a className="font-medium text-[var(--hero-ink)] underline underline-offset-2" href={`mailto:${supportEmail}`}>
                 {supportEmail}
-              </a>{" "}
-              (or WeChat: <strong className="font-medium text-[var(--hero-ink)]">{supportWechat}</strong>).
+              </a>
+              .
             </>
           ) : (
             <>
               如需咨询、投诉、退款或申请注销账号，请发送邮件至{" "}
               <a className="font-medium text-[var(--hero-ink)] underline underline-offset-2" href={`mailto:${supportEmail}`}>
                 {supportEmail}
-              </a>{" "}
-              或添加官方微信：<strong className="font-medium text-[var(--hero-ink)]">{supportWechat}</strong>。
+              </a>
+              。
             </>
           )}
         </aside>
