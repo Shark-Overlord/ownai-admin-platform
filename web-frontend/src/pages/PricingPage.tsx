@@ -648,13 +648,13 @@ export function PricingPage() {
               {isEn ? (
                 <>
                   <li>Access activates immediately upon payment confirmation; downloading source archives or copying gated prompts constitutes digital fulfillment.</li>
-                  <li>Unused passes within 7 days, duplicate charges, or technical billing errors are eligible for a full refund via {contactContent.email}.</li>
+                  <li>As a digital resource platform delivering instant digital goods, orders are generally non-refundable; only duplicate charges, billing errors, or completely unused immediate-remorse orders within 7 days qualify via {contactContent.email}.</li>
                   <li>USD transactions are securely processed by Creem (supporting cards, Apple Pay & Google Pay).</li>
                 </>
               ) : (
                 <>
                   <li>支付成功并到账后立即生效；下载源码或复制受保护提示词表示对应数字服务已开始履行。</li>
-                  <li>重复付款、未到账、系统错误扣费或 7 天内未使用订单，可联系官方邮箱申请核查退款。</li>
+                  <li>本站为即时交付型数字资源平台，一般情况下不支持退款；仅重复付款、未到账、系统错误扣费，或刚购买即后悔且 7 天内完全未使用的订单，可联系官方邮箱申请核查退款。</li>
                   <li>退款结合实际履行情况原路退回；发票可凭订单号联系官方邮箱申请。</li>
                 </>
               )}

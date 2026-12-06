@@ -144,7 +144,7 @@ const ZH_DOCUMENTS: Record<string, LegalDocument> = {
         title: "三、退款政策",
         items: [
           "重复扣款、支付成功但系统未开通权益或账单金额错误的订单，核实后 100% 全额原路退回。",
-          "付款后 7 天内且尚未下载任何会员源码包、未复制任何受限提示词、未调用会员 MCP 密钥的未使用订单，可联系客服申请无理由全额取消并原路退款。",
+          "付款后 7 天内且尚未下载任何会员源码包、未复制任何受限提示词、未调用会员 MCP 密钥的未使用订单，可联系客服申请全额取消并原路退款（注：退款仅适用于刚购买即后悔且完全未使用的订单；本站为资源型网站，所提供内容均为即时交付的数字化商品，一般情况下不支持退款）。",
           "鉴于可复制源码与提示词属于即时交付的数字化商品，订单一旦产生实质性源码下载或受保护提示词提取记录，除平台重大功能故障外原则上不支持全额退费。",
         ],
       },
@@ -274,7 +274,7 @@ const EN_DOCUMENTS: Record<string, LegalDocument> = {
       {
         title: "3. Refund Policy",
         items: [
-          "100% Full Refund for Unused Passes: If you purchase a pass and have NOT downloaded any member source archives, copied gated prompts, or used member MCP endpoints, you may request a full refund within 7 days of purchase.",
+          "100% Full Refund for Unused Passes: If you purchase a pass and have NOT downloaded any member source archives, copied gated prompts, or used member MCP endpoints, you may request a full refund within 7 days of purchase (Note: refunds apply only to immediate buyer's remorse on completely unused orders; as a digital resource platform delivering instant digital goods, orders are generally non-refundable).",
           "Billing Errors & Duplicate Charges: Duplicate payments, unfulfilled orders, or technical billing errors are eligible for a 100% full refund upon verification.",
           "Used Digital Assets: Because downloadable source code and full prompts are non-returnable digital goods once accessed, orders with recorded downloads or gated prompt extractions are generally non-refundable except where required by applicable consumer protection law or in cases of unresolved technical defects.",
         ],
