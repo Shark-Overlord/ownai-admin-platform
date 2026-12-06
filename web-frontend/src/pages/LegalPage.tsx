@@ -136,16 +136,16 @@ const ZH_DOCUMENTS: Record<string, LegalDocument> = {
       {
         title: "二、数字内容交付",
         items: [
-          "付款确认后会员权限即时自动激活，可在个人中心及订单页查看生效状态。",
-          "会员激活后下载源码包、复制会员专享提示词或调用会员专享 MCP 接口，即视为数字商品已开始实质履行。",
+          "付款确认后会员权限即时自动开通，账号随即获得全站对应等级资源的完整访问与获取权限，权限开通即视为数字化商品已完成即时交付。",
+          "您可以在个人中心及订单页随时查看当前会员生效状态与有效期。",
         ],
       },
       {
         title: "三、退款政策",
         items: [
-          "重复扣款、支付成功但系统未开通权益或账单金额错误的订单，核实后 100% 全额原路退回。",
-          "付款后 7 天内且尚未下载任何会员源码包、未复制任何受限提示词、未调用会员 MCP 密钥的未使用订单，可联系客服申请全额取消并原路退款（注：退款仅适用于刚购买即后悔且完全未使用的订单；本站为资源型网站，所提供内容均为即时交付的数字化商品，一般情况下不支持退款）。",
-          "鉴于可复制源码与提示词属于即时交付的数字化商品，订单一旦产生实质性源码下载或受保护提示词提取记录，除平台重大功能故障外原则上不支持全额退费。",
+          "原则上不支持退款：本站为资源型网站，会员权益及所含源码、提示词、MCP 访问能力均属于即时交付、不可回收的数字化商品。一经支付并成功开通权限，一般情况下不支持退款，亦不适用七日无理由退货。",
+          "刚购买即后悔 / 误购（付款后 30 分钟内个案评估）：如确属刚下单即后悔或误购，请于付款后 30 分钟内发送邮件至客服邮箱说明情况，我们将结合订单时间与账号情况个案酌情处理，不构成无条件退款承诺。",
+          "异常订单 100% 全额退回：重复扣款、支付成功但系统未开通权益、账单金额错误，或因平台重大技术故障导致核心服务长期无法使用的订单，核实后 100% 全额原路退回。",
         ],
       },
       {
@@ -267,16 +267,16 @@ const EN_DOCUMENTS: Record<string, LegalDocument> = {
       {
         title: "2. Instant Digital Fulfillment",
         items: [
-          "Membership access is activated automatically upon payment confirmation.",
-          "Downloading any member-only source code archive, copying gated prompt content, or authenticating member-only MCP endpoints constitutes active fulfillment of the digital product.",
+          "Membership access is activated automatically upon payment confirmation, immediately unlocking full access to the corresponding tier of resources. Activation constitutes instant fulfillment of the digital product.",
+          "You can check your active membership status and expiration date anytime in your account center and order history.",
         ],
       },
       {
         title: "3. Refund Policy",
         items: [
-          "100% Full Refund for Unused Passes: If you purchase a pass and have NOT downloaded any member source archives, copied gated prompts, or used member MCP endpoints, you may request a full refund within 7 days of purchase (Note: refunds apply only to immediate buyer's remorse on completely unused orders; as a digital resource platform delivering instant digital goods, orders are generally non-refundable).",
-          "Billing Errors & Duplicate Charges: Duplicate payments, unfulfilled orders, or technical billing errors are eligible for a 100% full refund upon verification.",
-          "Used Digital Assets: Because downloadable source code and full prompts are non-returnable digital goods once accessed, orders with recorded downloads or gated prompt extractions are generally non-refundable except where required by applicable consumer protection law or in cases of unresolved technical defects.",
+          "Generally Non-Refundable: OwnAI is a digital resource platform delivering instant, non-returnable digital goods (source code, prompts, and MCP access). Once payment is confirmed and access is activated, orders are generally non-refundable.",
+          "Immediate Buyer's Remorse / Accidental Purchase (Within 30 Minutes): If you accidentally purchased or changed your mind immediately after checkout, email support within 30 minutes of payment with your order details. Requests are reviewed case-by-case at our discretion and are not an unconditional refund guarantee.",
+          "Billing Errors & Technical Defects (100% Refund): Duplicate charges, paid orders not activated by the system, billing amount errors, or prolonged unresolved core service failures are eligible for a 100% full refund upon verification.",
         ],
       },
       {

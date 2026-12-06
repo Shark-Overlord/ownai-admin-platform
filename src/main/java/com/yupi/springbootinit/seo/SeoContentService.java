@@ -966,7 +966,7 @@ public class SeoContentService {
         String desc;
         if ("/legal/consumer".equals(path)) {
             title = "Membership, Pricing & Refund Policy | 会员服务与退款规则 · OwnAI";
-            desc = "One-time prepaid passes ($9 / $39 / $79 USD or ¥29 / ¥128 / ¥298 CNY) with zero auto-renewal, instant digital delivery, and 7-day full refund for unused orders. Support: " + SUPPORT_EMAIL;
+            desc = "One-time prepaid passes ($9 / $39 / $79 USD or ¥29 / ¥128 / ¥298 CNY) with zero auto-renewal and instant digital delivery. Digital goods are generally non-refundable once activated; billing errors are refunded in full. Support: " + SUPPORT_EMAIL;
         } else if ("/legal/terms".equals(path)) {
             title = "Terms of Service | 用户协议 · OwnAI";
             desc = "Terms governing account registration, commercial use license for downloaded source code and prompts, and acceptable use on OwnAI.";

@@ -647,15 +647,15 @@ export function PricingPage() {
             <ul className="mt-4 list-disc space-y-2 pl-5 text-[13px] leading-6 text-white/62">
               {isEn ? (
                 <>
-                  <li>Access activates immediately upon payment confirmation; downloading source archives or copying gated prompts constitutes digital fulfillment.</li>
-                  <li>As a digital resource platform delivering instant digital goods, orders are generally non-refundable; only duplicate charges, billing errors, or completely unused immediate-remorse orders within 7 days qualify via {contactContent.email}.</li>
+                  <li>Access activates immediately upon payment confirmation, which constitutes instant delivery of digital goods.</li>
+                  <li>As a digital resource platform, orders are generally non-refundable once activated; accidental purchases may be reviewed case-by-case within 30 minutes via {contactContent.email}, and duplicate/error charges are always refunded in full.</li>
                   <li>USD transactions are securely processed by Creem (supporting cards, Apple Pay & Google Pay).</li>
                 </>
               ) : (
                 <>
-                  <li>支付成功并到账后立即生效；下载源码或复制受保护提示词表示对应数字服务已开始履行。</li>
-                  <li>本站为即时交付型数字资源平台，一般情况下不支持退款；仅重复付款、未到账、系统错误扣费，或刚购买即后悔且 7 天内完全未使用的订单，可联系官方邮箱申请核查退款。</li>
-                  <li>退款结合实际履行情况原路退回；发票可凭订单号联系官方邮箱申请。</li>
+                  <li>支付成功并到账后会员权限立即开通，权限开通即视为数字化商品已完成即时交付。</li>
+                  <li>本站为即时交付型数字资源平台，开通后一般情况下不支持退款；刚购买即后悔或误购可于付款后 30 分钟内发邮件申请个案评估，重复付款或系统异常扣费核实后全额退回。</li>
+                  <li>核准退款将原路退回对应支付渠道；发票可凭订单号联系官方邮箱申请。</li>
                 </>
               )}
             </ul>
@@ -666,8 +666,8 @@ export function PricingPage() {
               <input className="mt-1 h-4 w-4 accent-white" type="checkbox" checked={purchaseRulesAccepted} onChange={(event) => setPurchaseRulesAccepted(event.target.checked)} />
               <span className="text-[12px] leading-5 text-white/78">
                 {isEn
-                  ? "I have read and agree to the Terms of Service and Refund Policy"
-                  : "我已阅读并同意用户协议及会员服务与退款规则"}
+                  ? "I agree to the Terms & Refund Policy and acknowledge that digital membership access begins immediately upon payment and is generally non-refundable"
+                  : "我已阅读并同意用户协议及退款规则，知晓本站数字资源付款开通后一般不支持退款"}
               </span>
             </label>
             <div className="mt-4 flex justify-end gap-2.5">
