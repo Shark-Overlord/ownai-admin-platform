@@ -272,7 +272,7 @@ export function McpAuthPage() {
             授权接入 OwnAI MCP 服务
           </h1>
           <p className="mt-1 text-[13px] text-zinc-400 leading-normal">
-            连接本地 Agent，实时调用 600+ 顶尖设计切片与 Prompt 规范
+            连接本地 Agent，实时调用 940+ 视觉参考图与精炼 DESIGN.md 设计规范
           </p>
         </div>
 
@@ -402,7 +402,7 @@ export function McpAuthPage() {
               <ul className="text-[11px] text-zinc-400 space-y-1.5 pl-1 leading-relaxed">
                 <li className="flex items-start gap-1.5">
                   <span className="text-zinc-600 mt-0.5">•</span>
-                  <span><strong>组件代码直出：</strong>在 Cursor / Claude 中直接生成解构切片 TSX/JSX 与交互微动效。</span>
+                  <span><strong>DESIGN.md 规范直出：</strong>在 Cursor / Claude / Codex 中直接召回视觉参考图、色板排版与动效规范。</span>
                 </li>
                 <li className="flex items-start gap-1.5">
                   <span className="text-zinc-600 mt-0.5">•</span>
@@ -462,11 +462,11 @@ export function McpAuthPage() {
               <div className="space-y-1.5 text-[12px] text-zinc-300">
                 <div className="flex items-start gap-2 p-2.5 rounded-[8px] border border-white/5 bg-white/[0.02]">
                   <Check className="w-3.5 h-3.5 text-emerald-400 shrink-0 mt-0.5" />
-                  <span><strong>检索解构组件资产：</strong>包含组件切片源码、设计系统规范与微动效参数。</span>
+                  <span><strong>视觉参考与 DESIGN.md 规范检索：</strong>获取精选作品封面、60fps 演示与精炼色板/排版/动效规范。</span>
                 </div>
                 <div className="flex items-start gap-2 p-2.5 rounded-[8px] border border-white/5 bg-white/[0.02]">
                   <Check className="w-3.5 h-3.5 text-emerald-400 shrink-0 mt-0.5" />
-                  <span><strong>全库 Prompt 规范检索：</strong>获取企业级页面构建标准，辅助大模型准确出码。</span>
+                  <span><strong>完整提示词与参考实现检索：</strong>按需拉取会员专属深度提示词与参考源码，辅助模型稳定还原。</span>
                 </div>
               </div>
             </div>
