@@ -3178,6 +3178,11 @@ export function FrontendPromptLibraryPage() {
         <RequestErrorToast
           message={message}
           onClose={() => setMessage(null)}
+          tone={
+            message.includes("已复制") || message.toLowerCase().includes("copied")
+              ? "success"
+              : "error"
+          }
           variant="chat"
         />
       ) : null}
