@@ -159,7 +159,8 @@ public class VisualReferenceSpecService {
         if (!isFullAccess && loginUser != null && deliveryAuditService != null && trialRemaining > 0) {
             isFullAccess = true;
             usedTrial = true;
-            deliveryAuditService.checkAndRecord(loginUser, artworks.get(0).getId(),
+            // Use null artworkId so each Style Board trial consumes 1 distinct trial credit via unique row id
+            deliveryAuditService.checkAndRecord(loginUser, null,
                     MemberDeliveryAuditService.CHANNEL_DESIGN_SPEC_TRIAL, request, "style_board:" + idListNote);
             trialRemaining = deliveryAuditService.getRemainingTrials(loginUser.getId());
         } else if (isFullAccess && loginUser != null && deliveryAuditService != null && !isAdmin) {

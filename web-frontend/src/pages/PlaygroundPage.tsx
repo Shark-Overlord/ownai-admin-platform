@@ -1,19 +1,21 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { motion } from "framer-motion";
-import { ArrowRight, Check, Copy, RotateCcw, SlidersHorizontal } from "lucide-react";
+import { ArrowRight, Check, Copy, Moon, RotateCcw, SlidersHorizontal, Sun } from "lucide-react";
 import { Navbar } from "@/components/home/Navbar";
 import { Footer } from "@/components/home/Footer";
 import { useDocumentMeta } from "@/hooks/useDocumentMeta";
 import { usePreferredLocale } from "@/lib/locale";
+import { useTheme } from "@/lib/theme";
 import { cn } from "@/lib/utils";
 
 type LabMode = "shader" | "spring" | "surface";
+type StageTheme = "light" | "dark";
 
 interface ShaderParams {
-  tone: number; // 0 = cool obsidian, 50 = pure monochrome, 100 = warm paper charcoal
+  tone: number; // 0 = cool slate, 50 = pure neutral, 100 = warm stone
   speed: number; // 0.2 - 2.0
-  grain: number; // 0 - 30
+  grain: number; // 0 - 28
   contrast: number; // 0.6 - 1.5
 }
 
@@ -31,12 +33,41 @@ interface SurfaceParams {
   elevation: number;
 }
 
-const DEFAULT_SHADER: ShaderParams = { tone: 32, speed: 0.75, grain: 10, contrast: 1.08 };
+const DEFAULT_SHADER: ShaderParams = { tone: 30, speed: 0.8, grain: 10, contrast: 1.1 };
 const DEFAULT_SPRING: SpringParams = { stiffness: 420, damping: 28, radius: 12, pressScale: 0.96 };
-const DEFAULT_SURFACE: SurfaceParams = { blur: 14, borderAlpha: 12, radius: 16, elevation: 24 };
+const DEFAULT_SURFACE: SurfaceParams = { blur: 14, borderAlpha: 14, radius: 16, elevation: 24 };
 
-function MonochromeShaderCanvas({ params }: { params: ShaderParams }) {
+function MonochromeShaderCanvas({
+  params,
+  stageTheme,
+}: {
+  params: ShaderParams;
+  stageTheme: StageTheme;
+}) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const grainCanvasRef = useRef<HTMLCanvasElement | null>(null);
+
+  // Pre-build a crisp repeatable film-grain tile once so 60fps rendering stays sharp & lightweight
+  useEffect(() => {
+    const tile = document.createElement("canvas");
+    tile.width = 160;
+    tile.height = 160;
+    const tCtx = tile.getContext("2d");
+    if (!tCtx) return;
+    const img = tCtx.createImageData(tile.width, tile.height);
+    const data = img.data;
+    let seed = 133791;
+    for (let i = 0; i < data.length; i += 4) {
+      seed = (seed * 1664525 + 1013904223) >>> 0;
+      const v = (seed >>> 24) & 255;
+      data[i] = v;
+      data[i + 1] = v;
+      data[i + 2] = v;
+      data[i + 3] = 255;
+    }
+    tCtx.putImageData(img, 0, 0);
+    grainCanvasRef.current = tile;
+  }, []);
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -51,64 +82,105 @@ function MonochromeShaderCanvas({ params }: { params: ShaderParams }) {
       const elapsed = ((now - start) / 1000) * params.speed;
       const w = canvas.width;
       const h = canvas.height;
+      const warmth = (params.tone - 50) / 50; // -1 cool slate -> +1 warm stone
+      const isDark = stageTheme === "dark";
 
       // Pure time-driven restrained monochrome atmosphere (strictly zero mouse-follow sway)
-      const warmth = (params.tone - 50) / 50; // -1 cool slate -> +1 warm stone
-      const baseR = Math.round(13 + warmth * 6);
-      const baseG = Math.round(13 + warmth * 4);
-      const baseB = Math.round(15 - warmth * 5);
-
-      ctx.fillStyle = `rgb(${baseR}, ${baseG}, ${baseB})`;
-      ctx.fillRect(0, 0, w, h);
-
-      const blobs = [
-        {
-          x: w * (0.28 + Math.sin(elapsed * 0.42) * 0.08),
-          y: h * (0.34 + Math.cos(elapsed * 0.35) * 0.09),
-          r: Math.max(w, h) * 0.56,
-          alpha: 0.19 * params.contrast,
-          delta: 74,
-        },
-        {
-          x: w * (0.72 + Math.cos(elapsed * 0.31) * 0.07),
-          y: h * (0.64 + Math.sin(elapsed * 0.39) * 0.08),
-          r: Math.max(w, h) * 0.52,
-          alpha: 0.15 * params.contrast,
-          delta: 56,
-        },
-        {
-          x: w * (0.5 + Math.sin(elapsed * 0.25 + 1.4) * 0.1),
-          y: h * (0.48 + Math.cos(elapsed * 0.29 + 0.8) * 0.07),
-          r: Math.max(w, h) * 0.38,
-          alpha: 0.11 * params.contrast,
-          delta: 96,
-        },
-      ];
-
-      for (const blob of blobs) {
-        const grad = ctx.createRadialGradient(blob.x, blob.y, 0, blob.x, blob.y, blob.r);
-        const cr = Math.min(245, Math.max(20, Math.round(baseR + blob.delta + warmth * 14)));
-        const cg = Math.min(245, Math.max(20, Math.round(baseG + blob.delta + warmth * 8)));
-        const cb = Math.min(245, Math.max(20, Math.round(baseB + blob.delta - warmth * 10)));
-        grad.addColorStop(0, `rgba(${cr}, ${cg}, ${cb}, ${Math.min(0.42, blob.alpha)})`);
-        grad.addColorStop(1, "rgba(0, 0, 0, 0)");
-        ctx.fillStyle = grad;
+      if (isDark) {
+        const baseR = Math.round(16 + warmth * 14);
+        const baseG = Math.round(16 + warmth * 8);
+        const baseB = Math.round(18 - warmth * 12);
+        ctx.fillStyle = `rgb(${baseR}, ${baseG}, ${baseB})`;
         ctx.fillRect(0, 0, w, h);
+
+        const blobs = [
+          {
+            x: w * (0.28 + Math.sin(elapsed * 0.45) * 0.09),
+            y: h * (0.32 + Math.cos(elapsed * 0.36) * 0.1),
+            r: Math.max(w, h) * 0.56,
+            alpha: 0.25 * params.contrast,
+            delta: 86,
+          },
+          {
+            x: w * (0.74 + Math.cos(elapsed * 0.34) * 0.08),
+            y: h * (0.66 + Math.sin(elapsed * 0.41) * 0.09),
+            r: Math.max(w, h) * 0.52,
+            alpha: 0.2 * params.contrast,
+            delta: 64,
+          },
+          {
+            x: w * (0.5 + Math.sin(elapsed * 0.26 + 1.5) * 0.11),
+            y: h * (0.48 + Math.cos(elapsed * 0.3 + 0.9) * 0.08),
+            r: Math.max(w, h) * 0.4,
+            alpha: 0.14 * params.contrast,
+            delta: 112,
+          },
+        ];
+
+        for (const blob of blobs) {
+          const grad = ctx.createRadialGradient(blob.x, blob.y, 0, blob.x, blob.y, blob.r);
+          const cr = Math.min(248, Math.max(24, Math.round(baseR + blob.delta + warmth * 26)));
+          const cg = Math.min(248, Math.max(24, Math.round(baseG + blob.delta + warmth * 14)));
+          const cb = Math.min(248, Math.max(24, Math.round(baseB + blob.delta - warmth * 20)));
+          grad.addColorStop(0, `rgba(${cr}, ${cg}, ${cb}, ${Math.min(0.48, blob.alpha)})`);
+          grad.addColorStop(1, "rgba(0, 0, 0, 0)");
+          ctx.fillStyle = grad;
+          ctx.fillRect(0, 0, w, h);
+        }
+      } else {
+        // Light alabaster / warm paper / cool mist monochrome surface
+        const baseR = Math.round(241 + warmth * 9);
+        const baseG = Math.round(241 + warmth * 5);
+        const baseB = Math.round(243 - warmth * 10);
+        ctx.fillStyle = `rgb(${baseR}, ${baseG}, ${baseB})`;
+        ctx.fillRect(0, 0, w, h);
+
+        const blobs = [
+          {
+            x: w * (0.28 + Math.sin(elapsed * 0.45) * 0.09),
+            y: h * (0.32 + Math.cos(elapsed * 0.36) * 0.1),
+            r: Math.max(w, h) * 0.56,
+            alpha: 0.22 * params.contrast,
+            shade: -54,
+          },
+          {
+            x: w * (0.74 + Math.cos(elapsed * 0.34) * 0.08),
+            y: h * (0.68 + Math.sin(elapsed * 0.41) * 0.09),
+            r: Math.max(w, h) * 0.52,
+            alpha: 0.17 * params.contrast,
+            shade: -42,
+          },
+          {
+            x: w * (0.52 + Math.sin(elapsed * 0.26 + 1.5) * 0.1),
+            y: h * (0.45 + Math.cos(elapsed * 0.3 + 0.9) * 0.08),
+            r: Math.max(w, h) * 0.38,
+            alpha: 0.42 * params.contrast,
+            shade: 14,
+          },
+        ];
+
+        for (const blob of blobs) {
+          const grad = ctx.createRadialGradient(blob.x, blob.y, 0, blob.x, blob.y, blob.r);
+          const cr = Math.min(255, Math.max(150, Math.round(baseR + blob.shade + warmth * 16)));
+          const cg = Math.min(255, Math.max(150, Math.round(baseG + blob.shade + warmth * 8)));
+          const cb = Math.min(255, Math.max(150, Math.round(baseB + blob.shade - warmth * 14)));
+          grad.addColorStop(0, `rgba(${cr}, ${cg}, ${cb}, ${Math.min(0.5, blob.alpha)})`);
+          grad.addColorStop(1, "rgba(255, 255, 255, 0)");
+          ctx.fillStyle = grad;
+          ctx.fillRect(0, 0, w, h);
+        }
       }
 
-      if (params.grain > 0) {
-        const img = ctx.getImageData(0, 0, w, h);
-        const data = img.data;
-        const amp = params.grain * 0.85;
-        let seed = (Math.floor(elapsed * 18) * 1664525 + 1013904223) >>> 0;
-        for (let i = 0; i < data.length; i += 4) {
-          seed = (seed * 1664525 + 1013904223) >>> 0;
-          const n = ((seed & 255) / 255 - 0.5) * amp;
-          data[i] = Math.max(0, Math.min(255, data[i] + n));
-          data[i + 1] = Math.max(0, Math.min(255, data[i + 1] + n));
-          data[i + 2] = Math.max(0, Math.min(255, data[i + 2] + n));
+      if (params.grain > 0 && grainCanvasRef.current) {
+        ctx.save();
+        ctx.globalAlpha = Math.min(0.22, (params.grain / 28) * (isDark ? 0.16 : 0.12));
+        ctx.globalCompositeOperation = isDark ? "overlay" : "multiply";
+        const pattern = ctx.createPattern(grainCanvasRef.current, "repeat");
+        if (pattern) {
+          ctx.fillStyle = pattern;
+          ctx.fillRect(0, 0, w, h);
         }
-        ctx.putImageData(img, 0, 0);
+        ctx.restore();
       }
 
       rafId = window.requestAnimationFrame(render);
@@ -116,13 +188,13 @@ function MonochromeShaderCanvas({ params }: { params: ShaderParams }) {
 
     rafId = window.requestAnimationFrame(render);
     return () => window.cancelAnimationFrame(rafId);
-  }, [params]);
+  }, [params, stageTheme]);
 
   return (
     <canvas
       ref={canvasRef}
-      width={360}
-      height={220}
+      width={720}
+      height={440}
       className="h-full w-full object-cover"
       aria-label="Monochrome flowing atmosphere shader preview"
     />
@@ -167,41 +239,110 @@ function ControlSlider({
 
 export function PlaygroundPage() {
   const { locale } = usePreferredLocale();
+  const { theme } = useTheme();
   const isEn = locale === "en-US";
   const [mode, setMode] = useState<LabMode>("shader");
+  // Surface & Elevation defaults to light stage so ambient drop shadows are unmistakable; user can toggle light/dark anytime
+  const [stageThemeByMode, setStageThemeByMode] = useState<Record<LabMode, StageTheme>>(() => ({
+    shader: "dark",
+    spring: theme === "light" ? "light" : "dark",
+    surface: "light",
+  }));
+  const stageTheme = stageThemeByMode[mode];
+  const isDarkStage = stageTheme === "dark";
+
   const [shader, setShader] = useState<ShaderParams>(DEFAULT_SHADER);
   const [spring, setSpring] = useState<SpringParams>(DEFAULT_SPRING);
   const [surface, setSurface] = useState<SurfaceParams>(DEFAULT_SURFACE);
-  const [springExpanded, setSpringExpanded] = useState(false);
+  const [springTab, setSpringTab] = useState<number>(0);
+  const [springExpanded, setSpringExpanded] = useState(true);
   const [copied, setCopied] = useState(false);
+
+  const setStageTheme = (next: StageTheme) => {
+    setStageThemeByMode((prev) => ({ ...prev, [mode]: next }));
+  };
 
   useDocumentMeta(
     isEn
       ? "Interactive Visual & Motion Playground · OwnAI"
       : "可视化视觉与动效调参台 Playground · OwnAI",
     isEn
-      ? "Tune monochrome atmosphere shaders, tactile spring physics, and hairline surfaces live — then export a ready-to-use DESIGN.md for Claude, Codex, and Cursor without logging in."
-      : "免登录在线调试克制单色光影背景、物理弹簧微交互与卡片材质层级，一键导出可直接喂给 Claude / Codex / Cursor 的 DESIGN.md 风格规范。",
+      ? "Tune monochrome atmosphere shaders, tactile spring physics, and light/dark hairline surfaces live — then export a ready-to-use DESIGN.md for Claude, Codex, and Cursor without logging in."
+      : "免登录在线调试克制单色光影背景、物理弹簧微交互与深浅双态卡片材质阴影，一键导出可直接喂给 Claude / Codex / Cursor 的 DESIGN.md 风格规范。",
     { canonical: "https://ownai.icu/playground" },
   );
+
+  // Real damped harmonic oscillator analysis: zeta = damping / (2 * sqrt(stiffness))
+  const springPhysicsMeta = useMemo(() => {
+    const omega0 = Math.sqrt(spring.stiffness);
+    const zeta = spring.damping / (2 * omega0);
+    const estMs = Math.round(Math.min(900, Math.max(120, (4.2 / Math.max(0.25, zeta * omega0)) * 1000)));
+    if (zeta < 0.55) {
+      return {
+        zeta,
+        estMs,
+        labelZh: "明显回弹（Under-damped）",
+        labelEn: "Playful Bounce (Under-damped)",
+        cssCurve: `cubic-bezier(0.18, 1.28, 0.32, 1) ${estMs}ms`,
+      };
+    }
+    if (zeta < 0.85) {
+      return {
+        zeta,
+        estMs,
+        labelZh: "利落微弹（Snappy Spring）",
+        labelEn: "Snappy Spring (Slight Overshoot)",
+        cssCurve: `cubic-bezier(0.22, 1.12, 0.36, 1) ${estMs}ms`,
+      };
+    }
+    return {
+      zeta,
+      estMs,
+      labelZh: "无过冲阻尼（Critically Damped）",
+      labelEn: "Zero-Overshoot (Critically Damped)",
+      cssCurve: `cubic-bezier(0.22, 1, 0.36, 1) ${estMs}ms`,
+    };
+  }, [spring.damping, spring.stiffness]);
+
+  const surfaceCss = useMemo(() => {
+    const borderRatio = (surface.borderAlpha / 100).toFixed(2);
+    const ambientY = surface.elevation;
+    const ambientBlur = Math.round(surface.elevation * 2.1);
+    const ambientSpread = -Math.round(surface.elevation * 0.35);
+    const lightShadow = `0 1px 2px rgba(9, 9, 11, 0.05), 0 ${Math.round(ambientY * 0.35)}px ${Math.round(ambientY * 0.9)}px -4px rgba(9, 9, 11, 0.08), 0 ${ambientY}px ${ambientBlur}px ${ambientSpread}px rgba(9, 9, 11, 0.16)`;
+    // In dark mode, black drop shadows vanish on dark canvases; real dark elevation uses subtle tonal lift + top specular rim highlight
+    const rimAlpha = Math.min(0.26, 0.04 + (surface.elevation / 44) * 0.18).toFixed(2);
+    const darkLiftStep = Math.round(20 + (surface.elevation / 44) * 20); // rgb(20..40)
+    const darkShadow = `inset 0 1px 0 rgba(255, 255, 255, ${rimAlpha}), 0 ${ambientY}px ${ambientBlur}px ${ambientSpread}px rgba(0, 0, 0, 0.55)`;
+    return {
+      borderRatio,
+      lightShadow,
+      darkShadow,
+      rimAlpha,
+      darkBg: `rgba(${darkLiftStep}, ${darkLiftStep}, ${darkLiftStep + 3}, 0.68)`,
+      lightBg: "rgba(255, 255, 255, 0.72)",
+    };
+  }, [surface]);
 
   const generatedDesignMd = useMemo(() => {
     if (mode === "shader") {
       const toneDesc =
-        shader.tone < 35 ? "cool obsidian slate" : shader.tone > 65 ? "warm charcoal stone" : "pure neutral monochrome";
+        shader.tone < 35 ? "cool slate" : shader.tone > 65 ? "warm stone" : "pure neutral monochrome";
+      const polarity = isDarkStage ? "Dark Obsidian" : "Light Alabaster / Paper Mist";
       return [
-        "# DESIGN.md — Monochrome Atmosphere Surface (OwnAI Playground)",
+        `# DESIGN.md — Monochrome Atmosphere Surface (${polarity})`,
         "",
         "## Background & Shader Parameters",
+        `- **Surface Polarity**: ${polarity}`,
         `- **Tone Temperature**: ${shader.tone}/100 (${toneDesc})`,
         `- **Time Flow Speed**: ${shader.speed.toFixed(2)}x (smooth radial luminance drift)`,
-        `- **Film Grain Intensity**: ${shader.grain} (subtle tactile matte texture)`,
+        `- **Film Grain Intensity**: ${shader.grain}/28 (fine tactile texture)`,
         `- **Luminance Contrast**: ${shader.contrast.toFixed(2)}`,
         "",
         "## Guardrails",
-        "- Keep palette strictly neutral monochrome / obsidian; NEVER inject neon cyan/violet gradients.",
+        "- Keep palette strictly neutral monochrome; NEVER inject neon cyan/violet gradients.",
         "- Background animation must remain pure time-based; do NOT attach mouse-follow horizontal sway.",
-        "- Pair with crisp 1px borders (`rgba(255,255,255,0.09)`) and `-0.03em` display tracking.",
+        `- Pair with crisp 1px borders (${isDarkStage ? "`rgba(255,255,255,0.09)`" : "`rgba(9,9,11,0.09)`"}) and \`-0.03em\` display tracking.`,
       ].join("\n");
     }
 
@@ -211,30 +352,38 @@ export function PlaygroundPage() {
         "",
         "## Motion Tokens",
         `- **Framer Motion Spring**: \`{ type: "spring", stiffness: ${spring.stiffness}, damping: ${spring.damping} }\``,
+        `- **Damping Ratio (ζ)**: \`${springPhysicsMeta.zeta.toFixed(2)}\` — ${springPhysicsMeta.labelEn}`,
         `- **Press Feedback**: \`whileTap={{ scale: ${spring.pressScale.toFixed(2)} }}\``,
         `- **Control Corner Radius**: \`${spring.radius}px\``,
-        `- **CSS Fallback Curve**: \`cubic-bezier(0.22, 1, 0.36, 1) 180ms\``,
+        `- **CSS Fallback Curve**: \`${springPhysicsMeta.cssCurve}\``,
         "",
         "## Guardrails",
-        "- Reserve physical spring curves for tactile controls, state toggles, and panel expansions.",
-        "- Avoid heavy bounce overshoot (`damping < 14`) on primary business buttons; keep layout jitter zero.",
+        "- Reserve under-damped springs (ζ < 0.7) for playful pills/toggles; use critically damped curves (ζ ≥ 0.85) for dialogs and data panels.",
+        "- Keep layout jitter zero and avoid animating width/height directly when `transform` / `layout` suffices.",
       ].join("\n");
     }
 
     return [
-      "# DESIGN.md — Surface, Hairline & Elevation Tokens (OwnAI Playground)",
+      `# DESIGN.md — Surface, Hairline & Elevation Tokens (${isDarkStage ? "Dark Mode" : "Light Mode"})`,
       "",
       "## Surface Tokens",
       `- **Backdrop Blur**: \`backdrop-filter: blur(${surface.blur}px)\``,
-      `- **Hairline Border**: \`1px solid rgba(255, 255, 255, ${(surface.borderAlpha / 100).toFixed(2)})\` (dark) / \`rgba(9, 9, 11, ${(surface.borderAlpha / 100).toFixed(2)})\` (light)`,
       `- **Card Radius**: \`${surface.radius}px\``,
-      `- **Ambient Elevation**: \`0 ${surface.elevation}px ${surface.elevation * 2}px -${Math.round(surface.elevation * 0.7)}px rgba(0, 0, 0, 0.32)\``,
+      isDarkStage
+        ? `- **Dark Surface Fill (Tonal Lift)**: \`${surfaceCss.darkBg}\``
+        : `- **Light Surface Fill**: \`${surfaceCss.lightBg}\``,
+      isDarkStage
+        ? `- **Hairline Border**: \`1px solid rgba(255, 255, 255, ${surfaceCss.borderRatio})\``
+        : `- **Hairline Border**: \`1px solid rgba(9, 9, 11, ${surfaceCss.borderRatio})\``,
+      isDarkStage
+        ? `- **Dark Elevation (Top Rim Highlight + Deep Shadow)**: \`box-shadow: ${surfaceCss.darkShadow}\``
+        : `- **Light Layered Ambient Shadow**: \`box-shadow: ${surfaceCss.lightShadow}\``,
       "",
-      "## Guardrails",
-      "- Prefer 1px hairline separation and subtle tonal elevation over glowing outlines or colored drop shadows.",
-      "- Maintain clean contrast ratios in both light and dark themes across 1440px desktop and 390px mobile.",
+      "## Elevation Rationality Guardrails",
+      "- On light surfaces, convey depth via multi-layered neutral ambient shadows (`0 1px 2px` contact + soft ambient spread) paired with subtle hairline borders.",
+      "- On dark surfaces, never rely on black drop shadows alone — combine stepped surface luminance lift with a subtle top specular rim (`inset 0 1px 0 rgba(255,255,255,X)`).",
     ].join("\n");
-  }, [mode, shader, spring, surface]);
+  }, [isDarkStage, mode, shader, spring, springPhysicsMeta, surface, surfaceCss]);
 
   const handleCopy = async () => {
     try {
@@ -263,90 +412,205 @@ export function PlaygroundPage() {
             </h1>
             <p className="mt-2.5 text-[14px] leading-7 text-[var(--hero-muted)]">
               {isEn
-                ? "Dial in restrained surfaces, monochrome shaders, and spring physics with zero login — then copy the exact DESIGN.md straight into Claude Code, Codex, or Cursor."
-                : "免登录实时调试克制光影背景、物理弹簧手感与材质边框层级，调到满意后一键复制成 DESIGN.md 喂给 Claude / Codex / Cursor。"}
+                ? "Dial in restrained surfaces, monochrome shaders, and spring physics across light & dark stages — then copy the exact DESIGN.md straight into Claude Code, Codex, or Cursor."
+                : "免登录在线调试克制光影背景、物理弹簧手感与深浅双态卡片材质阴影，调到满意后一键复制成 DESIGN.md 喂给 Claude / Codex / Cursor。"}
             </p>
           </div>
           <Link
             to="/frontend-prompts"
             className="inline-flex h-9 shrink-0 items-center gap-1.5 self-start rounded-[9px] border border-[var(--hero-border)] bg-[var(--hero-surface)] px-3.5 text-[13px] font-medium text-[var(--hero-ink)] transition-colors hover:border-[var(--hero-ink)]/30 sm:self-auto"
           >
-            <span>{isEn ? "Browse 940+ Visual Refs" : "浏览 940+ 完整视觉参考"}</span>
+            <span>{isEn ? "Browse Visual Refs" : "浏览完整视觉参考库"}</span>
             <ArrowRight className="h-3.5 w-3.5" />
           </Link>
         </header>
 
-        <div className="mt-6 flex flex-wrap items-center gap-2">
-          {(
-            [
-              { id: "shader", zh: "单色光影背景", en: "Atmosphere Shader" },
-              { id: "spring", zh: "物理弹簧微交互", en: "Spring Physics" },
-              { id: "surface", zh: "材质与描边层级", en: "Surface & Hairline" },
-            ] as const
-          ).map((item) => (
+        <div className="mt-6 flex flex-wrap items-center justify-between gap-3">
+          <div className="flex flex-wrap items-center gap-2">
+            {(
+              [
+                { id: "shader", zh: "单色光影背景", en: "Atmosphere Shader" },
+                { id: "spring", zh: "物理弹簧微交互", en: "Spring Physics" },
+                { id: "surface", zh: "材质与阴影层级", en: "Surface & Elevation" },
+              ] as const
+            ).map((item) => (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => setMode(item.id)}
+                className={cn(
+                  "h-9 cursor-pointer rounded-[9px] border px-3.5 text-[13px] font-medium transition-colors",
+                  mode === item.id
+                    ? "border-[var(--hero-ink)] bg-[var(--hero-ink)] text-[var(--hero-bg)]"
+                    : "border-[var(--hero-border)] bg-[var(--hero-surface)] text-[var(--hero-muted)] hover:text-[var(--hero-ink)]",
+                )}
+              >
+                {isEn ? item.en : item.zh}
+              </button>
+            ))}
+          </div>
+
+          {/* Explicit Light / Dark Preview Stage Toggle so shadows, rim highlights & shaders are always inspectable rationally */}
+          <div
+            className="inline-flex items-center rounded-[9px] border border-[var(--hero-border)] bg-[var(--hero-surface)] p-0.5"
+            role="group"
+            aria-label={isEn ? "Preview stage theme" : "预览画布底色"}
+          >
             <button
-              key={item.id}
               type="button"
-              onClick={() => setMode(item.id)}
+              onClick={() => setStageTheme("light")}
               className={cn(
-                "h-9 cursor-pointer rounded-[9px] border px-3.5 text-[13px] font-medium transition-colors",
-                mode === item.id
-                  ? "border-[var(--hero-ink)] bg-[var(--hero-ink)] text-[var(--hero-bg)]"
-                  : "border-[var(--hero-border)] bg-[var(--hero-surface)] text-[var(--hero-muted)] hover:text-[var(--hero-ink)]",
+                "inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-[7px] px-2.5 text-[12px] font-medium transition-colors",
+                !isDarkStage
+                  ? "bg-[var(--hero-ink)] text-[var(--hero-bg)]"
+                  : "text-[var(--hero-muted)] hover:text-[var(--hero-ink)]",
               )}
             >
-              {isEn ? item.en : item.zh}
+              <Sun className="h-3.5 w-3.5" />
+              <span>{isEn ? "Light Stage" : "浅色画布"}</span>
             </button>
-          ))}
+            <button
+              type="button"
+              onClick={() => setStageTheme("dark")}
+              className={cn(
+                "inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-[7px] px-2.5 text-[12px] font-medium transition-colors",
+                isDarkStage
+                  ? "bg-[var(--hero-ink)] text-[var(--hero-bg)]"
+                  : "text-[var(--hero-muted)] hover:text-[var(--hero-ink)]",
+              )}
+            >
+              <Moon className="h-3.5 w-3.5" />
+              <span>{isEn ? "Dark Stage" : "深色画布"}</span>
+            </button>
+          </div>
         </div>
 
         <section className="mt-6 grid gap-6 lg:grid-cols-[1.25fr_0.75fr]">
           {/* Live Interactive Stage */}
           <div className="flex flex-col overflow-hidden rounded-[18px] border border-[var(--hero-border)] bg-[var(--hero-surface)]">
-            <div className="relative flex min-h-[340px] flex-1 items-center justify-center overflow-hidden bg-[#0c0c0e] p-6 sm:min-h-[420px]">
+            <div
+              className={cn(
+                "relative flex min-h-[360px] flex-1 items-center justify-center overflow-hidden p-6 transition-colors duration-200 sm:min-h-[430px]",
+                isDarkStage ? "bg-[#0d0d10] text-white" : "bg-[#eef0f3] text-[#111113]",
+              )}
+            >
               {mode === "shader" ? (
                 <>
                   <div className="absolute inset-0">
-                    <MonochromeShaderCanvas params={shader} />
+                    <MonochromeShaderCanvas params={shader} stageTheme={stageTheme} />
                   </div>
-                  <div className="relative z-10 max-w-[440px] text-center text-white">
+                  <div
+                    className={cn(
+                      "relative z-10 max-w-[440px] text-center",
+                      isDarkStage ? "text-white" : "text-[#111113]",
+                    )}
+                  >
                     <h2 className="text-[24px] font-semibold tracking-[-0.03em] sm:text-[30px]">
                       {isEn ? "Calm, High-Craft Surfaces" : "克制而有呼吸感的界面底色"}
                     </h2>
-                    <p className="mt-2.5 text-[13px] leading-6 text-white/68">
+                    <p
+                      className={cn(
+                        "mt-2.5 text-[13px] leading-6",
+                        isDarkStage ? "text-white/68" : "text-black/62",
+                      )}
+                    >
                       {isEn
                         ? "Pure time-driven tonal movement without neon gradients or distracting cursor sway."
-                        : "纯时间驱动的细腻光影流动，无荧光紫蓝渐变、无多余鼠标晃动。"}
+                        : "纯时间驱动的细腻光影流动，无荧光蓝紫渐变、无多余鼠标晃动。"}
                     </p>
                   </div>
                 </>
               ) : null}
 
               {mode === "spring" ? (
-                <div className="flex w-full max-w-[380px] flex-col items-center gap-5">
+                <div className="flex w-full max-w-[400px] flex-col items-center gap-5">
+                  {/* Sliding Pill control lets users feel spring stiffness & overshoot immediately */}
+                  <div
+                    className={cn(
+                      "grid w-full grid-cols-3 rounded-[12px] border p-1",
+                      isDarkStage
+                        ? "border-white/10 bg-[#151519]"
+                        : "border-black/10 bg-white/80",
+                    )}
+                  >
+                    {[
+                      isEn ? "Overview" : "概览",
+                      isEn ? "Motion" : "弹簧手感",
+                      isEn ? "Tokens" : "参数",
+                    ].map((tabLabel, idx) => (
+                      <button
+                        key={tabLabel}
+                        type="button"
+                        onClick={() => setSpringTab(idx)}
+                        className={cn(
+                          "relative z-10 h-9 cursor-pointer text-[12.5px] font-medium transition-colors",
+                          springTab === idx
+                            ? isDarkStage
+                              ? "text-[#111113]"
+                              : "text-white"
+                            : isDarkStage
+                              ? "text-white/65"
+                              : "text-black/60",
+                        )}
+                      >
+                        {springTab === idx ? (
+                          <motion.span
+                            layoutId="playground-spring-pill"
+                            transition={{
+                              type: "spring",
+                              stiffness: spring.stiffness,
+                              damping: spring.damping,
+                            }}
+                            style={{ borderRadius: `${Math.max(6, spring.radius - 3)}px` }}
+                            className={cn(
+                              "absolute inset-0 -z-10",
+                              isDarkStage ? "bg-white" : "bg-[#111113]",
+                            )}
+                          />
+                        ) : null}
+                        {tabLabel}
+                      </button>
+                    ))}
+                  </div>
+
                   <motion.button
                     type="button"
                     onClick={() => setSpringExpanded((prev) => !prev)}
                     whileTap={{ scale: spring.pressScale }}
                     transition={{ type: "spring", stiffness: spring.stiffness, damping: spring.damping }}
                     style={{ borderRadius: `${spring.radius}px` }}
-                    className="inline-flex h-11 cursor-pointer items-center justify-center bg-white px-6 text-[14px] font-semibold text-[#111111]"
+                    className={cn(
+                      "inline-flex h-11 cursor-pointer items-center justify-center px-6 text-[14px] font-semibold",
+                      isDarkStage
+                        ? "bg-white text-[#111113]"
+                        : "bg-[#111113] text-white shadow-[0_6px_18px_-6px_rgba(9,9,11,0.35)]",
+                    )}
                   >
-                    {isEn ? "Press & Toggle Spring" : "点击实测物理弹簧回弹"}
+                    {isEn ? "Press & Toggle Panel" : "按压实测回弹 & 展开面板"}
                   </motion.button>
 
                   <motion.div
                     layout
                     transition={{ type: "spring", stiffness: spring.stiffness, damping: spring.damping }}
                     style={{ borderRadius: `${spring.radius}px` }}
-                    className="w-full overflow-hidden border border-white/12 bg-[#141417] p-4 text-white"
+                    className={cn(
+                      "w-full overflow-hidden border p-4",
+                      isDarkStage
+                        ? "border-white/12 bg-[#16161b] text-white"
+                        : "border-black/10 bg-white text-[#111113] shadow-[0_12px_30px_-14px_rgba(9,9,11,0.16)]",
+                    )}
                   >
-                    <div className="flex items-center justify-between text-[13px]">
+                    <div className="flex items-center justify-between gap-2 text-[13px]">
                       <span className="font-medium">
-                        {isEn ? "Interactive State Panel" : "弹簧展开状态面板"}
+                        {isEn ? springPhysicsMeta.labelEn : springPhysicsMeta.labelZh}
                       </span>
-                      <span className="font-mono text-[11px] text-white/55">
-                        k={spring.stiffness} · c={spring.damping}
+                      <span
+                        className={cn(
+                          "font-mono text-[11px] tabular-nums",
+                          isDarkStage ? "text-white/55" : "text-black/55",
+                        )}
+                      >
+                        ζ={springPhysicsMeta.zeta.toFixed(2)} · ~{springPhysicsMeta.estMs}ms
                       </span>
                     </div>
                     {springExpanded ? (
@@ -354,11 +618,16 @@ export function PlaygroundPage() {
                         initial={{ opacity: 0, y: 6 }}
                         animate={{ opacity: 1, y: 0 }}
                         transition={{ type: "spring", stiffness: spring.stiffness, damping: spring.damping }}
-                        className="mt-3 border-t border-white/10 pt-3 text-[12.5px] leading-6 text-white/70"
+                        className={cn(
+                          "mt-3 border-t pt-3 text-[12.5px] leading-6",
+                          isDarkStage
+                            ? "border-white/10 text-white/68"
+                            : "border-black/8 text-black/62",
+                        )}
                       >
                         {isEn
-                          ? "Notice the zero-jitter settling response. Export these exact stiffness and damping tokens straight into your DESIGN.md."
-                          : "感受无过冲抖动的阻尼落位质感。调到顺手后可直接把这组刚度与阻尼参数导出成 DESIGN.md。"}
+                          ? "Click the tabs above or press the button to compare snappy vs bouncy settling. CSS fallback timing recalculates automatically from stiffness & damping."
+                          : "点击上方分段滑块或按压按钮，直观感受临界阻尼与回弹差异；下方 DESIGN.md 的阻尼比与 CSS 降级曲线会随参数实时重算。"}
                       </motion.p>
                     ) : null}
                   </motion.div>
@@ -366,42 +635,106 @@ export function PlaygroundPage() {
               ) : null}
 
               {mode === "surface" ? (
-                <div className="relative flex w-full items-center justify-center py-6">
+                <div className="relative flex w-full items-center justify-center py-8">
+                  {/* High-contrast monochrome backdrop shapes directly behind the card so backdrop-filter blur(0..24px) is unmistakably visible */}
                   <div
-                    className="pointer-events-none absolute inset-6 rounded-[24px] opacity-40"
-                    style={{
-                      backgroundImage:
-                        "radial-gradient(rgba(255,255,255,0.22) 1px, transparent 1px)",
-                      backgroundSize: "18px 18px",
-                    }}
-                  />
+                    className="pointer-events-none absolute inset-0 overflow-hidden"
+                    aria-hidden="true"
+                  >
+                    <div
+                      className={cn(
+                        "absolute inset-0",
+                        isDarkStage ? "opacity-[0.12]" : "opacity-[0.14]",
+                      )}
+                      style={{
+                        backgroundImage: isDarkStage
+                          ? "linear-gradient(to right, rgba(255,255,255,0.45) 1px, transparent 1px), linear-gradient(to bottom, rgba(255,255,255,0.45) 1px, transparent 1px)"
+                          : "linear-gradient(to right, rgba(9,9,11,0.35) 1px, transparent 1px), linear-gradient(to bottom, rgba(9,9,11,0.35) 1px, transparent 1px)",
+                        backgroundSize: "32px 32px",
+                      }}
+                    />
+                    <div
+                      className={cn(
+                        "absolute left-[14%] top-[14%] h-28 w-28 rounded-full",
+                        isDarkStage ? "bg-white/22" : "bg-[#111113]/18",
+                      )}
+                    />
+                    <div
+                      className={cn(
+                        "absolute bottom-[14%] right-[14%] h-24 w-44 rounded-[14px]",
+                        isDarkStage ? "bg-white/16" : "bg-[#111113]/14",
+                      )}
+                    />
+                    <div
+                      className={cn(
+                        "absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 select-none font-mono text-[68px] font-bold tracking-[-0.06em]",
+                        isDarkStage ? "text-white/[0.11]" : "text-black/[0.09]",
+                      )}
+                    >
+                      OWNAI
+                    </div>
+                  </div>
+
                   <div
-                    className="relative z-10 w-full max-w-[360px] p-6 text-white transition-all duration-150"
+                    className={cn(
+                      "relative z-10 w-full max-w-[370px] p-6 transition-all duration-150",
+                      isDarkStage ? "text-white" : "text-[#111113]",
+                    )}
                     style={{
                       borderRadius: `${surface.radius}px`,
-                      backgroundColor: "rgba(24, 24, 27, 0.72)",
+                      backgroundColor: isDarkStage ? surfaceCss.darkBg : surfaceCss.lightBg,
                       backdropFilter: `blur(${surface.blur}px)`,
-                      border: `1px solid rgba(255, 255, 255, ${(surface.borderAlpha / 100).toFixed(2)})`,
-                      boxShadow: `0 ${surface.elevation}px ${surface.elevation * 2}px -${Math.round(
-                        surface.elevation * 0.65,
-                      )}px rgba(0, 0, 0, 0.68)`,
+                      WebkitBackdropFilter: `blur(${surface.blur}px)`,
+                      border: isDarkStage
+                        ? `1px solid rgba(255, 255, 255, ${surfaceCss.borderRatio})`
+                        : `1px solid rgba(9, 9, 11, ${surfaceCss.borderRatio})`,
+                      boxShadow: isDarkStage ? surfaceCss.darkShadow : surfaceCss.lightShadow,
                     }}
                   >
-                    <p className="text-[12px] text-white/55">
-                      {isEn ? "Surface Calibration" : "材质层级实时预览"}
+                    <p
+                      className={cn(
+                        "text-[12px]",
+                        isDarkStage ? "text-white/55" : "text-black/52",
+                      )}
+                    >
+                      {isDarkStage
+                        ? isEn
+                          ? "Dark Elevation · Tonal Lift + Top Specular Rim"
+                          : "深色层级 · 表面提亮 + 顶部高光描边"
+                        : isEn
+                          ? "Light Elevation · Multi-Layer Ambient Shadow"
+                          : "浅色层级 · 多层克制环境阴影"}
                     </p>
                     <h3 className="mt-1.5 text-[20px] font-semibold tracking-[-0.025em]">
-                      {isEn ? "Hairline Precision Card" : "1px 高光描边与景深卡片"}
+                      {isEn ? "Hairline & Elevation Card" : "1px 描边与真实景深卡片"}
                     </h3>
-                    <p className="mt-2 text-[13px] leading-6 text-white/65">
-                      {isEn
-                        ? "Adjust blur, hairline opacity, radius, and ambient depth to calibrate clean visual hierarchy."
-                        : "通过微调毛玻璃模糊、1px 边框不透明度与阴影景深，精确控制卡片在深/浅底色上的克制层次。"}
+                    <p
+                      className={cn(
+                        "mt-2 text-[13px] leading-6",
+                        isDarkStage ? "text-white/68" : "text-black/62",
+                      )}
+                    >
+                      {isDarkStage
+                        ? isEn
+                          ? "Dark UI shouldn't rely on black shadows alone: elevation lifts surface tone and sharpens the top 1px specular rim."
+                          : "纯黑底上黑色阴影不可见：深色景深通过提高卡片明度层级 + 顶部 1px 高光内描边来表达前后层次。"
+                        : isEn
+                          ? "On light neutral surfaces, multi-layer ambient shadow and frosted backdrop blur separate foreground cards cleanly."
+                          : "在浅色中性画布上拖动阴影景深与毛玻璃模糊半径，可直接观察多层环境阴影与背后几何层的光学虚化变化。"}
                     </p>
-                    <div className="mt-5 flex items-center justify-between border-t border-white/10 pt-4 font-mono text-[12px] tabular-nums text-white/75">
+                    <div
+                      className={cn(
+                        "mt-5 flex items-center justify-between border-t pt-4 font-mono text-[12px] tabular-nums",
+                        isDarkStage
+                          ? "border-white/10 text-white/75"
+                          : "border-black/8 text-black/70",
+                      )}
+                    >
                       <span>blur {surface.blur}px</span>
                       <span>border {surface.borderAlpha}%</span>
-                      <span>r={surface.radius}px</span>
+                      <span>
+                        {isDarkStage ? `rim ${surfaceCss.rimAlpha}` : `elev ${surface.elevation}px`}
+                      </span>
                     </div>
                   </div>
                 </div>
@@ -449,7 +782,7 @@ export function PlaygroundPage() {
                 <button
                   type="button"
                   onClick={handleReset}
-                  className="inline-flex items-center gap-1 text-[12px] text-[var(--hero-muted)] hover:text-[var(--hero-ink)]"
+                  className="inline-flex cursor-pointer items-center gap-1 text-[12px] text-[var(--hero-muted)] hover:text-[var(--hero-ink)]"
                 >
                   <RotateCcw className="h-3.5 w-3.5" />
                   <span>{isEn ? "Reset" : "重置"}</span>
@@ -460,7 +793,7 @@ export function PlaygroundPage() {
                 {mode === "shader" ? (
                   <>
                     <ControlSlider
-                      label={isEn ? "Color Temperature (Cool → Warm)" : "色调温（冷曜石 → 暖灰石）"}
+                      label={isEn ? "Color Temperature (Cool → Warm)" : "色调温（冷岩灰 → 暖石色）"}
                       valueLabel={`${shader.tone}`}
                       min={0}
                       max={100}
@@ -569,9 +902,17 @@ export function PlaygroundPage() {
                       onChange={(radius) => setSurface((s) => ({ ...s, radius }))}
                     />
                     <ControlSlider
-                      label={isEn ? "Elevation Depth" : "环境阴影景深"}
+                      label={
+                        isDarkStage
+                          ? isEn
+                            ? "Tonal Lift & Rim Highlight"
+                            : "深色抬升与顶部高光层级"
+                          : isEn
+                            ? "Ambient Shadow Elevation"
+                            : "浅色环境阴影景深"
+                      }
                       valueLabel={`${surface.elevation}px`}
-                      min={8}
+                      min={4}
                       max={44}
                       step={2}
                       value={surface.elevation}
@@ -592,7 +933,7 @@ export function PlaygroundPage() {
                 to="/frontend-prompts"
                 className="mt-3 inline-flex h-9 w-full items-center justify-center gap-1.5 rounded-[9px] bg-[var(--hero-ink)] px-4 text-[13px] font-medium text-[var(--hero-bg)] transition-opacity hover:opacity-90"
               >
-                <span>{isEn ? "Open Visual Reference Library" : "进入 940+ 视觉参考库"}</span>
+                <span>{isEn ? "Open Visual Reference Library" : "进入完整视觉参考库"}</span>
                 <ArrowRight className="h-3.5 w-3.5" />
               </Link>
             </div>

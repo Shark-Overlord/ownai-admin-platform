@@ -374,11 +374,12 @@ public class ArtworkController {
     public void downloadArtworkSource(@RequestParam("id") long id, HttpServletRequest request,
             HttpServletResponse response) throws IOException {
         User loginUser = userService.getLoginUser(request);
+        String verifiedSourceUrl = artworkService.getArtworkSourceZipUrl(id, loginUser);
         if (memberDeliveryAuditService != null) {
             memberDeliveryAuditService.checkAndRecord(loginUser, id, MemberDeliveryAuditService.CHANNEL_SOURCE_DOWNLOAD, request);
         }
         resourceDownloadService.download("artwork", id, null, loginUser,
-                () -> artworkService.getArtworkSourceZipUrl(id, loginUser), "artwork-" + id + "-source", response);
+                () -> verifiedSourceUrl, "artwork-" + id + "-source", response);
     }
 
     @GetMapping("/design-spec")

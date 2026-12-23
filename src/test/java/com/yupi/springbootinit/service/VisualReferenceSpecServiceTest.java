@@ -130,4 +130,33 @@ class VisualReferenceSpecServiceTest {
         assertTrue(board.getDesignMd().contains("Monochrome Fluid Shader"));
         assertTrue(board.getDesignMd().contains("Conflict-Resolution & Anti-Pattern Guardrails"));
     }
+
+    @Test
+    void styleBoardTrialCannotBypassQuotaByReusingAlreadyTrialedFirstArtwork() {
+        User normalUser = new User();
+        normalUser.setId(700L);
+        normalUser.setUserRole("user");
+        when(artworkService.hasArtworkAccess(10L, normalUser)).thenReturn(false);
+        when(artworkService.hasArtworkAccess(20L, normalUser)).thenReturn(false);
+        when(artworkService.hasArtworkAccess(30L, normalUser)).thenReturn(false);
+
+        MockHttpServletRequest req = new MockHttpServletRequest();
+
+        // Trial #1 on artwork 10
+        VisualReferenceSpecVO single = specService.buildVisualReferenceSpec(10L, normalUser, "en-US", req);
+        assertEquals(1, single.getTrialRemaining());
+
+        // Style board putting artwork 10 first MUST still consume Trial #2
+        VisualReferenceSpecVO boardTrial = specService.buildStyleBoardSpec(
+                Arrays.asList(10L, 20L), "SaaS home", normalUser, "en-US", req);
+        assertTrue(Boolean.TRUE.equals(boardTrial.getIsFullAccess()));
+        assertTrue(Boolean.TRUE.equals(boardTrial.getUsedTrial()));
+        assertEquals(0, boardTrial.getTrialRemaining());
+
+        // Next style board with artwork 10 first MUST be preview-only (quota exhausted)
+        VisualReferenceSpecVO exhausted = specService.buildStyleBoardSpec(
+                Arrays.asList(10L, 30L), "Another page", normalUser, "en-US", req);
+        assertFalse(Boolean.TRUE.equals(exhausted.getIsFullAccess()));
+        assertEquals(0, exhausted.getTrialRemaining());
+    }
 }

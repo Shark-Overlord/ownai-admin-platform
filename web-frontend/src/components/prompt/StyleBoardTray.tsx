@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { useLocation } from "react-router-dom";
 import * as DialogPrimitive from "@radix-ui/react-dialog";
 import { Check, Copy, Layers, LoaderCircle, Trash2, X } from "lucide-react";
 import { usePreferredLocale } from "@/lib/locale";
@@ -16,6 +17,7 @@ interface StyleBoardTrayProps {
 }
 
 export function StyleBoardTray({ onMessage }: StyleBoardTrayProps) {
+  const location = useLocation();
   const { locale } = usePreferredLocale();
   const isEn = locale === "en-US";
   const { items, removeItem, clear } = useStyleBoard();
@@ -25,7 +27,15 @@ export function StyleBoardTray({ onMessage }: StyleBoardTrayProps) {
   const [exportedSpec, setExportedSpec] = useState<VisualReferenceSpecVO | null>(null);
   const [copied, setCopied] = useState(false);
 
-  if (items.length === 0) {
+  const isVisualBrowsingRoute =
+    location.pathname === "/" ||
+    location.pathname === "/frontend-prompts" ||
+    location.pathname.startsWith("/prompts/") ||
+    location.pathname === "/topics" ||
+    location.pathname.startsWith("/topics/") ||
+    location.pathname === "/playground";
+
+  if (items.length === 0 || !isVisualBrowsingRoute) {
     return null;
   }
 
@@ -216,9 +226,21 @@ export function StyleBoardTray({ onMessage }: StyleBoardTrayProps) {
 
               {exportedSpec ? (
                 <div>
-                  <div className="flex items-center justify-between text-[12px] text-[var(--hero-muted)]">
+                  <div className="flex flex-wrap items-center justify-between gap-2 text-[12px] text-[var(--hero-muted)]">
                     <span>{isEn ? "Generated DESIGN.md" : "已生成 DESIGN.md 预览"}</span>
-                    {exportedSpec.trialRemaining !== undefined && !exportedSpec.isFullAccess ? null : null}
+                    <span>
+                      {exportedSpec.usedTrial
+                        ? isEn
+                          ? `Free trial used · ${exportedSpec.trialRemaining ?? 0} left`
+                          : `已使用免费体验 · 剩余 ${exportedSpec.trialRemaining ?? 0} 次`
+                        : exportedSpec.isFullAccess
+                          ? isEn
+                            ? "Full visual reference spec"
+                            : "完整视觉规范"
+                          : isEn
+                            ? "Preview only · Sign in for 2 free full exports"
+                            : "精简预览 · 登录享 2 次免费完整导出"}
+                    </span>
                   </div>
                   <pre className="mt-1.5 max-h-[240px] overflow-auto rounded-[10px] border border-[var(--hero-border)] bg-[var(--hero-bg)] p-3 font-mono text-[11.5px] leading-5 text-[var(--hero-ink)] whitespace-pre-wrap">
                     {exportedSpec.designMd}
