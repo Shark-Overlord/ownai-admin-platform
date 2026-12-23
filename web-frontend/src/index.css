@@ -220,6 +220,11 @@ input {
   font: inherit;
 }
 
+button {
+  user-select: none;
+  -webkit-user-select: none;
+}
+
 .brand-script-logo {
   font-family: "Arial Rounded MT Bold", "Avenir Next Rounded", "Nunito", "Satoshi", "Helvetica Neue", Arial, sans-serif;
   font-size: 20px;
@@ -235,8 +240,8 @@ input {
 }
 
 ::selection {
-  background: rgba(17, 17, 17, 0.14);
-  color: #111111;
+  background: rgba(17, 17, 17, 0.16);
+  color: inherit;
 }
 
 html.dark ::selection {
@@ -544,12 +549,12 @@ html.dark .hero-surface::before {
 
 .pricing-plan-button-gradient {
   border: 0;
-  background: linear-gradient(135deg, #ff6a4a 0%, #4d63ff 52%, #c17cff 100%);
+  background: #111113;
   color: #ffffff;
 }
 
 .pricing-plan-button-gradient:hover {
-  background: linear-gradient(135deg, #ff6a4a 0%, #4d63ff 52%, #c17cff 100%);
+  background: #27272a;
   color: #ffffff;
 }
 
@@ -673,8 +678,13 @@ html.dark .pricing-plan-button:hover {
 html.dark .pricing-plan-button-gradient,
 html.dark .pricing-plan-button-gradient:hover {
   border-color: transparent;
-  background: linear-gradient(135deg, #ff6a4a 0%, #4d63ff 52%, #c17cff 100%);
-  color: #ffffff;
+  background: #f8fafc;
+  color: #0f172a;
+}
+
+html.dark .pricing-plan-button-gradient:hover {
+  background: #e2e8f0;
+  color: #0f172a;
 }
 
 html.dark .pricing-plan-card[data-tone="recommended"] .pricing-plan-button {

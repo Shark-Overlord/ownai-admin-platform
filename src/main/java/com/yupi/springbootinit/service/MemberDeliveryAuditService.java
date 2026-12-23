@@ -38,7 +38,6 @@ public class MemberDeliveryAuditService {
     public static final String CHANNEL_SOURCE_DOWNLOAD = "source_download";
     public static final String CHANNEL_DESIGN_SPEC = "design_spec";
     public static final String CHANNEL_DESIGN_SPEC_TRIAL = "design_spec_trial";
-    public static final String CHANNEL_STYLE_BOARD = "style_board";
     public static final String CHANNEL_MCP_VISUAL_REF = "mcp_visual_ref";
     public static final String CHANNEL_MCP_DESIGN_SYSTEM = "mcp_design_system";
     public static final String CHANNEL_MCP_CODE = "mcp_code";

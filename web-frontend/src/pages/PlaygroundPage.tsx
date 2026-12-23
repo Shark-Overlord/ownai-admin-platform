@@ -524,53 +524,55 @@ export function PlaygroundPage() {
 
               {mode === "spring" ? (
                 <div className="flex w-full max-w-[400px] flex-col items-center gap-5">
-                  {/* Sliding Pill control lets users feel spring stiffness & overshoot immediately */}
+                  {/* Sliding Pill control with z-0 pill + z-10 label & explicit stage colors so light/dark stage never collides with global theme */}
                   <div
-                    className={cn(
-                      "grid w-full grid-cols-3 rounded-[12px] border p-1",
-                      isDarkStage
-                        ? "border-white/10 bg-[#151519]"
-                        : "border-black/10 bg-white/80",
-                    )}
+                    className="grid w-full grid-cols-3 rounded-[12px] border p-1"
+                    style={{
+                      backgroundColor: isDarkStage ? "#151519" : "#ffffff",
+                      borderColor: isDarkStage ? "rgba(255, 255, 255, 0.12)" : "rgba(17, 17, 19, 0.12)",
+                    }}
                   >
                     {[
                       isEn ? "Overview" : "概览",
                       isEn ? "Motion" : "弹簧手感",
                       isEn ? "Tokens" : "参数",
-                    ].map((tabLabel, idx) => (
-                      <button
-                        key={tabLabel}
-                        type="button"
-                        onClick={() => setSpringTab(idx)}
-                        className={cn(
-                          "relative z-10 h-9 cursor-pointer text-[12.5px] font-medium transition-colors",
-                          springTab === idx
-                            ? isDarkStage
-                              ? "text-[#111113]"
-                              : "text-white"
-                            : isDarkStage
-                              ? "text-white/65"
-                              : "text-black/60",
-                        )}
-                      >
-                        {springTab === idx ? (
-                          <motion.span
-                            layoutId="playground-spring-pill"
-                            transition={{
-                              type: "spring",
-                              stiffness: spring.stiffness,
-                              damping: spring.damping,
-                            }}
-                            style={{ borderRadius: `${Math.max(6, spring.radius - 3)}px` }}
-                            className={cn(
-                              "absolute inset-0 -z-10",
-                              isDarkStage ? "bg-white" : "bg-[#111113]",
-                            )}
-                          />
-                        ) : null}
-                        {tabLabel}
-                      </button>
-                    ))}
+                    ].map((tabLabel, idx) => {
+                      const isActive = springTab === idx;
+                      return (
+                        <button
+                          key={tabLabel}
+                          type="button"
+                          onClick={() => setSpringTab(idx)}
+                          className="relative isolate h-9 cursor-pointer text-[12.5px] font-medium transition-colors"
+                          style={{
+                            color: isActive
+                              ? isDarkStage
+                                ? "#111113"
+                                : "#ffffff"
+                              : isDarkStage
+                                ? "rgba(255, 255, 255, 0.72)"
+                                : "rgba(17, 17, 19, 0.72)",
+                          }}
+                        >
+                          {isActive ? (
+                            <motion.span
+                              layoutId="playground-spring-pill"
+                              transition={{
+                                type: "spring",
+                                stiffness: spring.stiffness,
+                                damping: spring.damping,
+                              }}
+                              style={{
+                                borderRadius: `${Math.max(6, spring.radius - 3)}px`,
+                                backgroundColor: isDarkStage ? "#ffffff" : "#111113",
+                              }}
+                              className="absolute inset-0 z-0"
+                            />
+                          ) : null}
+                          <span className="relative z-10">{tabLabel}</span>
+                        </button>
+                      );
+                    })}
                   </div>
 
                   <motion.button
@@ -578,13 +580,13 @@ export function PlaygroundPage() {
                     onClick={() => setSpringExpanded((prev) => !prev)}
                     whileTap={{ scale: spring.pressScale }}
                     transition={{ type: "spring", stiffness: spring.stiffness, damping: spring.damping }}
-                    style={{ borderRadius: `${spring.radius}px` }}
-                    className={cn(
-                      "inline-flex h-11 cursor-pointer items-center justify-center px-6 text-[14px] font-semibold",
-                      isDarkStage
-                        ? "bg-white text-[#111113]"
-                        : "bg-[#111113] text-white shadow-[0_6px_18px_-6px_rgba(9,9,11,0.35)]",
-                    )}
+                    style={{
+                      borderRadius: `${spring.radius}px`,
+                      backgroundColor: isDarkStage ? "#ffffff" : "#111113",
+                      color: isDarkStage ? "#111113" : "#ffffff",
+                      boxShadow: isDarkStage ? "none" : "0 6px 18px -6px rgba(9, 9, 11, 0.35)",
+                    }}
+                    className="inline-flex h-11 cursor-pointer items-center justify-center px-6 text-[14px] font-semibold"
                   >
                     {isEn ? "Press & Toggle Panel" : "按压实测回弹 & 展开面板"}
                   </motion.button>
@@ -592,23 +594,22 @@ export function PlaygroundPage() {
                   <motion.div
                     layout
                     transition={{ type: "spring", stiffness: spring.stiffness, damping: spring.damping }}
-                    style={{ borderRadius: `${spring.radius}px` }}
-                    className={cn(
-                      "w-full overflow-hidden border p-4",
-                      isDarkStage
-                        ? "border-white/12 bg-[#16161b] text-white"
-                        : "border-black/10 bg-white text-[#111113] shadow-[0_12px_30px_-14px_rgba(9,9,11,0.16)]",
-                    )}
+                    style={{
+                      borderRadius: `${spring.radius}px`,
+                      backgroundColor: isDarkStage ? "#16161b" : "#ffffff",
+                      borderColor: isDarkStage ? "rgba(255, 255, 255, 0.12)" : "rgba(17, 17, 19, 0.12)",
+                      color: isDarkStage ? "#ffffff" : "#111113",
+                      boxShadow: isDarkStage ? "none" : "0 12px 30px -14px rgba(9, 9, 11, 0.16)",
+                    }}
+                    className="w-full overflow-hidden border p-4"
                   >
                     <div className="flex items-center justify-between gap-2 text-[13px]">
-                      <span className="font-medium">
+                      <span className="font-medium" style={{ color: isDarkStage ? "#ffffff" : "#111113" }}>
                         {isEn ? springPhysicsMeta.labelEn : springPhysicsMeta.labelZh}
                       </span>
                       <span
-                        className={cn(
-                          "font-mono text-[11px] tabular-nums",
-                          isDarkStage ? "text-white/55" : "text-black/55",
-                        )}
+                        className="font-mono text-[11px] tabular-nums"
+                        style={{ color: isDarkStage ? "rgba(255, 255, 255, 0.65)" : "rgba(17, 17, 19, 0.65)" }}
                       >
                         ζ={springPhysicsMeta.zeta.toFixed(2)} · ~{springPhysicsMeta.estMs}ms
                       </span>
@@ -618,12 +619,11 @@ export function PlaygroundPage() {
                         initial={{ opacity: 0, y: 6 }}
                         animate={{ opacity: 1, y: 0 }}
                         transition={{ type: "spring", stiffness: spring.stiffness, damping: spring.damping }}
-                        className={cn(
-                          "mt-3 border-t pt-3 text-[12.5px] leading-6",
-                          isDarkStage
-                            ? "border-white/10 text-white/68"
-                            : "border-black/8 text-black/62",
-                        )}
+                        style={{
+                          borderColor: isDarkStage ? "rgba(255, 255, 255, 0.12)" : "rgba(17, 17, 19, 0.1)",
+                          color: isDarkStage ? "rgba(255, 255, 255, 0.78)" : "rgba(17, 17, 19, 0.75)",
+                        }}
+                        className="mt-3 border-t pt-3 text-[12.5px] leading-6"
                       >
                         {isEn
                           ? "Click the tabs above or press the button to compare snappy vs bouncy settling. CSS fallback timing recalculates automatically from stiffness & damping."
@@ -926,8 +926,8 @@ export function PlaygroundPage() {
             <div className="mt-8 border-t border-[var(--hero-border)] pt-5">
               <p className="text-[12.5px] leading-6 text-[var(--hero-muted)]">
                 {isEn
-                  ? "Want full page compositions, real 60fps reference videos, and multi-reference Style Boards? New accounts get 2 free full DESIGN.md exports."
-                  : "需要整页视觉参考、60fps 真实交互录屏与多图风格板融合？新注册账号可免费体验 2 次完整 DESIGN.md 导出。"}
+                  ? "Want full page compositions, real 60fps reference videos, and curated DESIGN.md specs? New accounts get 2 free full DESIGN.md exports."
+                  : "需要整页视觉参考、60fps 真实交互录屏与完整 DESIGN.md 规范？新注册账号可免费体验 2 次完整导出。"}
               </p>
               <Link
                 to="/frontend-prompts"

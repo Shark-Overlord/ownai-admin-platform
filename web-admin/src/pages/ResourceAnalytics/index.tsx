@@ -23,7 +23,6 @@ const channelNames: Record<string, string> = {
   source_download: '源码 ZIP 下载',
   design_spec: 'DESIGN.md 导出',
   design_spec_trial: 'DESIGN.md 免费试用',
-  style_board: '风格板合并导出',
   mcp_visual_ref: 'MCP 视觉参考',
   mcp_design_system: 'MCP 设计规范',
   mcp_code: 'MCP 源码拉取',

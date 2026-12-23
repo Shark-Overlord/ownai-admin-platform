@@ -4,7 +4,6 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.yupi.springbootinit.common.ErrorCode;
 import com.yupi.springbootinit.constant.UserConstant;
-import com.yupi.springbootinit.exception.BusinessException;
 import com.yupi.springbootinit.exception.ThrowUtils;
 import com.yupi.springbootinit.model.entity.Artwork;
 import com.yupi.springbootinit.model.entity.User;
@@ -13,25 +12,21 @@ import com.yupi.springbootinit.model.vo.artwork.VisualReferenceSpecVO;
 import jakarta.servlet.http.HttpServletRequest;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
-import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
-import java.util.Set;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.StringUtils;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
 /**
- * Generates compact, high-signal Visual Reference + DESIGN.md specs and multi-reference Style Board packs
+ * Generates compact, high-signal Visual Reference + DESIGN.md specs
  * optimized for multimodal AI coding tools (Claude Code, Codex, Cursor, Antigravity).
  */
 @Service
 @Slf4j
 public class VisualReferenceSpecService {
-
-    private static final int MAX_STYLE_BOARD_ITEMS = 4;
 
     private final ArtworkService artworkService;
     private final MemberDeliveryAuditService deliveryAuditService;
@@ -98,77 +93,6 @@ public class VisualReferenceSpecService {
         boolean isFree = artwork.getMemberOnly() == null || artwork.getMemberOnly() == 0;
         boolean isFullAccess = isMemberAuth || isFree;
         return assembleSpec(artwork, isEn, isFullAccess, false, 0, 0);
-    }
-
-    /**
-     * Merges 1-4 selected visual references into one cohesive Style Board DESIGN.md specification.
-     */
-    public VisualReferenceSpecVO buildStyleBoardSpec(List<Long> rawIds, String projectGoal,
-            User loginUser, String locale, HttpServletRequest request) {
-        if (rawIds == null || rawIds.isEmpty()) {
-            throw new BusinessException(ErrorCode.PARAMS_ERROR, "请至少选择 1 个视觉参考作品");
-        }
-        Set<Long> uniqueIds = new LinkedHashSet<>();
-        for (Long id : rawIds) {
-            if (id != null && id > 0) {
-                uniqueIds.add(id);
-                if (uniqueIds.size() >= MAX_STYLE_BOARD_ITEMS) {
-                    break;
-                }
-            }
-        }
-        if (uniqueIds.isEmpty()) {
-            throw new BusinessException(ErrorCode.PARAMS_ERROR, "无效的作品 ID 列表");
-        }
-
-        boolean isEn = isEnglishLocale(locale);
-        boolean isAdmin = loginUser != null && UserConstant.ADMIN_ROLE.equals(loginUser.getUserRole());
-        List<Artwork> artworks = new ArrayList<>();
-        boolean anyGated = false;
-        boolean allDirectlyAccessible = true;
-
-        for (Long id : uniqueIds) {
-            Artwork aw = artworkService.getById(id);
-            if (aw == null || Integer.valueOf(1).equals(aw.getIsDelete())) {
-                continue;
-            }
-            if (!isAdmin && !ArtworkStatusEnum.PUBLISHED.getValue().equals(aw.getStatus())) {
-                continue;
-            }
-            artworks.add(aw);
-            if (Integer.valueOf(1).equals(aw.getMemberOnly())) {
-                anyGated = true;
-            }
-            if (!isAdmin && !artworkService.hasArtworkAccess(id, loginUser)) {
-                allDirectlyAccessible = false;
-            }
-        }
-
-        if (artworks.isEmpty()) {
-            throw new BusinessException(ErrorCode.NOT_FOUND_ERROR, "未找到可用的已发布作品");
-        }
-
-        int trialLimit = deliveryAuditService != null ? deliveryAuditService.getFreeDesignSpecTrialLimit() : 2;
-        int trialRemaining = loginUser == null
-                ? trialLimit
-                : (deliveryAuditService != null ? deliveryAuditService.getRemainingTrials(loginUser.getId()) : trialLimit);
-        boolean usedTrial = false;
-        boolean isFullAccess = allDirectlyAccessible || !anyGated;
-
-        String idListNote = "ids=" + artworks.stream().map(a -> String.valueOf(a.getId())).reduce((a, b) -> a + "," + b).orElse("");
-        if (!isFullAccess && loginUser != null && deliveryAuditService != null && trialRemaining > 0) {
-            isFullAccess = true;
-            usedTrial = true;
-            // Use null artworkId so each Style Board trial consumes 1 distinct trial credit via unique row id
-            deliveryAuditService.checkAndRecord(loginUser, null,
-                    MemberDeliveryAuditService.CHANNEL_DESIGN_SPEC_TRIAL, request, "style_board:" + idListNote);
-            trialRemaining = deliveryAuditService.getRemainingTrials(loginUser.getId());
-        } else if (isFullAccess && loginUser != null && deliveryAuditService != null && !isAdmin) {
-            deliveryAuditService.checkAndRecord(loginUser, artworks.get(0).getId(),
-                    MemberDeliveryAuditService.CHANNEL_STYLE_BOARD, request, idListNote);
-        }
-
-        return assembleStyleBoard(artworks, projectGoal, isEn, isFullAccess, usedTrial, trialRemaining, trialLimit);
     }
 
     private VisualReferenceSpecVO assembleSpec(Artwork artwork, boolean isEn, boolean isFullAccess,
@@ -238,9 +162,9 @@ public class VisualReferenceSpecService {
         } else {
             md.append("\n## Full Spec Locked\n");
             if (isEn) {
-                md.append("> Sign in to claim **2 free full DESIGN.md exports**, or unlock all 940+ curated visual references at https://ownai.icu/pricing\n");
+                md.append("> Sign in to claim **2 free full DESIGN.md exports**, or unlock all curated visual references at https://ownai.icu/pricing\n");
             } else {
-                md.append("> 登录后可享 **2 次免费完整 DESIGN.md 导出体验**，或前往 https://ownai.icu/pricing 解锁全站 940+ 视觉参考完整规范。\n");
+                md.append("> 登录后可享 **2 次免费完整 DESIGN.md 导出体验**，或前往 https://ownai.icu/pricing 解锁全站视觉参考完整规范。\n");
             }
         }
 
@@ -261,103 +185,6 @@ public class VisualReferenceSpecService {
         vo.setTrialRemaining(trialRemaining);
         vo.setTrialLimit(trialLimit);
         vo.getIncludedArtworkIds().add(String.valueOf(artwork.getId()));
-        return vo;
-    }
-
-    private VisualReferenceSpecVO assembleStyleBoard(List<Artwork> artworks, String projectGoal, boolean isEn,
-            boolean isFullAccess, boolean usedTrial, int trialRemaining, int trialLimit) {
-        Artwork primary = artworks.get(0);
-        ExtractedTokens primaryTokens = extractTokens(primary);
-        List<String> mergedMotions = new ArrayList<>(primaryTokens.motions);
-        for (int i = 1; i < artworks.size(); i++) {
-            ExtractedTokens extra = extractTokens(artworks.get(i));
-            for (String m : extra.motions) {
-                if (!mergedMotions.contains(m) && mergedMotions.size() < 6) {
-                    mergedMotions.add(m);
-                }
-            }
-        }
-
-        StringBuilder md = new StringBuilder();
-        md.append("# DESIGN.md — OwnAI Style Board (").append(artworks.size()).append(" Visual References)\n\n");
-        if (StringUtils.isNotBlank(projectGoal)) {
-            md.append("- **Project Goal**: ").append(trimToMax(projectGoal.trim(), 300)).append("\n");
-        }
-        md.append("- **Composition Strategy**: ")
-                .append(isEn
-                        ? "Use Reference #1 as the primary color/typography anchor; borrow layout/motion/surface details from subsequent references without mixing conflicting palettes."
-                        : "以参考 #1 作为主色板与字体层级锚点，从后续参考中吸收版式结构、背景氛围或微交互手感，避免混用冲突配色。")
-                .append("\n\n");
-
-        md.append("## Visual Reference Board\n");
-        for (int i = 0; i < artworks.size(); i++) {
-            Artwork aw = artworks.get(i);
-            String t = isEn ? StringUtils.defaultIfBlank(aw.getTitleEn(), aw.getTitle()) : aw.getTitle();
-            String s = isEn ? StringUtils.defaultIfBlank(aw.getSummaryEn(), aw.getSummary()) : aw.getSummary();
-            md.append("### ").append(i + 1).append(". ").append(StringUtils.defaultIfBlank(t, "Reference #" + (i + 1))).append("\n");
-            if (StringUtils.isNotBlank(aw.getCoverUrl())) {
-                md.append("![Ref ").append(i + 1).append("](").append(aw.getCoverUrl()).append(")\n");
-            }
-            if (StringUtils.isNotBlank(aw.getVideoUrl())) {
-                md.append("- Motion Preview: ").append(aw.getVideoUrl()).append("\n");
-            }
-            if (StringUtils.isNotBlank(s)) {
-                md.append("- Direction: ").append(s.trim()).append("\n");
-            }
-            if (isFullAccess) {
-                String notes = StringUtils.firstNonBlank(aw.getDeconstructedPrompt(), aw.getPromptContent());
-                if (StringUtils.isNotBlank(notes)) {
-                    md.append("- Key Notes: ").append(trimToMax(notes.replaceAll("\\s+", " ").trim(), 480)).append("\n");
-                }
-            }
-            md.append("\n");
-        }
-
-        md.append("## Unified Design Tokens (Anchored to Ref #1)\n");
-        primaryTokens.colors.forEach((k, v) -> md.append("- `").append(k).append("`: `").append(v).append("`\n"));
-        md.append("- **Typography**: ").append(primaryTokens.typography).append("\n");
-        md.append("- **Layout**: ").append(primaryTokens.layout).append("\n");
-        if (!mergedMotions.isEmpty()) {
-            md.append("\n## Motion & Tactile Curves\n");
-            for (String m : mergedMotions) {
-                md.append("- ").append(m).append("\n");
-            }
-        }
-
-        md.append("\n## Conflict-Resolution & Anti-Pattern Guardrails\n");
-        if (isEn) {
-            md.append("- Keep ONE cohesive palette (anchored on Ref #1) across all sections.\n");
-            md.append("- Never add unsolicited neon blue/purple gradients, glowing borders, decorative status dots, or unrequested mouse-follow shader sway.\n");
-        } else {
-            md.append("- 全页统一采用参考 #1 的主色系与明暗对比，不要把多张参考图的配色硬拼。\n");
-            md.append("- 严禁擅自加入荧光蓝紫渐变、霓虹发光边框、胶囊装饰圆点或未要求的鼠标跟随 Shader 摆动。\n");
-        }
-
-        if (!isFullAccess) {
-            md.append("\n> ").append(isEn
-                    ? "Sign in (2 free full exports) or unlock a pass at https://ownai.icu/pricing to include detailed prompt notes for member-only items.\n"
-                    : "登录后可享 2 次免费完整导出，或前往 https://ownai.icu/pricing 开通会员以附带会员作品的完整解构笔记。\n");
-        }
-
-        VisualReferenceSpecVO vo = new VisualReferenceSpecVO();
-        vo.setArtworkId(String.valueOf(primary.getId()));
-        vo.setTitle(primary.getTitle());
-        vo.setTitleEn(primary.getTitleEn());
-        vo.setDevice(resolveDevice(primary.getDeviceFrame()));
-        vo.setCoverUrl(primary.getCoverUrl());
-        vo.setVideoUrl(primary.getVideoUrl());
-        vo.setDesignMd(md.toString());
-        vo.setColorTokens(primaryTokens.colors);
-        vo.setTypography(primaryTokens.typography);
-        vo.setLayout(primaryTokens.layout);
-        vo.setMotionTokens(mergedMotions);
-        vo.setIsFullAccess(isFullAccess);
-        vo.setUsedTrial(usedTrial);
-        vo.setTrialRemaining(trialRemaining);
-        vo.setTrialLimit(trialLimit);
-        for (Artwork aw : artworks) {
-            vo.getIncludedArtworkIds().add(String.valueOf(aw.getId()));
-        }
         return vo;
     }
 

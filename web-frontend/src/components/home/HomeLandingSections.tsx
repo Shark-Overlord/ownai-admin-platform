@@ -566,8 +566,7 @@ export function HomeLandingSections({ content }: { content: HomeContentVO }) {
             </p>
             <SmartNavLink
               href={design.ctaPath}
-              className="mt-5 inline-flex h-8 items-center gap-1.5 rounded-full bg-white px-3 text-[12px] font-medium text-[#171717] transition-opacity hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/45"
-              style={{ color: "#111111" }}
+              className="mt-5 inline-flex h-8 items-center gap-1.5 rounded-full bg-[var(--hero-ink)] px-3.5 text-[12px] font-medium text-[var(--hero-bg)] transition-opacity hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--hero-ink)]/35"
             >
               {design.ctaText}
               <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />

@@ -8,7 +8,6 @@ import static org.mockito.Mockito.when;
 import com.yupi.springbootinit.model.entity.Artwork;
 import com.yupi.springbootinit.model.entity.User;
 import com.yupi.springbootinit.model.vo.artwork.VisualReferenceSpecVO;
-import java.util.Arrays;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -109,54 +108,5 @@ class VisualReferenceSpecServiceTest {
         assertFalse(Boolean.TRUE.equals(third.getIsFullAccess()));
         assertFalse(third.getDesignMd().contains("Spring button micro-interaction"));
         assertTrue(third.getDesignMd().contains("Full Spec Locked"));
-    }
-
-    @Test
-    void shouldMergeMultipleVisualReferencesIntoStyleBoardSpec() {
-        User member = new User();
-        member.setId(600L);
-        member.setUserRole("user");
-        when(artworkService.hasArtworkAccess(10L, member)).thenReturn(true);
-        when(artworkService.hasArtworkAccess(20L, member)).thenReturn(true);
-
-        VisualReferenceSpecVO board = specService.buildStyleBoardSpec(
-                Arrays.asList(10L, 20L), "Build an AI design tool landing page", member, "en-US", new MockHttpServletRequest());
-
-        assertTrue(Boolean.TRUE.equals(board.getIsFullAccess()));
-        assertEquals(2, board.getIncludedArtworkIds().size());
-        assertTrue(board.getDesignMd().contains("OwnAI Style Board (2 Visual References)"));
-        assertTrue(board.getDesignMd().contains("Build an AI design tool landing page"));
-        assertTrue(board.getDesignMd().contains("Minimal Dark Pricing"));
-        assertTrue(board.getDesignMd().contains("Monochrome Fluid Shader"));
-        assertTrue(board.getDesignMd().contains("Conflict-Resolution & Anti-Pattern Guardrails"));
-    }
-
-    @Test
-    void styleBoardTrialCannotBypassQuotaByReusingAlreadyTrialedFirstArtwork() {
-        User normalUser = new User();
-        normalUser.setId(700L);
-        normalUser.setUserRole("user");
-        when(artworkService.hasArtworkAccess(10L, normalUser)).thenReturn(false);
-        when(artworkService.hasArtworkAccess(20L, normalUser)).thenReturn(false);
-        when(artworkService.hasArtworkAccess(30L, normalUser)).thenReturn(false);
-
-        MockHttpServletRequest req = new MockHttpServletRequest();
-
-        // Trial #1 on artwork 10
-        VisualReferenceSpecVO single = specService.buildVisualReferenceSpec(10L, normalUser, "en-US", req);
-        assertEquals(1, single.getTrialRemaining());
-
-        // Style board putting artwork 10 first MUST still consume Trial #2
-        VisualReferenceSpecVO boardTrial = specService.buildStyleBoardSpec(
-                Arrays.asList(10L, 20L), "SaaS home", normalUser, "en-US", req);
-        assertTrue(Boolean.TRUE.equals(boardTrial.getIsFullAccess()));
-        assertTrue(Boolean.TRUE.equals(boardTrial.getUsedTrial()));
-        assertEquals(0, boardTrial.getTrialRemaining());
-
-        // Next style board with artwork 10 first MUST be preview-only (quota exhausted)
-        VisualReferenceSpecVO exhausted = specService.buildStyleBoardSpec(
-                Arrays.asList(10L, 30L), "Another page", normalUser, "en-US", req);
-        assertFalse(Boolean.TRUE.equals(exhausted.getIsFullAccess()));
-        assertEquals(0, exhausted.getTrialRemaining());
     }
 }

@@ -2,11 +2,7 @@ import ResourceHotSort from "@/components/ResourceHotSort";
 import { trackResource, useResourceView } from "@/lib/resource-analytics";
 import { usePromptUnlock } from "@/components/prompt/PromptUnlockProvider";
 import { subscribePromptAccess } from "@/lib/prompt-unlock";
-import {
-  fetchVisualReferenceSpec,
-  MAX_STYLE_BOARD_ITEMS,
-  useStyleBoard,
-} from "@/lib/style-board";
+import { fetchVisualReferenceSpec } from "@/lib/design-spec";
 import { useEffect, useRef, useState } from "react";
 import * as DialogPrimitive from "@radix-ui/react-dialog";
 import {
@@ -1628,8 +1624,6 @@ export function PromptDetailDialog({
   const [isCopied, setIsCopied] = useState(false);
   const [isDesignMdLoading, setIsDesignMdLoading] = useState(false);
   const [isDesignMdCopied, setIsDesignMdCopied] = useState(false);
-  const { hasItem: hasInStyleBoard, toggleItem: toggleStyleBoard } = useStyleBoard();
-  const inStyleBoard = detail.item.sourceType === "artwork" && hasInStyleBoard(detail.item.id);
   const [isFavorited, setIsFavorited] = useState(Boolean(detail.item.favorited));
   const [favoriteCount, setFavoriteCount] = useState(detail.item.favoriteCount ?? 0);
   const [isFavoriteLoading, setIsFavoriteLoading] = useState(false);
@@ -1756,30 +1750,6 @@ export function PromptDetailDialog({
     } finally {
       setIsDesignMdLoading(false);
     }
-  };
-
-  const handleToggleStyleBoard = () => {
-    if (detail.item.sourceType !== "artwork") {
-      return;
-    }
-    const result = toggleStyleBoard(detail.item);
-    if (result.limitReached) {
-      onMessage(
-        isEn
-          ? `Style Board supports up to ${MAX_STYLE_BOARD_ITEMS} visual references`
-          : `风格板最多可同时组合 ${MAX_STYLE_BOARD_ITEMS} 个视觉参考`,
-      );
-      return;
-    }
-    onMessage(
-      result.added
-        ? isEn
-          ? "Added to Style Board"
-          : "已加入底部多图风格板"
-        : isEn
-          ? "Removed from Style Board"
-          : "已移出风格板",
-    );
   };
 
   const handleCopy = async () => {
@@ -1979,52 +1949,29 @@ export function PromptDetailDialog({
             />
 
             {detail.item.sourceType === "artwork" ? (
-              <div className="mt-3 grid grid-cols-1 gap-2">
-                <button
-                  type="button"
-                  disabled={isDesignMdLoading}
-                  onClick={() => void handleCopyDesignMd()}
-                  className="inline-flex h-9 cursor-pointer items-center justify-center gap-2 rounded-[10px] border border-[var(--chat-border)] bg-[var(--chat-control-soft)] px-3.5 text-[13px] font-medium text-[var(--chat-ink)] transition-colors hover:border-[var(--chat-border-strong)] hover:bg-[var(--chat-control-hover)] disabled:opacity-60"
-                >
-                  {isDesignMdLoading ? (
-                    <LoaderCircle className="h-3.5 w-3.5 animate-spin" />
-                  ) : isDesignMdCopied ? (
-                    <Check className="h-3.5 w-3.5" />
-                  ) : (
-                    <FileText className="h-3.5 w-3.5" />
-                  )}
-                  <span>
-                    {isDesignMdCopied
-                      ? isEn
-                        ? "DESIGN.md Copied"
-                        : "已复制 DESIGN.md"
-                      : isEn
-                        ? "Copy DESIGN.md"
-                        : "复制 DESIGN.md 视觉规范"}
-                  </span>
-                </button>
-                <button
-                  type="button"
-                  onClick={handleToggleStyleBoard}
-                  className={cn(
-                    "inline-flex h-9 cursor-pointer items-center justify-center gap-2 rounded-[10px] border px-3.5 text-[13px] font-medium transition-colors",
-                    inStyleBoard
-                      ? "border-[var(--chat-ink)] bg-[var(--chat-ink)] text-[var(--chat-panel-bg)]"
-                      : "border-[var(--chat-border)] bg-transparent text-[var(--chat-muted)] hover:border-[var(--chat-border-strong)] hover:text-[var(--chat-ink)]",
-                  )}
-                >
-                  <Layers3 className="h-3.5 w-3.5" />
-                  <span>
-                    {inStyleBoard
-                      ? isEn
-                        ? "In Style Board"
-                        : "已加入风格板"
-                      : isEn
-                        ? "Add to Style Board"
-                        : "加入多图风格板"}
-                  </span>
-                </button>
-              </div>
+              <button
+                type="button"
+                disabled={isDesignMdLoading}
+                onClick={() => void handleCopyDesignMd()}
+                className="mt-3 inline-flex h-9 cursor-pointer items-center justify-center gap-2 rounded-[10px] border border-[var(--chat-border)] bg-[var(--chat-control-soft)] px-3.5 text-[13px] font-medium text-[var(--chat-ink)] transition-colors hover:border-[var(--chat-border-strong)] hover:bg-[var(--chat-control-hover)] disabled:opacity-60"
+              >
+                {isDesignMdLoading ? (
+                  <LoaderCircle className="h-3.5 w-3.5 animate-spin" />
+                ) : isDesignMdCopied ? (
+                  <Check className="h-3.5 w-3.5" />
+                ) : (
+                  <FileText className="h-3.5 w-3.5" />
+                )}
+                <span>
+                  {isDesignMdCopied
+                    ? isEn
+                      ? "DESIGN.md Copied"
+                      : "已复制 DESIGN.md"
+                    : isEn
+                      ? "Copy DESIGN.md"
+                      : "复制 DESIGN.md 视觉规范"}
+                </span>
+              </button>
             ) : null}
 
             {shouldShowSections ? (

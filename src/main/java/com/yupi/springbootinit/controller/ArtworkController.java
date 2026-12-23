@@ -17,7 +17,6 @@ import com.yupi.springbootinit.model.dto.artwork.ArtworkBatchMemberOnlyRequest;
 import com.yupi.springbootinit.model.dto.artwork.ArtworkFavoriteRequest;
 import com.yupi.springbootinit.model.dto.artwork.ArtworkQueryRequest;
 import com.yupi.springbootinit.model.dto.artwork.ArtworkUpdateRequest;
-import com.yupi.springbootinit.model.dto.artwork.StyleBoardExportRequest;
 import com.yupi.springbootinit.model.entity.Artwork;
 import com.yupi.springbootinit.model.entity.User;
 import com.yupi.springbootinit.model.vo.artwork.ArtworkListVO;
@@ -395,21 +394,6 @@ public class ArtworkController {
         }
         User loginUser = userService.getLoginUserPermitNull(request);
         return ResultUtils.success(visualReferenceSpecService.buildVisualReferenceSpec(id, loginUser, locale, request));
-    }
-
-    @PostMapping("/style-board/export")
-    @ApiOperation("合并导出多图风格板 DESIGN.md")
-    public BaseResponse<VisualReferenceSpecVO> exportStyleBoard(
-            @RequestBody StyleBoardExportRequest body,
-            HttpServletRequest request,
-            HttpServletResponse response) {
-        response.setHeader("Cache-Control", "private, no-store");
-        if (visualReferenceSpecService == null || body == null) {
-            throw new BusinessException(ErrorCode.PARAMS_ERROR, "Invalid style board request");
-        }
-        User loginUser = userService.getLoginUserPermitNull(request);
-        return ResultUtils.success(visualReferenceSpecService.buildStyleBoardSpec(
-                body.getArtworkIds(), body.getProjectGoal(), loginUser, body.getLocale(), request));
     }
 
 

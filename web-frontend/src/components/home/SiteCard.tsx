@@ -209,7 +209,7 @@ export function SiteCard({ site }: SiteCardProps) {
               onClick={handleFavoriteClick}
               disabled={isFavoriteLoading}
               className={cn(
-                "absolute right-2.5 top-2.5 z-10 inline-flex h-8 w-8 items-center justify-center rounded-[10px] border border-white/45 bg-white/88 text-[var(--hero-ink)] shadow-[0_8px_18px_rgba(17,17,17,0.12)] backdrop-blur-md transition-[transform,background-color,color,opacity] hover:-translate-y-[0.5px] hover:bg-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--hero-ink)]/15 disabled:cursor-not-allowed disabled:opacity-70",
+                "absolute right-2.5 top-2.5 z-10 inline-flex h-8 w-8 items-center justify-center rounded-[10px] border border-white/45 bg-white/88 text-[#111111] shadow-[0_8px_18px_rgba(17,17,17,0.12)] backdrop-blur-md transition-[transform,background-color,color,opacity] hover:-translate-y-[0.5px] hover:bg-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--hero-ink)]/15 disabled:cursor-not-allowed disabled:opacity-70",
                 isFavorited ? "text-amber-700" : "text-[#171717]",
               )}
               aria-label={isFavorited ? "Cancel favorite" : "Save favorite"}

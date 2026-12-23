@@ -26,7 +26,6 @@ const CodexResetMonitorPage = lazy(() => import("@/pages/CodexResetMonitorPage")
 const TopicHubPage = lazy(() => import("@/pages/TopicHubPage").then(module => ({ default: module.TopicHubPage })));
 const TrafficTagsPage = lazy(() => import("@/pages/TrafficTagsPage").then(module => ({ default: module.TrafficTagsPage })));
 const PlaygroundPage = lazy(() => import("@/pages/PlaygroundPage").then(module => ({ default: module.PlaygroundPage })));
-import { StyleBoardTray } from "@/components/prompt/StyleBoardTray";
 import { useRobotsMeta } from "@/hooks/useDocumentMeta";
 import { isValidTopicSlug } from "@/data/seoTopics";
 import { useTheme } from "@/lib/theme";
@@ -134,7 +133,6 @@ function App() {
       <Route path="/mcp/auth" element={<McpAuthPage />} />
       <Route path="*" element={<Navigate to="/" replace />} />
       </Routes></Suspense></RouteLoadBoundary>
-      <StyleBoardTray />
       </PromptUnlockProvider>
     </>
   );

@@ -137,8 +137,8 @@ export function VisualReferenceComparison() {
                   <Check className="mt-1 h-3.5 w-3.5 shrink-0 text-[var(--hero-ink)]" />
                   <span>
                     {isEn
-                      ? "1-click DESIGN.md + Style Board (combine up to 4 references) for Claude / Codex / Cursor"
-                      : "一键导出精炼 DESIGN.md，支持最多 4 张参考图拼成多图风格板直接喂给 AI"}
+                      ? "1-click Visual Reference + compact DESIGN.md ready for Claude / Codex / Cursor"
+                      : "一键复制高清视觉参考与精炼 DESIGN.md，直接喂给 Claude / Codex / Cursor 生成界面"}
                   </span>
                 </li>
                 <li className="flex items-start gap-2">

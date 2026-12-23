@@ -7,8 +7,9 @@
 .announcement-popup-copy h2 { margin-top: 8px; font-size: 20px; font-weight: 600; line-height: 1.5; overflow-wrap: anywhere; }
 .announcement-popup-copy p { margin-top: 12px; color: var(--hero-muted); font-size: 14px; line-height: 1.8; white-space: pre-line; overflow-wrap: anywhere; }
 .announcement-popup-copy > div { display: flex; align-items: center; gap: 10px; margin-top: 26px; }
-.announcement-popup-copy button { display: inline-flex; align-items: center; justify-content: center; min-height: 36px; padding: 7px 14px; border: 1px solid color-mix(in srgb, var(--hero-ink) 12%, transparent); border-radius: 7px; color: var(--hero-muted); font-size: 13px; }
-.announcement-popup-copy .announcement-popup-primary { gap: 6px; border-color: transparent; background: var(--hero-ink); color: var(--hero-bg); font-weight: 500; }
+.announcement-popup-copy button { display: inline-flex; align-items: center; justify-content: center; min-height: 36px; padding: 7px 14px; border: 1px solid color-mix(in srgb, var(--hero-ink) 14%, transparent); border-radius: 7px; background: transparent; color: var(--hero-ink); font-size: 13px; cursor: pointer; user-select: none; -webkit-user-select: none; }
+.announcement-popup-copy button.announcement-popup-primary { gap: 6px; border-color: transparent; background: var(--hero-ink); color: var(--hero-bg); font-weight: 500; }
+.announcement-popup-copy button.announcement-popup-primary:hover { opacity: 0.9; }
 .announcement-popup-close { position: absolute; top: 18px; right: 18px; display: flex; width: 28px; height: 28px; align-items: center; justify-content: center; border-radius: 7px; color: var(--hero-muted); }
 .announcement-popup-close:hover { background: color-mix(in srgb, var(--hero-ink) 6%, transparent); color: var(--hero-ink); }
 .announcement-popup button:focus-visible { outline: 2px solid var(--hero-muted); outline-offset: 3px; }
