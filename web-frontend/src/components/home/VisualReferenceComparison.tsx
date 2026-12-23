@@ -1,0 +1,156 @@
+import { Link } from "react-router-dom";
+import { ArrowRight, Check, X } from "lucide-react";
+import { usePreferredLocale } from "@/lib/locale";
+
+export function VisualReferenceComparison() {
+  const { locale } = usePreferredLocale();
+  const isEn = locale === "en-US";
+
+  return (
+    <section className="border-t border-[var(--hero-border)] px-4 py-12 sm:px-6 sm:py-16 lg:px-8">
+      <div className="mx-auto max-w-[1120px]">
+        <div className="max-w-[680px]">
+          <h2 className="text-[28px] font-semibold tracking-[-0.04em] sm:text-[38px]">
+            {isEn
+              ? "Models write code fast. Visual references define taste."
+              : "大模型写代码已经很快，真正拉开差距的是视觉参考"}
+          </h2>
+          <p className="mt-3 text-[14px] leading-7 text-[var(--hero-muted)]">
+            {isEn
+              ? "Feed Claude Code, Codex, or Cursor one curated visual reference plus a compact DESIGN.md — skip repetitive prompt tweaks and ship restrained interfaces on the first pass."
+              : "与其反复用文字描述“高级感”，不如直接给 Claude / Codex / Cursor 喂入 1 张高审美视觉参考图 + 精炼 DESIGN.md，一次出图就对齐配色、留白与交互质感。"}
+          </p>
+        </div>
+
+        <div className="mt-8 grid gap-5 lg:grid-cols-2">
+          {/* Before: Plain text prompt */}
+          <div className="flex flex-col justify-between rounded-[16px] border border-[var(--hero-border)] bg-[var(--hero-surface)] p-5 sm:p-6">
+            <div>
+              <div className="flex items-center justify-between border-b border-[var(--hero-border)] pb-3.5">
+                <span className="text-[13px] font-medium text-[var(--hero-muted)]">
+                  {isEn ? "Without Visual Reference" : "无视觉参考 · 纯文字硬写 Prompt"}
+                </span>
+                <span className="text-[12px] text-[var(--hero-muted)]">
+                  {isEn ? "Generic Output" : "常见 AI 模板感"}
+                </span>
+              </div>
+
+              <div className="mt-5 rounded-[12px] border border-dashed border-[var(--hero-border)] bg-[var(--hero-bg)] p-4">
+                <p className="font-mono text-[11.5px] text-[var(--hero-muted)]">
+                  {isEn
+                    ? 'Prompt: "Build a modern SaaS analytics dashboard with nice cards"'
+                    : 'Prompt：“帮我做一个好看的现代科技感 SaaS 数据面板”'}
+                </p>
+                <div className="mt-4 space-y-2.5 opacity-65">
+                  <div className="h-5 w-2/5 rounded bg-[var(--hero-border)]" />
+                  <div className="grid grid-cols-3 gap-2">
+                    <div className="h-14 rounded-lg border border-[var(--hero-border)] bg-[var(--hero-surface)]" />
+                    <div className="h-14 rounded-lg border border-[var(--hero-border)] bg-[var(--hero-surface)]" />
+                    <div className="h-14 rounded-lg border border-[var(--hero-border)] bg-[var(--hero-surface)]" />
+                  </div>
+                  <div className="h-10 rounded-lg border border-[var(--hero-border)] bg-[var(--hero-surface)]" />
+                </div>
+              </div>
+
+              <ul className="mt-5 space-y-2 text-[13px] leading-6 text-[var(--hero-muted)]">
+                <li className="flex items-start gap-2">
+                  <X className="mt-1 h-3.5 w-3.5 shrink-0 text-[var(--hero-muted)]" />
+                  <span>
+                    {isEn
+                      ? "Defaults to noisy gradients, heavy shadows, and uncalibrated spacing"
+                      : "模型默认套用俗套渐变、厚重阴影与松散间距，一眼模板味"}
+                  </span>
+                </li>
+                <li className="flex items-start gap-2">
+                  <X className="mt-1 h-3.5 w-3.5 shrink-0 text-[var(--hero-muted)]" />
+                  <span>
+                    {isEn
+                      ? "Takes 8–15 back-and-forth rounds to correct hierarchy and motion feel"
+                      : "需要反复 8–15 轮返工才能勉强改出干净的留白与交互手感"}
+                  </span>
+                </li>
+              </ul>
+            </div>
+          </div>
+
+          {/* After: OwnAI Visual Reference + DESIGN.md */}
+          <div className="flex flex-col justify-between rounded-[16px] border border-[var(--hero-ink)]/25 bg-[var(--hero-surface)] p-5 sm:p-6">
+            <div>
+              <div className="flex items-center justify-between border-b border-[var(--hero-border)] pb-3.5">
+                <span className="text-[13px] font-semibold text-[var(--hero-ink)]">
+                  {isEn ? "With OwnAI Visual Reference + DESIGN.md" : "使用 OwnAI 视觉参考 + DESIGN.md"}
+                </span>
+                <span className="font-mono text-[11.5px] text-[var(--hero-muted)]">
+                  {isEn ? "1-Shot Taste Anchor" : "一次锚定审美"}
+                </span>
+              </div>
+
+              <div className="mt-5 rounded-[12px] border border-[var(--hero-border)] bg-[var(--hero-bg)] p-4">
+                <div className="flex items-center justify-between text-[12px]">
+                  <span className="font-semibold tracking-[-0.02em] text-[var(--hero-ink)]">
+                    {isEn ? "Active Workspace Overview" : "工作台核心指标"}
+                  </span>
+                  <span className="font-mono text-[11px] tabular-nums text-[var(--hero-muted)]">
+                    1px hairline · -0.03em
+                  </span>
+                </div>
+                <div className="mt-3 grid grid-cols-3 gap-2.5">
+                  <div className="rounded-[9px] border border-[var(--hero-border)] bg-[var(--hero-surface)] p-2.5">
+                    <p className="text-[11px] text-[var(--hero-muted)]">{isEn ? "Refs" : "视觉参考"}</p>
+                    <p className="mt-1 font-mono text-[16px] font-semibold tabular-nums">940+</p>
+                  </div>
+                  <div className="rounded-[9px] border border-[var(--hero-border)] bg-[var(--hero-surface)] p-2.5">
+                    <p className="text-[11px] text-[var(--hero-muted)]">{isEn ? "Motion" : "交互动效"}</p>
+                    <p className="mt-1 font-mono text-[16px] font-semibold tabular-nums">60fps</p>
+                  </div>
+                  <div className="rounded-[9px] border border-[var(--hero-border)] bg-[var(--hero-surface)] p-2.5">
+                    <p className="text-[11px] text-[var(--hero-muted)]">{isEn ? "Free Trial" : "免费体验"}</p>
+                    <p className="mt-1 font-mono text-[16px] font-semibold tabular-nums">2x</p>
+                  </div>
+                </div>
+                <div className="mt-3 rounded-[8px] border border-[var(--hero-border)] bg-[var(--hero-surface)] px-3 py-2 font-mono text-[11px] text-[var(--hero-muted)]">
+                  surface: #131316 · border: 9% · ease: cubic-bezier(0.22, 1, 0.36, 1)
+                </div>
+              </div>
+
+              <ul className="mt-5 space-y-2 text-[13px] leading-6 text-[var(--hero-ink)]">
+                <li className="flex items-start gap-2">
+                  <Check className="mt-1 h-3.5 w-3.5 shrink-0 text-[var(--hero-ink)]" />
+                  <span>
+                    {isEn
+                      ? "1-click DESIGN.md + Style Board (combine up to 4 references) for Claude / Codex / Cursor"
+                      : "一键导出精炼 DESIGN.md，支持最多 4 张参考图拼成多图风格板直接喂给 AI"}
+                  </span>
+                </li>
+                <li className="flex items-start gap-2">
+                  <Check className="mt-1 h-3.5 w-3.5 shrink-0 text-[var(--hero-ink)]" />
+                  <span>
+                    {isEn
+                      ? "Built-in strict anti-pattern rules + 2 free full exports for every new account"
+                      : "内置严格反塑料感护栏，新注册账号立享 2 次免费完整规范导出体验"}
+                  </span>
+                </li>
+              </ul>
+            </div>
+
+            <div className="mt-6 flex flex-wrap items-center gap-2.5 border-t border-[var(--hero-border)] pt-4">
+              <Link
+                to="/frontend-prompts"
+                className="inline-flex h-9 items-center gap-1.5 rounded-[9px] bg-[var(--hero-ink)] px-3.5 text-[12.5px] font-medium text-[var(--hero-bg)] transition-opacity hover:opacity-90"
+              >
+                <span>{isEn ? "Explore Visual References" : "探索视觉参考库"}</span>
+                <ArrowRight className="h-3.5 w-3.5" />
+              </Link>
+              <Link
+                to="/playground"
+                className="inline-flex h-9 items-center gap-1.5 rounded-[9px] border border-[var(--hero-border)] bg-[var(--hero-bg)] px-3.5 text-[12.5px] font-medium text-[var(--hero-ink)] transition-colors hover:border-[var(--hero-ink)]/35"
+              >
+                <span>{isEn ? "Try Live Playground" : "免登录体验调参台"}</span>
+              </Link>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+  );
+}

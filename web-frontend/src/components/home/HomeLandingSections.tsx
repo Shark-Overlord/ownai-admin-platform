@@ -21,6 +21,7 @@ import {
 } from "@/pages/FrontendPromptLibraryPage";
 import type { SiteItem } from "@/lib/types";
 import { HomeMcpSection } from "@/components/home/HomeMcpSection";
+import { VisualReferenceComparison } from "@/components/home/VisualReferenceComparison";
 
 function SmartNavLink({
   href,
@@ -553,6 +554,8 @@ export function HomeLandingSections({ content }: { content: HomeContentVO }) {
   return (
     <>
       <HomePromptShowcaseSection />
+
+      <VisualReferenceComparison />
 
       <section className="border-y border-[var(--hero-border)] px-4 py-12 sm:px-6 sm:py-14 lg:px-8 lg:py-16">
         <div className="mx-auto max-w-[1120px]">

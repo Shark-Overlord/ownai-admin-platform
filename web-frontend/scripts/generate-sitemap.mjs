@@ -83,6 +83,7 @@ try {
   const urls = [
     `${siteUrl}/`,
     `${siteUrl}/frontend-prompts`,
+    `${siteUrl}/playground`,
     `${siteUrl}/topics`,
     ...topicSlugs.map((slug) => `${siteUrl}/topics/${slug}`),
     `${siteUrl}/ownai-design`,

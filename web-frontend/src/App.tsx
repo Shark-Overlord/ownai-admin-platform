@@ -25,6 +25,8 @@ const McpAuthPage = lazy(() => import("@/pages/McpAuthPage").then(module => ({ d
 const CodexResetMonitorPage = lazy(() => import("@/pages/CodexResetMonitorPage").then(module => ({ default: module.CodexResetMonitorPage })));
 const TopicHubPage = lazy(() => import("@/pages/TopicHubPage").then(module => ({ default: module.TopicHubPage })));
 const TrafficTagsPage = lazy(() => import("@/pages/TrafficTagsPage").then(module => ({ default: module.TrafficTagsPage })));
+const PlaygroundPage = lazy(() => import("@/pages/PlaygroundPage").then(module => ({ default: module.PlaygroundPage })));
+import { StyleBoardTray } from "@/components/prompt/StyleBoardTray";
 import { useRobotsMeta } from "@/hooks/useDocumentMeta";
 import { isValidTopicSlug } from "@/data/seoTopics";
 import { useTheme } from "@/lib/theme";
@@ -43,6 +45,7 @@ function RouteRobotsPolicy() {
     location.pathname === "/traffic-tags" ||
     location.pathname === "/tutorials" ||
     location.pathname === "/frontend-prompts" ||
+    location.pathname === "/playground" ||
     isIndexableTopic ||
     location.pathname === "/video-backgrounds" ||
     location.pathname === "/pricing" ||
@@ -75,6 +78,7 @@ function App() {
       <Route path="/ownai-design" element={<OwnAIDesignPage />} />
       <Route path="/codex-reset" element={<CodexResetMonitorPage />} />
       <Route path="/traffic-tags" element={<TrafficTagsPage />} />
+      <Route path="/playground" element={<PlaygroundPage />} />
       <Route path="/image-studio" element={<Navigate to="/image-studio-2" replace />} />
       <Route
         path="/image-studio-2"
@@ -130,6 +134,7 @@ function App() {
       <Route path="/mcp/auth" element={<McpAuthPage />} />
       <Route path="*" element={<Navigate to="/" replace />} />
       </Routes></Suspense></RouteLoadBoundary>
+      <StyleBoardTray />
       </PromptUnlockProvider>
     </>
   );
