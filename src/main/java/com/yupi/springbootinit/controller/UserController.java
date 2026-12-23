@@ -37,8 +37,10 @@ import com.yupi.springbootinit.model.vo.user.OAuthClientConfigVO;
 import com.yupi.springbootinit.service.AuthCodeService;
 import com.yupi.springbootinit.service.OAuthLoginService;
 import com.yupi.springbootinit.service.PointService;
+import com.yupi.springbootinit.service.UserAttributionService;
 import com.yupi.springbootinit.service.UserService;
 import com.yupi.springbootinit.utils.NetUtils;
+import org.springframework.beans.factory.annotation.Autowired;
 import io.swagger.annotations.Api;
 import io.swagger.annotations.ApiOperation;
 import java.util.HashMap;
@@ -86,15 +88,25 @@ public class UserController {
     @Resource
     private WxOpenConfig wxOpenConfig;
 
+    @Autowired(required = false)
+    private UserAttributionService userAttributionService;
+
     @Value("${auth.login-captcha-required:true}")
     private boolean loginCaptchaRequired;
+
+    private void recordAttribution(Long userId, String channel, HttpServletRequest request) {
+        if (userAttributionService != null && userId != null) {
+            userAttributionService.recordFirstTouch(userId, channel, request);
+        }
+    }
 
     /**
      * 用户注册 User register
      */
     @PostMapping("/register")
     @ApiOperation("用户注册 User register")
-    public BaseResponse<Long> userRegister(@RequestBody UserRegisterRequest userRegisterRequest) {
+    public BaseResponse<Long> userRegister(@RequestBody UserRegisterRequest userRegisterRequest,
+            HttpServletRequest request) {
         if (userRegisterRequest == null) {
             throw new BusinessException(ErrorCode.PARAMS_ERROR);
         }
@@ -105,6 +117,7 @@ public class UserController {
             throw new BusinessException(ErrorCode.PARAMS_ERROR);
         }
         long result = userService.userRegister(userAccount, userPassword, checkPassword);
+        recordAttribution(result, "account", request);
         return ResultUtils.success(result);
     }
 
@@ -130,7 +143,8 @@ public class UserController {
 
     @PostMapping("/register/email")
     @ApiOperation("Register by email")
-    public BaseResponse<Long> userRegisterByEmail(@RequestBody EmailRegisterRequest emailRegisterRequest) {
+    public BaseResponse<Long> userRegisterByEmail(@RequestBody EmailRegisterRequest emailRegisterRequest,
+            HttpServletRequest request) {
         if (emailRegisterRequest == null) {
             throw new BusinessException(ErrorCode.PARAMS_ERROR);
         }
@@ -144,13 +158,15 @@ public class UserController {
         authCodeService.validateEmailRegisterCode(userEmail, emailCode);
         long result = userService.userRegisterByEmail(userEmail, userPassword, checkPassword);
         authCodeService.invalidateEmailRegisterCode(userEmail);
+        recordAttribution(result, "email_password", request);
         return ResultUtils.success(result);
     }
 
     @PostMapping("/register/email/auto-login")
     @ApiOperation("Register by email and return login session")
     public BaseResponse<LoginUserVO> userRegisterAndLoginByEmail(
-            @RequestBody EmailRegisterRequest emailRegisterRequest) {
+            @RequestBody EmailRegisterRequest emailRegisterRequest,
+            HttpServletRequest request) {
         if (emailRegisterRequest == null) {
             throw new BusinessException(ErrorCode.PARAMS_ERROR);
         }
@@ -164,6 +180,7 @@ public class UserController {
         authCodeService.validateEmailRegisterCode(userEmail, emailCode);
         LoginUserVO result = userService.userRegisterAndLoginByEmail(userEmail, userPassword, checkPassword);
         authCodeService.invalidateEmailRegisterCode(userEmail);
+        recordAttribution(result == null ? null : result.getId(), "email_password", request);
         return ResultUtils.success(result);
     }
 
@@ -188,7 +205,8 @@ public class UserController {
 
     @PostMapping("/login/email")
     @ApiOperation("Login or auto-register with email verification code")
-    public BaseResponse<LoginUserVO> userLoginByEmailCode(@RequestBody EmailCodeLoginRequest loginRequest) {
+    public BaseResponse<LoginUserVO> userLoginByEmailCode(@RequestBody EmailCodeLoginRequest loginRequest,
+            HttpServletRequest request) {
         if (loginRequest == null) {
             throw new BusinessException(ErrorCode.PARAMS_ERROR);
         }
@@ -200,26 +218,33 @@ public class UserController {
         authCodeService.validateEmailRegisterCode(userEmail, emailCode);
         LoginUserVO result = userService.userLoginOrRegisterByEmail(userEmail);
         authCodeService.invalidateEmailRegisterCode(userEmail);
+        recordAttribution(result == null ? null : result.getId(), "email_code", request);
         return ResultUtils.success(result);
     }
 
     @PostMapping("/login/google")
     @ApiOperation("Login or register with Google ID token")
-    public BaseResponse<LoginUserVO> userLoginByGoogle(@RequestBody GoogleLoginRequest googleLoginRequest) {
+    public BaseResponse<LoginUserVO> userLoginByGoogle(@RequestBody GoogleLoginRequest googleLoginRequest,
+            HttpServletRequest request) {
         if (googleLoginRequest == null || StringUtils.isBlank(googleLoginRequest.getIdToken())) {
             throw new BusinessException(ErrorCode.PARAMS_ERROR, "Missing Google ID token");
         }
-        return ResultUtils.success(oauthLoginService.loginWithGoogle(googleLoginRequest.getIdToken()));
+        LoginUserVO result = oauthLoginService.loginWithGoogle(googleLoginRequest.getIdToken());
+        recordAttribution(result == null ? null : result.getId(), "google", request);
+        return ResultUtils.success(result);
     }
 
     @PostMapping("/login/github")
     @ApiOperation("Login or register with GitHub authorization code")
-    public BaseResponse<LoginUserVO> userLoginByGithub(@RequestBody GithubLoginRequest githubLoginRequest) {
+    public BaseResponse<LoginUserVO> userLoginByGithub(@RequestBody GithubLoginRequest githubLoginRequest,
+            HttpServletRequest request) {
         if (githubLoginRequest == null || StringUtils.isBlank(githubLoginRequest.getCode())) {
             throw new BusinessException(ErrorCode.PARAMS_ERROR, "Missing GitHub authorization code");
         }
-        return ResultUtils.success(
-                oauthLoginService.loginWithGithub(githubLoginRequest.getCode(), githubLoginRequest.getRedirectUri()));
+        LoginUserVO result = oauthLoginService.loginWithGithub(
+                githubLoginRequest.getCode(), githubLoginRequest.getRedirectUri());
+        recordAttribution(result == null ? null : result.getId(), "github", request);
+        return ResultUtils.success(result);
     }
 
     @PostMapping("/login")

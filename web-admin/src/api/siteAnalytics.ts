@@ -62,6 +62,32 @@ export interface TutorialPostMetric {
   chapterTitle?: string;
 }
 
+export interface FunnelBreakdownMetric {
+  name: string;
+  visitors: number;
+  registrations: number;
+  payingUsers: number;
+  paidOrders: number;
+  paidRevenueCny: number;
+  paidRevenueUsd: number;
+  registerRate: number;
+  paymentRate: number;
+}
+
+export interface ConversionFunnel {
+  visitors: number;
+  registrations: number;
+  payingUsers: number;
+  paidOrders: number;
+  paidRevenueCny: number;
+  paidRevenueUsd: number;
+  registerRate: number;
+  paymentRateFromRegister: number;
+  byCountry: FunnelBreakdownMetric[];
+  byLandingPath: FunnelBreakdownMetric[];
+  bySource: FunnelBreakdownMetric[];
+}
+
 export interface SiteAnalyticsOverview {
   startDate: string;
   endDate: string;
@@ -78,6 +104,7 @@ export interface SiteAnalyticsOverview {
   tutorialContentSummary: TutorialContentSummary;
   tutorialBooks: TutorialBookMetric[];
   tutorialPosts: TutorialPostMetric[];
+  conversionFunnel?: ConversionFunnel;
 }
 
 export async function getSiteAnalyticsOverview(params: { startDate: string; endDate: string }) {

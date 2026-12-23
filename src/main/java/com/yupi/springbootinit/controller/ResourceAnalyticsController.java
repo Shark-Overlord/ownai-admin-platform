@@ -9,6 +9,7 @@ import com.yupi.springbootinit.utils.AnalyticsBotDetector;
 import java.time.LocalDate;
 import java.util.*;
 import jakarta.servlet.http.HttpServletRequest;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.web.bind.annotation.*;
 
@@ -17,6 +18,8 @@ import org.springframework.web.bind.annotation.*;
 public class ResourceAnalyticsController {
     private final ResourceAnalyticsService analytics;
     private final UserService users;
+    @Autowired(required = false)
+    private MemberDeliveryAuditService deliveryAuditService;
     public ResourceAnalyticsController(ResourceAnalyticsService analytics,UserService users) {this.analytics=analytics;this.users=users;}
     @PostMapping("/track")
     public BaseResponse<Boolean> track(@RequestBody ResourceTrackRequest body,HttpServletRequest request) {
@@ -61,4 +64,21 @@ public class ResourceAnalyticsController {
     }
     @GetMapping("/admin/download-permission/audit") @AuthCheck(mustRole=UserConstant.ADMIN_ROLE)
     public BaseResponse<List<Map<String,Object>>> audit(@RequestParam long userId) {return ResultUtils.success(analytics.audit(userId));}
+
+    @GetMapping("/admin/delivery-audit") @AuthCheck(mustRole=UserConstant.ADMIN_ROLE)
+    public BaseResponse<Map<String,Object>> deliveryAudit(
+            @RequestParam(required=false) @DateTimeFormat(iso=DateTimeFormat.ISO.DATE) LocalDate startDate,
+            @RequestParam(required=false) @DateTimeFormat(iso=DateTimeFormat.ISO.DATE) LocalDate endDate,
+            @RequestParam(required=false) Long userId,
+            @RequestParam(required=false) Long artworkId,
+            @RequestParam(required=false) String channel,
+            @RequestParam(required=false) Integer blocked,
+            @RequestParam(defaultValue="1") int page,
+            @RequestParam(defaultValue="20") int pageSize) {
+        if (deliveryAuditService == null) {
+            return ResultUtils.success(Collections.emptyMap());
+        }
+        return ResultUtils.success(deliveryAuditService.queryDeliveryAudit(
+                startDate, endDate, userId, artworkId, channel, blocked, page, pageSize));
+    }
 }
