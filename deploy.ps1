@@ -1,4 +1,4 @@
-<#
+﻿<#
 .SYNOPSIS
   OwnAI 部署脚本 - 按模块备份并部署到生产服务器
 
@@ -48,9 +48,19 @@ function Invoke-RemoteBash {
 
 # 自动探测并设置 JAVA_HOME
 if (-not $env:JAVA_HOME -or -not (Test-Path "$env:JAVA_HOME\bin\java.exe")) {
-    if (Test-Path "C:\Program Files\Java\jdk-17\bin\java.exe") {
-        $env:JAVA_HOME = "C:\Program Files\Java\jdk-17"
-        $env:PATH = "$env:JAVA_HOME\bin;$env:PATH"
+    $jdkCandidates = @(
+        "C:\Users\xue\.jdks\ms-21.0.7",
+        "C:\Program Files\Java\jdk-17"
+    )
+    if (Test-Path "$env:USERPROFILE\.jdks") {
+        $jdkCandidates += (Get-ChildItem "$env:USERPROFILE\.jdks" -Directory -ErrorAction SilentlyContinue | Select-Object -ExpandProperty FullName)
+    }
+    foreach ($candidate in $jdkCandidates) {
+        if ($candidate -and (Test-Path "$candidate\bin\java.exe")) {
+            $env:JAVA_HOME = $candidate
+            $env:PATH = "$env:JAVA_HOME\bin;$env:PATH"
+            break
+        }
     }
 }
 
@@ -150,9 +160,27 @@ if ($Admin) {
         scp $tarPath "${SSH_ALIAS}:/tmp/admin_dist.tar.gz"
         $deployAdminScript = @"
 set -euo pipefail
+rm -rf /tmp/admin_unpack
 mkdir -p /tmp/admin_unpack
 tar -xzf /tmp/admin_dist.tar.gz -C /tmp/admin_unpack
+if [ -d /tmp/admin_unpack/assets ]; then
+  mkdir -p '$ADMIN_PATH/assets'
+  cp -rf /tmp/admin_unpack/assets/* '$ADMIN_PATH/assets/' 2>/dev/null || true
+fi
+if [ -f /tmp/admin_unpack/index.html ]; then
+  cp -f /tmp/admin_unpack/index.html '$ADMIN_PATH/index.html.next'
+  chmod 644 '$ADMIN_PATH/index.html.next'
+  mv '$ADMIN_PATH/index.html.next' '$ADMIN_PATH/index.html'
+fi
 cp -rf /tmp/admin_unpack/* '$ADMIN_PATH/' 2>/dev/null || true
+if [ -d /tmp/admin_unpack/assets ] && [ -d '$ADMIN_PATH/assets' ]; then
+  find '$ADMIN_PATH/assets' -maxdepth 1 -type f | while IFS= read -r f; do
+    base=`$(basename "`$f")
+    if [ ! -e "/tmp/admin_unpack/assets/`$base" ]; then
+      rm -f "`$f"
+    fi
+  done
+fi
 find '$ADMIN_PATH' -type d -exec chmod 755 {} + 2>/dev/null || true
 find '$ADMIN_PATH' -type f -exec chmod 644 {} + 2>/dev/null || true
 rm -rf /tmp/admin_unpack /tmp/admin_dist.tar.gz
@@ -172,15 +200,27 @@ if ($Frontend) {
         scp $tarPath "${SSH_ALIAS}:/tmp/frontend_dist.tar.gz"
         $deployFrontendScript = @"
 set -euo pipefail
+rm -rf /tmp/frontend_unpack
 mkdir -p /tmp/frontend_unpack
 tar -xzf /tmp/frontend_dist.tar.gz -C /tmp/frontend_unpack
-cp -rf /tmp/frontend_unpack/assets '$FRONTEND_PATH/' 2>/dev/null || true
+if [ -d /tmp/frontend_unpack/assets ]; then
+  mkdir -p '$FRONTEND_PATH/assets'
+  cp -rf /tmp/frontend_unpack/assets/* '$FRONTEND_PATH/assets/' 2>/dev/null || true
+fi
 if [ -f /tmp/frontend_unpack/index.html ]; then
   cp -f /tmp/frontend_unpack/index.html '$FRONTEND_PATH/index.html.next'
   chmod 644 '$FRONTEND_PATH/index.html.next'
   mv '$FRONTEND_PATH/index.html.next' '$FRONTEND_PATH/index.html'
 fi
 cp -rf /tmp/frontend_unpack/* '$FRONTEND_PATH/' 2>/dev/null || true
+if [ -d /tmp/frontend_unpack/assets ] && [ -d '$FRONTEND_PATH/assets' ]; then
+  find '$FRONTEND_PATH/assets' -maxdepth 1 -type f | while IFS= read -r f; do
+    base=`$(basename "`$f")
+    if [ ! -e "/tmp/frontend_unpack/assets/`$base" ]; then
+      rm -f "`$f"
+    fi
+  done
+fi
 find '$FRONTEND_PATH' -type d -exec chmod 755 {} + 2>/dev/null || true
 find '$FRONTEND_PATH' -type f -exec chmod 644 {} + 2>/dev/null || true
 rm -rf /tmp/frontend_unpack /tmp/frontend_dist.tar.gz

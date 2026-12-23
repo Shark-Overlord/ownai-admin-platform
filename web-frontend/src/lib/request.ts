@@ -1,6 +1,38 @@
 import type { BaseResponse } from "@/lib/types";
 import { getPersistedAuthToken } from "@/lib/auth-session";
 
+const FIRST_TOUCH_STORAGE_KEY = "ownai-analytics-first-touch";
+const VISITOR_ID_STORAGE_KEY = "ownai-analytics-visitor-id";
+
+function buildAttributionHeaders(path: string): Record<string, string> {
+  if (typeof window === "undefined" || !/^\/user\/(register|login)/.test(path)) {
+    return {};
+  }
+  const headers: Record<string, string> = {};
+  try {
+    const visitorId = localStorage.getItem(VISITOR_ID_STORAGE_KEY)?.trim();
+    if (visitorId) headers["X-Ownai-Visitor-Id"] = visitorId;
+    const raw = localStorage.getItem(FIRST_TOUCH_STORAGE_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw) as {
+        landingPath?: string;
+        referrer?: string;
+        utmSource?: string;
+        utmMedium?: string;
+        utmCampaign?: string;
+      };
+      if (parsed.landingPath) headers["X-Ownai-Landing-Path"] = encodeURIComponent(parsed.landingPath);
+      if (parsed.referrer) headers["X-Ownai-Referrer"] = encodeURIComponent(parsed.referrer);
+      if (parsed.utmSource) headers["X-Ownai-Utm-Source"] = encodeURIComponent(parsed.utmSource);
+      if (parsed.utmMedium) headers["X-Ownai-Utm-Medium"] = encodeURIComponent(parsed.utmMedium);
+      if (parsed.utmCampaign) headers["X-Ownai-Utm-Campaign"] = encodeURIComponent(parsed.utmCampaign);
+    }
+  } catch {
+    // Never interrupt auth requests.
+  }
+  return headers;
+}
+
 const API_BASE_URL =
   import.meta.env.VITE_API_BASE_URL ?? "/api";
 
@@ -275,6 +307,7 @@ export async function postJson<T>(
     credentials: REQUEST_CREDENTIALS,
     headers: {
       ...buildAuthHeaders(options),
+      ...buildAttributionHeaders(path),
       "Content-Type": "application/json",
     },
     body: JSON.stringify(body),

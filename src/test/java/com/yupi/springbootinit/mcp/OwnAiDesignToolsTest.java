@@ -213,4 +213,22 @@ class OwnAiDesignToolsTest {
         assertFalse(freePrompts.isEmpty());
         assertFalse(freePrompts.get(0).promptContent().contains("🔒"));
     }
+
+    @Test
+    void get_visual_reference_spec_supportsEnglishMetadataAndReturnsCompactDesignMd() {
+        sampleArtwork.setTitleEn("Minimal Monochrome Chat App");
+        sampleArtwork.setSummaryEn("Clean iOS chat interface with subtle hairline borders");
+        sampleArtwork.setCoverUrl("https://cdn.ownai.icu/claude-ios.png");
+        sampleArtwork.setVideoUrl("https://cdn.ownai.icu/claude-ios.mp4");
+
+        OwnAiDesignTools.VisualReferenceMcpResult result = tools.get_visual_reference_spec(
+                "minimalist dark", "chat", "app", "Monochrome Chat", "en-US");
+        assertNotNull(result);
+        assertEquals("2083", result.artworkId());
+        assertEquals("Minimal Monochrome Chat App", result.titleEn());
+        assertEquals("https://cdn.ownai.icu/claude-ios.png", result.coverUrl());
+        assertEquals("https://cdn.ownai.icu/claude-ios.mp4", result.videoUrl());
+        assertNotNull(result.designMd());
+        assertTrue(result.isFullAccess());
+    }
 }

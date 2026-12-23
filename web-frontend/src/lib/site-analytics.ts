@@ -2,6 +2,7 @@ import { postJson } from "@/lib/request";
 
 const VISITOR_ID_STORAGE_KEY = "ownai-analytics-visitor-id";
 const ATTRIBUTION_STORAGE_KEY = "ownai-analytics-attribution";
+const FIRST_TOUCH_STORAGE_KEY = "ownai-analytics-first-touch";
 const VISITOR_ID_PATTERN = /^[A-Za-z0-9_-]{16,128}$/;
 const BOT_USER_AGENT_PATTERN =
   /bot|spider|crawler|slurp|headless|phantomjs|puppeteer|playwright|selenium|curl\/|wget\/|python-requests|python-urllib|go-http-client|apache-httpclient|okhttp|scrapy|lighthouse|pagespeed|gtmetrix|facebookexternalhit|embedly|quora link preview|outbrain|pinterest|slackbot|vkshare|w3c_validator|whatsapp|telegrambot|discordbot|applebot|bingpreview|mediapartners-google|adsbot-google|apis-google|google-extended|gptbot|oai-searchbot|chatgpt-user|claudebot|claude-searchbot|perplexitybot|bytespider|petalbot|semrush|ahrefs|mj12bot|dotbot|seranking|censys|zgrab|masscan|nmap/i;
@@ -12,6 +13,10 @@ interface Attribution {
   utmSource?: string;
   utmMedium?: string;
   utmCampaign?: string;
+}
+
+export interface FirstTouchAttribution extends Attribution {
+  landingPath?: string;
 }
 
 const HAD_PERSISTED_VISITOR_ID = (() => {
@@ -120,7 +125,52 @@ function getAttribution(): Attribution {
     utmCampaign: readParam("utm_campaign"),
   };
   sessionStorage.setItem(ATTRIBUTION_STORAGE_KEY, JSON.stringify(attribution));
+  captureFirstTouch(attribution);
   return attribution;
+}
+
+function captureFirstTouch(attribution: Attribution, explicitPath?: string): FirstTouchAttribution {
+  try {
+    const existingRaw = localStorage.getItem(FIRST_TOUCH_STORAGE_KEY);
+    if (existingRaw) {
+      return JSON.parse(existingRaw) as FirstTouchAttribution;
+    }
+    const landingPath =
+      explicitPath ||
+      `${window.location.pathname || "/"}${window.location.hash && !window.location.hash.startsWith("#?") ? window.location.hash.split("?")[0] : ""}`;
+    const firstTouch: FirstTouchAttribution = {
+      landingPath: landingPath || "/",
+      referrer: attribution.referrer,
+      utmSource: attribution.utmSource,
+      utmMedium: attribution.utmMedium,
+      utmCampaign: attribution.utmCampaign,
+    };
+    localStorage.setItem(FIRST_TOUCH_STORAGE_KEY, JSON.stringify(firstTouch));
+    return firstTouch;
+  } catch {
+    return { landingPath: explicitPath || "/", ...attribution };
+  }
+}
+
+export function getFirstTouchAttributionHeaders(): Record<string, string> {
+  if (typeof window === "undefined") {
+    return {};
+  }
+  try {
+    const attribution = getAttribution();
+    const firstTouch = captureFirstTouch(attribution);
+    const headers: Record<string, string> = {};
+    const visitorId = getOrCreateVisitorId();
+    if (visitorId) headers["X-Ownai-Visitor-Id"] = visitorId;
+    if (firstTouch.landingPath) headers["X-Ownai-Landing-Path"] = encodeURIComponent(firstTouch.landingPath);
+    if (firstTouch.referrer) headers["X-Ownai-Referrer"] = encodeURIComponent(firstTouch.referrer);
+    if (firstTouch.utmSource) headers["X-Ownai-Utm-Source"] = encodeURIComponent(firstTouch.utmSource);
+    if (firstTouch.utmMedium) headers["X-Ownai-Utm-Medium"] = encodeURIComponent(firstTouch.utmMedium);
+    if (firstTouch.utmCampaign) headers["X-Ownai-Utm-Campaign"] = encodeURIComponent(firstTouch.utmCampaign);
+    return headers;
+  } catch {
+    return {};
+  }
 }
 
 export async function waitForAnalyticsEligibility(targetPath?: string): Promise<boolean> {

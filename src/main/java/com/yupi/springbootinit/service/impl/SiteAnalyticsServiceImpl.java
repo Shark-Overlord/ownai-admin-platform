@@ -177,6 +177,7 @@ public class SiteAnalyticsServiceImpl implements SiteAnalyticsService {
         overview.setTutorialContentSummary(queryTutorialContentSummary());
         overview.setTutorialBooks(queryTutorialBookMetrics());
         overview.setTutorialPosts(queryTutorialPostMetrics());
+        overview.setConversionFunnel(queryConversionFunnel(startDate, endDate, overview));
         return overview;
     }
 
@@ -466,6 +467,139 @@ public class SiteAnalyticsServiceImpl implements SiteAnalyticsService {
     private Long nullableLong(java.sql.ResultSet row, String columnName) throws java.sql.SQLException {
         long value = row.getLong(columnName);
         return row.wasNull() ? null : value;
+    }
+
+    private SiteAnalyticsOverviewVO.ConversionFunnel queryConversionFunnel(LocalDate startDate,
+            LocalDate endDate, SiteAnalyticsOverviewVO overview) {
+        SiteAnalyticsOverviewVO.ConversionFunnel funnel = new SiteAnalyticsOverviewVO.ConversionFunnel();
+        long visitors = overview.getSummary() == null || overview.getSummary().getUv() == null
+                ? 0L : overview.getSummary().getUv();
+        funnel.setVisitors(visitors);
+        Timestamp startTs = startOfDay(startDate);
+        Timestamp endTs = startOfDay(endDate.plusDays(1));
+
+        try {
+            Long registrations = jdbcTemplate.queryForObject(
+                    "SELECT COUNT(1) FROM user WHERE isDelete = 0 AND createTime >= ? AND createTime < ?",
+                    Long.class, startTs, endTs);
+            long regCount = registrations == null ? 0L : registrations;
+            funnel.setRegistrations(regCount);
+            funnel.setRegisterRate(visitors == 0 ? 0D : round(regCount * 100D / visitors));
+
+            jdbcTemplate.query(
+                    "SELECT COUNT(DISTINCT userId) AS payingUsers, COUNT(1) AS paidOrders, "
+                            + "COALESCE(SUM(CASE WHEN UPPER(COALESCE(currency, 'CNY')) = 'USD' THEN 0 ELSE COALESCE(orderAmount, 0) END), 0) AS revCny, "
+                            + "COALESCE(SUM(CASE WHEN UPPER(COALESCE(currency, 'CNY')) = 'USD' THEN COALESCE(orderAmount, 0) ELSE 0 END), 0) AS revUsd "
+                            + "FROM member_order WHERE orderStatus = 'completed' "
+                            + "AND COALESCE(payTime, createTime) >= ? AND COALESCE(payTime, createTime) < ?",
+                    (RowCallbackHandler) row -> {
+                        long payUsers = row.getLong("payingUsers");
+                        funnel.setPayingUsers(payUsers);
+                        funnel.setPaidOrders(row.getLong("paidOrders"));
+                        funnel.setPaidRevenueCny(round2(row.getDouble("revCny")));
+                        funnel.setPaidRevenueUsd(round2(row.getDouble("revUsd")));
+                        funnel.setPaymentRateFromRegister(regCount == 0 ? 0D : round(payUsers * 100D / regCount));
+                    },
+                    startTs, endTs);
+
+            funnel.setByCountry(queryFunnelBreakdown("countryName", overview.getCountryDistribution(), startTs, endTs, 20));
+            funnel.setByLandingPath(queryFunnelBreakdown("landingPath", overview.getTopPages(), startTs, endTs, 20));
+            funnel.setBySource(queryFunnelBreakdown("sourceName", overview.getTopSources(), startTs, endTs, 20));
+        } catch (Exception ignored) {
+            // Gracefully return visitor-only funnel if attribution/user/order tables are absent in minimal test DBs.
+        }
+        return funnel;
+    }
+
+    private List<SiteAnalyticsOverviewVO.FunnelBreakdownMetric> queryFunnelBreakdown(
+            String attrColumn, List<SiteAnalyticsOverviewVO.DimensionMetric> trafficDims,
+            Timestamp startTs, Timestamp endTs, int limit) {
+        Map<String, SiteAnalyticsOverviewVO.FunnelBreakdownMetric> map = new LinkedHashMap<>();
+        if (trafficDims != null) {
+            for (SiteAnalyticsOverviewVO.DimensionMetric dim : trafficDims) {
+                String key = normalizeFunnelKey(attrColumn, dim.getName());
+                SiteAnalyticsOverviewVO.FunnelBreakdownMetric item = map.computeIfAbsent(key, k -> {
+                    SiteAnalyticsOverviewVO.FunnelBreakdownMetric m = new SiteAnalyticsOverviewVO.FunnelBreakdownMetric();
+                    m.setName(k);
+                    return m;
+                });
+                item.setVisitors(item.getVisitors() + (dim.getUv() == null ? 0L : dim.getUv()));
+            }
+        }
+
+        String colExpr = "COALESCE(NULLIF(ua." + attrColumn + ", ''), "
+                + ("countryName".equals(attrColumn) ? "'未知'" : "landingPath".equals(attrColumn) ? "'/'" : "'direct'")
+                + ")";
+
+        jdbcTemplate.query(
+                "SELECT " + colExpr + " AS dimVal, COUNT(DISTINCT ua.userId) AS regs "
+                        + "FROM user_attribution ua "
+                        + "JOIN user u ON u.id = ua.userId AND u.isDelete = 0 "
+                        + "WHERE u.createTime >= ? AND u.createTime < ? "
+                        + "GROUP BY " + colExpr,
+                (RowCallbackHandler) row -> {
+                    String key = normalizeFunnelKey(attrColumn, row.getString("dimVal"));
+                    SiteAnalyticsOverviewVO.FunnelBreakdownMetric item = map.computeIfAbsent(key, k -> {
+                        SiteAnalyticsOverviewVO.FunnelBreakdownMetric m = new SiteAnalyticsOverviewVO.FunnelBreakdownMetric();
+                        m.setName(k);
+                        return m;
+                    });
+                    item.setRegistrations(item.getRegistrations() + row.getLong("regs"));
+                },
+                startTs, endTs);
+
+        jdbcTemplate.query(
+                "SELECT " + colExpr + " AS dimVal, COUNT(DISTINCT mo.userId) AS payUsers, COUNT(1) AS orders, "
+                        + "COALESCE(SUM(CASE WHEN UPPER(COALESCE(mo.currency, 'CNY')) = 'USD' THEN 0 ELSE COALESCE(mo.orderAmount, 0) END), 0) AS revCny, "
+                        + "COALESCE(SUM(CASE WHEN UPPER(COALESCE(mo.currency, 'CNY')) = 'USD' THEN COALESCE(mo.orderAmount, 0) ELSE 0 END), 0) AS revUsd "
+                        + "FROM member_order mo "
+                        + "LEFT JOIN user_attribution ua ON ua.userId = mo.userId "
+                        + "WHERE mo.orderStatus = 'completed' "
+                        + "AND COALESCE(mo.payTime, mo.createTime) >= ? AND COALESCE(mo.payTime, mo.createTime) < ? "
+                        + "GROUP BY " + colExpr,
+                (RowCallbackHandler) row -> {
+                    String key = normalizeFunnelKey(attrColumn, row.getString("dimVal"));
+                    SiteAnalyticsOverviewVO.FunnelBreakdownMetric item = map.computeIfAbsent(key, k -> {
+                        SiteAnalyticsOverviewVO.FunnelBreakdownMetric m = new SiteAnalyticsOverviewVO.FunnelBreakdownMetric();
+                        m.setName(k);
+                        return m;
+                    });
+                    item.setPayingUsers(item.getPayingUsers() + row.getLong("payUsers"));
+                    item.setPaidOrders(item.getPaidOrders() + row.getLong("orders"));
+                    item.setPaidRevenueCny(round2(item.getPaidRevenueCny() + row.getDouble("revCny")));
+                    item.setPaidRevenueUsd(round2(item.getPaidRevenueUsd() + row.getDouble("revUsd")));
+                },
+                startTs, endTs);
+
+        List<SiteAnalyticsOverviewVO.FunnelBreakdownMetric> list = new ArrayList<>(map.values());
+        for (SiteAnalyticsOverviewVO.FunnelBreakdownMetric item : list) {
+            long uv = item.getVisitors();
+            long reg = item.getRegistrations();
+            item.setRegisterRate(uv == 0 ? 0D : round(reg * 100D / uv));
+            item.setPaymentRate(reg == 0 ? 0D : round(item.getPayingUsers() * 100D / reg));
+        }
+        list.sort(Comparator.comparing(SiteAnalyticsOverviewVO.FunnelBreakdownMetric::getPayingUsers).reversed()
+                .thenComparing(Comparator.comparing(SiteAnalyticsOverviewVO.FunnelBreakdownMetric::getRegistrations).reversed())
+                .thenComparing(Comparator.comparing(SiteAnalyticsOverviewVO.FunnelBreakdownMetric::getVisitors).reversed()));
+        return list.size() > limit ? new ArrayList<>(list.subList(0, limit)) : list;
+    }
+
+    private String normalizeFunnelKey(String attrColumn, String raw) {
+        if (StringUtils.isBlank(raw)) {
+            return "countryName".equals(attrColumn) ? "未知" : "landingPath".equals(attrColumn) ? "/" : "direct";
+        }
+        String val = raw.trim();
+        if ("landingPath".equals(attrColumn) && val.startsWith("/#")) {
+            val = val.substring(2);
+            if (StringUtils.isBlank(val)) {
+                val = "/";
+            }
+        }
+        return val;
+    }
+
+    private double round2(double value) {
+        return Math.round(value * 100D) / 100D;
     }
 
     private String resolveDimensionColumn(String dimensionType) {

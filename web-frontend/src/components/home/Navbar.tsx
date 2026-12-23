@@ -14,6 +14,7 @@ import {
   Menu,
   Moon,
   Newspaper,
+  SlidersHorizontal,
   Sparkles,
   Sun,
   TimerReset,
@@ -60,6 +61,7 @@ type NavItem = {
     | "frontendPrompts"
     | "imageStudio"
     | "videoBackground"
+    | "playground"
     | "tutorials"
     | "profile"
     | "contact"
@@ -71,6 +73,7 @@ type NavItem = {
     | "/frontend-prompts"
     | "/image-studio-2"
     | "/video-backgrounds"
+    | "/playground"
     | "/tutorials"
     | "/profile"
     | "/contact"
@@ -83,6 +86,7 @@ const NAV_COPY = {
     frontendPrompts: "Frontend Prompts",
     imageStudio: "Image Prompt Library",
     videoBackground: "Motion Backgrounds",
+    playground: "Visual Playground",
     promptLibrary: "Prompt Library",
     tutorials: "VibeCoding Tutorials",
     profile: "Community News",
@@ -102,6 +106,7 @@ const NAV_COPY = {
     imageStudio: "图像提示词库",
     frontendPrompts: "前端提示词",
     videoBackground: "动效背景素材",
+    playground: "视觉调参台",
     promptLibrary: "提示词库",
     tutorials: "VibeCoding教程",
     home: "首页",
@@ -260,6 +265,12 @@ export function Navbar({ banner }: { banner?: ReactNode } = {}) {
       to: "/video-backgrounds",
     },
     {
+      id: "playground",
+      label: copy.playground,
+      icon: SlidersHorizontal,
+      to: "/playground",
+    },
+    {
       id: "tutorials",
       label: copy.tutorials,
       icon: BookOpen,
@@ -268,7 +279,7 @@ export function Navbar({ banner }: { banner?: ReactNode } = {}) {
     { id: "pricing", label: copy.pricing, icon: CreditCard, to: "/pricing" },
     { id: "profile", label: copy.profile, icon: Newspaper, to: "/profile" },
   ];
-  const promptLibraryItems = navItems.filter(item => ["frontendPrompts", "imageStudio", "videoBackground"].includes(item.id));
+  const promptLibraryItems = navItems.filter(item => ["frontendPrompts", "playground", "imageStudio", "videoBackground"].includes(item.id));
   const communityNewsItems = [
     {
       id: "updates",
@@ -292,7 +303,7 @@ export function Navbar({ banner }: { banner?: ReactNode } = {}) {
       requiresAuth: false,
     },
   ] as const;
-  const desktopNavItems = navItems.filter((item) => !["contact", "imageStudio", "videoBackground"].includes(item.id));
+  const desktopNavItems = navItems.filter((item) => !["contact", "imageStudio", "videoBackground", "playground"].includes(item.id));
   const desktopContactItem = navItems.find((item) => item.id === "contact");
   const hasUnreadAnnouncements = unreadAnnouncementCount > 0;
 
@@ -381,6 +392,11 @@ export function Navbar({ banner }: { banner?: ReactNode } = {}) {
 
     if (location.pathname === "/video-backgrounds") {
       setActiveId("videoBackground");
+      return;
+    }
+
+    if (location.pathname === "/playground") {
+      setActiveId("playground");
       return;
     }
 

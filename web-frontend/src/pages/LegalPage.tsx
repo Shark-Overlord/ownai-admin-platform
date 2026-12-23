@@ -293,17 +293,18 @@ export function LegalPage() {
   const { document = "" } = useParams();
   const { locale } = usePreferredLocale();
   const isEn = locale === "en-US";
+  const resolvedDocument = document === "refund" ? "consumer" : document;
   const dict: Record<AppLocale, Record<string, LegalDocument>> = {
     "zh-CN": ZH_DOCUMENTS,
     "en-US": EN_DOCUMENTS,
   };
-  const legalDocument = dict[locale][document];
+  const legalDocument = dict[locale][resolvedDocument];
 
   useDocumentMeta(
     legalDocument ? `${legalDocument.title} | OwnAI` : isEn ? "Legal & Policies | OwnAI" : "法律与服务规则｜OwnAI",
     legalDocument?.summary ?? (isEn ? "OwnAI privacy policy, terms of service, and refund policy." : "OwnAI 隐私政策、用户协议、服务规范与退款规则。"),
     {
-      canonical: legalDocument ? `https://ownai.icu/legal/${document}` : "https://ownai.icu/legal/privacy",
+      canonical: legalDocument ? `https://ownai.icu/legal/${resolvedDocument}` : "https://ownai.icu/legal/privacy",
       ogLocale: isEn ? "en_US" : "zh_CN",
       robots: "index, follow",
     },

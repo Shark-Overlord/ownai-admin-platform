@@ -11,10 +11,14 @@ import com.yupi.springbootinit.model.entity.DeconstructionAssetFavorite;
 import com.yupi.springbootinit.model.entity.User;
 import com.yupi.springbootinit.model.vo.TagVO;
 import com.yupi.springbootinit.model.vo.artwork.ArtworkVO;
+import com.yupi.springbootinit.model.vo.artwork.VisualReferenceSpecVO;
 import com.yupi.springbootinit.model.vo.promptasset.PromptAssetVO;
 import com.yupi.springbootinit.service.ArtworkService;
 import com.yupi.springbootinit.service.DeconstructionAssetFavoriteService;
+import com.yupi.springbootinit.service.MemberDeliveryAuditService;
 import com.yupi.springbootinit.service.PromptAssetService;
+import com.yupi.springbootinit.service.VisualReferenceSpecService;
+import org.springframework.beans.factory.annotation.Autowired;
 import java.io.Serializable;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -55,14 +59,20 @@ public class OwnAiDesignTools {
     };
 
     private static final String[] ARTWORK_LIGHT_META_COLUMNS = {
-            "id", "title", "deviceFrame", "summary", "coverUrl",
-            "isDeconstructed", "memberOnly", "partsData", "htmlUrl", "sort", "updateTime"
+            "id", "title", "titleEn", "deviceFrame", "summary", "summaryEn", "coverUrl", "videoUrl",
+            "isDeconstructed", "memberOnly", "htmlUrl", "sort", "updateTime"
     };
 
     private final DeconstructionAssetFavoriteService favoriteService;
     private final ArtworkService artworkService;
     private final PromptAssetService promptAssetService;
     private final ObjectMapper objectMapper = new ObjectMapper();
+
+    @Autowired(required = false)
+    private MemberDeliveryAuditService memberDeliveryAuditService;
+
+    @Autowired(required = false)
+    private VisualReferenceSpecService visualReferenceSpecService;
 
     public OwnAiDesignTools(DeconstructionAssetFavoriteService favoriteService,
                             ArtworkService artworkService,
@@ -73,20 +83,83 @@ public class OwnAiDesignTools {
     }
 
     // =========================================================================
+    // Tool 0: get_visual_reference_spec (Visual Reference + Compact DESIGN.md)
+    // =========================================================================
+
+    @Tool(description = "Fetch a compact AI-ready Visual Reference + DESIGN.md specification (high-res coverUrl screenshot, optional 60fps videoUrl, color/typography/layout/motion tokens, and strict anti-pattern guardrails) for Claude Code, Codex, Cursor, or Antigravity. Always render ![Title](coverUrl) so the user can inspect the visual anchor. | 获取轻量高信噪比视觉参考图与精炼 DESIGN.md 风格说明书，直接作为多模态 AI 生成界面的审美锚点。")
+    public VisualReferenceMcpResult get_visual_reference_spec(
+            @ToolParam(description = "Visual style or aesthetic, e.g.: minimalist dark, monochrome, glassmorphism, liquid glass, bento, shader, 极简暗黑", required = false) String style,
+            @ToolParam(description = "Scenario or page type, e.g.: SaaS landing page, dashboard, pricing, hero, mobile app, 落地页, 仪表盘", required = false) String scenario,
+            @ToolParam(description = "Target surface: website (desktop/web) or app (mobile iOS/Android)", required = false) String device,
+            @ToolParam(description = "Exact artwork title or free-text keywords (English or Chinese)", required = false) String keyword,
+            @ToolParam(description = "Preferred output locale: en-US (default for English prompts) or zh-CN", required = false) String locale) {
+        try {
+            User mcpUser = McpUserContext.get();
+            boolean isMemberAuth = mcpUser != null;
+            Artwork target = findBestMatchingArtworkForSystem(scenario, device, style, keyword, !isMemberAuth);
+            if (target == null) {
+                DesignSystemSpec fallback = buildDefaultDesignSystemSpec(scenario, device, style, keyword);
+                return new VisualReferenceMcpResult(
+                        null, fallback.title(), fallback.title(), fallback.device(),
+                        fallback.coverUrl(), null, fallback.systemPrompt(),
+                        fallback.colorPalette(), fallback.typography(), fallback.layout(),
+                        fallback.motionTokens().stream().map(m -> m.label() + ": " + m.token()).collect(Collectors.toList()),
+                        false, true
+                );
+            }
+            if (isMemberAuth && memberDeliveryAuditService != null) {
+                memberDeliveryAuditService.checkAndRecordMcp(
+                        mcpUser, target.getId(), MemberDeliveryAuditService.CHANNEL_MCP_VISUAL_REF,
+                        StringUtils.defaultString(keyword));
+            }
+            String effectiveLocale = StringUtils.defaultIfBlank(locale,
+                    isLikelyEnglishQuery(style, scenario, keyword) ? "en-US" : "zh-CN");
+            if (visualReferenceSpecService != null) {
+                VisualReferenceSpecVO spec = visualReferenceSpecService.buildForMcp(target, isMemberAuth, effectiveLocale);
+                return new VisualReferenceMcpResult(
+                        spec.getArtworkId(), spec.getTitle(), spec.getTitleEn(), spec.getDevice(),
+                        spec.getCoverUrl(), spec.getVideoUrl(), spec.getDesignMd(),
+                        spec.getColorTokens(), spec.getTypography(), spec.getLayout(),
+                        spec.getMotionTokens(), Integer.valueOf(1).equals(target.getMemberOnly()),
+                        Boolean.TRUE.equals(spec.getIsFullAccess())
+                );
+            }
+            DesignSystemSpec sys = get_design_system(scenario, device, style, StringUtils.defaultIfBlank(keyword, target.getTitle()));
+            return new VisualReferenceMcpResult(
+                    String.valueOf(target.getId()), target.getTitle(), target.getTitleEn(), sys.device(),
+                    target.getCoverUrl(), target.getVideoUrl(), sys.systemPrompt(),
+                    sys.colorPalette(), sys.typography(), sys.layout(),
+                    sys.motionTokens().stream().map(m -> m.label() + ": " + m.token()).collect(Collectors.toList()),
+                    Integer.valueOf(1).equals(target.getMemberOnly()),
+                    isMemberAuth || target.getMemberOnly() == null || target.getMemberOnly() == 0
+            );
+        } catch (com.yupi.springbootinit.exception.BusinessException be) {
+            throw be;
+        } catch (Exception e) {
+            log.error("get_visual_reference_spec failed", e);
+            DesignSystemSpec fallback = buildDefaultDesignSystemSpec(scenario, device, style, keyword);
+            return new VisualReferenceMcpResult(
+                    null, fallback.title(), fallback.title(), fallback.device(),
+                    null, null, fallback.systemPrompt(), fallback.colorPalette(),
+                    fallback.typography(), fallback.layout(), Collections.emptyList(), false, true);
+        }
+    }
+
+    // =========================================================================
     // Tool 1: find_design_components (多维语义寻找组件切片代码与动效)
     // =========================================================================
 
-    @Tool(description = "根据多维设计语义（业务场景、终端设备、视觉风格、构件类型、动效特征）智能查找前端切片组件与 TSX/JSX 代码。返回结果包含 coverUrl 界面设计封面截图（可使用 ![界面图](coverUrl) 直接展示）。优先匹配用户已收藏的资产，也可同时在系统已解构作品库中深度查找。")
+    @Tool(description = "Find reusable UI component slices, visual previews (coverUrl), and motion configs by scenario, device, style, component type, or motion style (English or Chinese). Always display ![Title](coverUrl) for visual inspection. | 根据多维设计语义（场景、设备、风格、构件类型、动效特征）检索前端切片组件与 TSX/JSX 代码。")
     public List<DesignComponentResult> find_design_components(
-            @ToolParam(description = "业务场景，如: 电商, 社交/聊天, SaaS仪表盘, 个人主页/博客, 内容资讯, 工具类", required = false) String scenario,
-            @ToolParam(description = "终端载体: app (移动端/iOS/Android) 或 website (桌面端/Web网页)", required = false) String device,
-            @ToolParam(description = "视觉风格，如: 极简, 暗黑/深色, 毛玻璃/拟态, 渐变霓虹, 纸质质感, 粗野主义", required = false) String style,
-            @ToolParam(description = "构件类型，如: 导航栏/Header, 状态栏/灵动岛, 对话气泡, 输入框/胶囊, 卡片, 底部Tab, 浮层菜单", required = false) String componentType,
-            @ToolParam(description = "动效特征，如: spring (弹簧回弹), micro-interaction (按压微交互), stagger (交错入场), transition (平滑展开), wave (波浪跳动)", required = false) String motionType,
-            @ToolParam(description = "补充搜索关键词", required = false) String keyword,
-            @ToolParam(description = "是否输出完整组件源码（默认 true；若为 false 则输出精简预览）", required = false) Boolean includeCode,
-            @ToolParam(description = "数据范围: favorites (仅查我的收藏), all (全库检索包含收藏，默认 all)", required = false) String source,
-            @ToolParam(description = "返回数量上限，默认 5，最大 15", required = false) Integer limit) {
+            @ToolParam(description = "Scenario, e.g.: SaaS dashboard, landing page, chat, ecommerce, 电商, 社交/聊天, SaaS仪表盘", required = false) String scenario,
+            @ToolParam(description = "Device target: app (mobile iOS/Android) or website (desktop/web)", required = false) String device,
+            @ToolParam(description = "Visual style, e.g.: minimalist, dark monochrome, glassmorphism, brutalist, 极简, 暗黑", required = false) String style,
+            @ToolParam(description = "Component type, e.g.: navbar, hero, pricing card, status bar, dynamic island, input, modal, 导航栏, 卡片", required = false) String componentType,
+            @ToolParam(description = "Motion style, e.g.: spring, micro-interaction, stagger, transition, wave, 弹簧回弹", required = false) String motionType,
+            @ToolParam(description = "Additional English or Chinese search keywords", required = false) String keyword,
+            @ToolParam(description = "Return full code (default true) or compact preview (false)", required = false) Boolean includeCode,
+            @ToolParam(description = "Data scope: favorites or all (default all)", required = false) String source,
+            @ToolParam(description = "Max results, default 5, max 15", required = false) Integer limit) {
 
         try {
             Long userId = McpUserContext.getUserId();
@@ -136,15 +209,41 @@ public class OwnAiDesignTools {
                 }
             }
 
-            // 2. 若非仅查收藏，从平台解构作品库中补充（投影列避免拉取大体积 standaloneHtml）
+            // 2. 两阶段轻量检索：先按无大字段投影排序筛选 Top 12 作品 ID，再按需加载 partsData/promptData，避免 OOM
             if (!onlyFavorites) {
-                QueryWrapper<Artwork> qw = new QueryWrapper<>();
-                qw.select(ARTWORK_COMPONENT_COLUMNS)
+                QueryWrapper<Artwork> metaQw = new QueryWrapper<>();
+                metaQw.select(ARTWORK_LIGHT_META_COLUMNS)
                         .eq("isDeconstructed", 1)
                         .eq("status", 1)
                         .orderByDesc("updateTime")
-                        .last("LIMIT 40");
-                List<Artwork> artworks = artworkService.list(qw);
+                        .last("LIMIT 60");
+                List<Artwork> metaList = artworkService.list(metaQw);
+                List<Artwork> artworks = Collections.emptyList();
+                if (metaList != null && !metaList.isEmpty()) {
+                    List<String> semanticTokens = expandSemanticTokens(scenario, style,
+                            StringUtils.trimToEmpty(keyword) + " " + StringUtils.trimToEmpty(componentType));
+                    List<Artwork> topMeta = metaList.stream()
+                            .filter(Objects::nonNull)
+                            .sorted((a, b) -> Integer.compare(
+                                    scoreArtworkForSearch(b, semanticTokens, device),
+                                    scoreArtworkForSearch(a, semanticTokens, device)))
+                            .limit(12)
+                            .collect(Collectors.toList());
+
+                    List<Long> needDetailIds = topMeta.stream()
+                            .filter(a -> StringUtils.isBlank(a.getPartsData()) && a.getId() != null)
+                            .map(Artwork::getId)
+                            .distinct()
+                            .collect(Collectors.toList());
+                    if (needDetailIds.isEmpty()) {
+                        artworks = topMeta;
+                    } else {
+                        Map<Long, Artwork> detailMap = loadArtworksMapSafe(needDetailIds);
+                        artworks = topMeta.stream()
+                                .map(a -> detailMap.getOrDefault(a.getId(), a))
+                                .collect(Collectors.toList());
+                    }
+                }
                 if (artworks != null) {
                     for (Artwork aw : artworks) {
                         if (aw == null || StringUtils.isBlank(aw.getPartsData())) {
@@ -206,19 +305,25 @@ public class OwnAiDesignTools {
     // Tool 2: get_design_system (获取设计系统、色盘与 Motion Tokens)
     // =========================================================================
 
-    @Tool(description = "获取设计系统规范与全局设计语言 Tokens（包含色彩色盘、排版字体、间距圆角、动效参数体系以及完整的 UI 生成 System Prompt）。支持按场景、设备、视觉风格或模糊关键词检索，无需记忆具体数字 ID。")
+    @Tool(description = "Get UI Design System tokens (colorPalette, typography, layout, motionTokens, and AI-ready systemPrompt / DESIGN.md) matching a visual style, scenario, or keyword in English or Chinese. | 获取设计系统规范与全局设计语言 Tokens（色盘、字体、圆角间距、动效与 UI 生成 System Prompt）。")
     public DesignSystemSpec get_design_system(
-            @ToolParam(description = "业务场景，如: 电商, 社交, SaaS, 移动端设计", required = false) String scenario,
-            @ToolParam(description = "设备类型: app (移动端) 或 website (桌面端)", required = false) String device,
-            @ToolParam(description = "视觉风格，如: 极简, 暗黑, 纸质质感, 赛博朋克, 玻璃拟态", required = false) String style,
-            @ToolParam(description = "模糊作品名称或关键词，如: Claude, 灵动岛, 极简播放器", required = false) String keyword) {
+            @ToolParam(description = "Scenario, e.g.: SaaS, landing page, chat, mobile app, 电商, 社交", required = false) String scenario,
+            @ToolParam(description = "Device target: app (mobile) or website (desktop)", required = false) String device,
+            @ToolParam(description = "Visual style, e.g.: minimalist, dark monochrome, glassmorphism, editorial, 极简, 暗黑", required = false) String style,
+            @ToolParam(description = "Fuzzy artwork title or keywords (English or Chinese)", required = false) String keyword) {
 
         try {
-            boolean isMemberAuth = McpUserContext.get() != null;
+            User mcpUser = McpUserContext.get();
+            boolean isMemberAuth = mcpUser != null;
             Artwork target = findBestMatchingArtworkForSystem(scenario, device, style, keyword, !isMemberAuth);
 
             if (target == null) {
                 return buildDefaultDesignSystemSpec(scenario, device, style, keyword);
+            }
+            if (isMemberAuth && memberDeliveryAuditService != null) {
+                memberDeliveryAuditService.checkAndRecordMcp(
+                        mcpUser, target.getId(), MemberDeliveryAuditService.CHANNEL_MCP_DESIGN_SYSTEM,
+                        StringUtils.defaultString(keyword));
             }
 
             JsonNode promptData = null;
@@ -309,11 +414,11 @@ public class OwnAiDesignTools {
     // Tool 3: find_motion_presets (专搜交互微动效与动画参数预设)
     // =========================================================================
 
-    @Tool(description = "专门检索交互微动效与动画参数预设（Motion Presets）。支持检索弹簧阻尼、微交互按压、交错入场、卡片悬停、抽屉模态等参数，提供开箱即用的 Framer Motion 参数配置、Tailwind 动画类与 CSS 缓动曲线。")
+    @Tool(description = "Search production-ready UI motion & micro-interaction presets (Framer Motion springs, Tailwind classes, CSS cubic-bezier curves) in English or Chinese. | 检索交互微动效与物理弹簧参数预设（Motion Presets）。")
     public List<MotionPresetResult> find_motion_presets(
-            @ToolParam(description = "动效交互意图，如: 灵动岛弹性展开, 按钮按压微交互, 模态框升起, 列表交错飞入, 卡片悬停浮起, 抽屉收缩") String motionIntent,
-            @ToolParam(description = "技术栈偏好: framer-motion (React 默认首选), tailwind-css, css-bezier", required = false) String techStack,
-            @ToolParam(description = "设备类型: app 或 website", required = false) String device) {
+            @ToolParam(description = "Motion intent, e.g.: spring expand, tactile button press, staggered list reveal, card hover, bottom sheet, 灵动岛弹性展开, 按钮按压") String motionIntent,
+            @ToolParam(description = "Tech stack: framer-motion (default), tailwind-css, css-bezier", required = false) String techStack,
+            @ToolParam(description = "Device target: app or website", required = false) String device) {
 
         try {
             String intent = StringUtils.trimToEmpty(motionIntent).toLowerCase(Locale.ROOT);
@@ -455,7 +560,7 @@ public class OwnAiDesignTools {
     // Tool 4: find_design_artworks (【第一步】按场景与设备推荐 5 个作品供挑选，支持换一批)
     // =========================================================================
 
-    @Tool(description = "【第一步：推荐设计作品】按场景、设备与风格推荐 5 个候选设计作品供用户挑选预览（包含作品名、封面截图、设计摘要与构件列表，不返回源码）。AI 必须使用 ![作品名](coverUrl) 向用户呈现图片。若用户表示不满意、要求「换一批」或「看其他」，必须将 page 自增并传入 excludeTitles 重新检索，绝不返回重复内容。当用户选中某个作品后，请调用 get_artwork_code 工具获取该作品的具体前端源码。")
+    @Tool(description = "[Step 1: Visual Reference Discovery] Recommend 5 curated UI visual references matching scenario, device, and aesthetic (English or Chinese). Returns title, coverUrl screenshot, and summary without dumping heavy code. Always render ![Title](coverUrl) for the user; increment page + pass excludeTitles for another batch. Follow up with get_visual_reference_spec (recommended) or get_artwork_code. | 【第一步：推荐视觉参考作品】按场景、设备与风格推荐 5 个候选设计作品，返回封面截图与摘要。")
     public List<ArtworkSearchResult> find_design_artworks(
             @ToolParam(description = "业务场景，如: 电商, 社交/聊天, SaaS仪表盘, 官网, 音乐, 个人博客", required = false) String scenario,
             @ToolParam(description = "设备载体: app (移动端) 或 website (网页端)", required = false) String device,
@@ -600,10 +705,10 @@ public class OwnAiDesignTools {
     // Tool 5: get_artwork_code (【第二步】用户挑选作品后，按需精准拉取前端原型与切片源码)
     // =========================================================================
 
-    @Tool(description = "【第二步：获取前端源码】用户在推荐列表中挑选了某个作品后，调用此工具获取该作品的完整前端原型源码（可独立运行的单页 HTML/Tailwind）以及各个细粒度组件切片 TSX 源码。AI 获取后可直接在用户本地工程中写入文件或重构落地。")
+    @Tool(description = "[Step 2: Fetch Full Code] After the user picks a reference, fetch its standalone HTML/Tailwind prototype, TSX component slices, and designSpec. Prefer get_visual_reference_spec when you only need a lightweight visual anchor + DESIGN.md. | 【第二步：获取前端源码】用户选中作品后，按需拉取完整原型源码与切片组件 TSX。")
     public ArtworkCodeResult get_artwork_code(
-            @ToolParam(description = "用户选中的作品名称或关键词，例如：Claude iOS 聊天客户端、Bio Age Dashboard") String artworkTitle,
-            @ToolParam(description = "代码提取偏好: all (默认全部), prototype (优先完整单页独立原型), components (优先切片组件代码)", required = false) String codeType) {
+            @ToolParam(description = "Selected artwork title or keywords (English or Chinese)") String artworkTitle,
+            @ToolParam(description = "Preference: all (default), prototype, or components", required = false) String codeType) {
 
         if (StringUtils.isBlank(artworkTitle)) {
             return null;
@@ -614,7 +719,9 @@ public class OwnAiDesignTools {
             QueryWrapper<Artwork> qw = new QueryWrapper<>();
             qw.eq("status", 1);
             qw.and(w -> w.like("title", trimmedTitle)
-                    .or().like("summary", trimmedTitle));
+                    .or().like("titleEn", trimmedTitle)
+                    .or().like("summary", trimmedTitle)
+                    .or().like("summaryEn", trimmedTitle));
             qw.orderByDesc("isDeconstructed").orderByDesc("updateTime").last("LIMIT 1");
 
             Artwork target = artworkService.getOne(qw);
@@ -623,11 +730,11 @@ public class OwnAiDesignTools {
             if (target == null) {
                 List<String> tokens = expandSemanticTokens(null, null, trimmedTitle);
                 List<Artwork> candidates = artworkService.list(new QueryWrapper<Artwork>()
-                        .select("id", "title", "deviceFrame", "summary", "isDeconstructed", "sort", "updateTime")
+                        .select("id", "title", "titleEn", "deviceFrame", "summary", "summaryEn", "isDeconstructed", "sort", "updateTime")
                         .eq("status", 1)
                         .orderByDesc("isDeconstructed")
                         .orderByDesc("updateTime")
-                        .last("LIMIT 50"));
+                        .last("LIMIT 60"));
                 if (candidates != null && !candidates.isEmpty()) {
                     Artwork bestMeta = candidates.stream()
                             .max(Comparator.comparingInt(a -> scoreArtworkForSearch(a, tokens, null)))
@@ -645,7 +752,12 @@ public class OwnAiDesignTools {
                 return null;
             }
 
-            boolean isMemberAuth = McpUserContext.get() != null;
+            User mcpUser = McpUserContext.get();
+            boolean isMemberAuth = mcpUser != null;
+            if (isMemberAuth && memberDeliveryAuditService != null) {
+                memberDeliveryAuditService.checkAndRecordMcp(
+                        mcpUser, target.getId(), MemberDeliveryAuditService.CHANNEL_MCP_CODE, trimmedTitle);
+            }
             boolean isFreeArtwork = target.getMemberOnly() == null || target.getMemberOnly() == 0;
             boolean canAccessFullCode = isMemberAuth || isFreeArtwork;
 
@@ -866,7 +978,9 @@ public class OwnAiDesignTools {
             qw.eq("status", 1);
             applyDeviceFilter(qw, device);
             qw.and(w -> w.like("title", text)
+                    .or().like("titleEn", text)
                     .or().like("summary", text)
+                    .or().like("summaryEn", text)
                     .or().like("promptContent", text)
                     .or().like("deconstructedPrompt", text));
             if (preferFree) {
@@ -879,20 +993,27 @@ public class OwnAiDesignTools {
             }
         }
 
-        // 多词拆分打分检索
+        // 两阶段轻量多词双语打分检索（仅查轻量元数据列，命中后再按 ID 加载详情字段，杜绝 OOM）
         List<Artwork> candidates = artworkService.list(new QueryWrapper<Artwork>()
-                .select(ARTWORK_COMPONENT_COLUMNS)
+                .select(ARTWORK_LIGHT_META_COLUMNS)
                 .eq("status", 1)
                 .orderByDesc("isDeconstructed")
                 .orderByDesc("updateTime")
-                .last("LIMIT 40"));
+                .last("LIMIT 60"));
         if (candidates != null && !candidates.isEmpty()) {
             List<String> tokens = expandSemanticTokens(scenario, style, keyword);
-            return candidates.stream()
+            Artwork bestMeta = candidates.stream()
                     .max(Comparator.comparingInt(a -> scoreArtworkForSearch(a, tokens, device)
                             + (preferFree && (a.getMemberOnly() == null || a.getMemberOnly() == 0) ? 3 : 0)
                             + (Integer.valueOf(1).equals(a.getIsDeconstructed()) ? 4 : 0)))
                     .orElse(candidates.get(0));
+            if (bestMeta != null && bestMeta.getId() != null
+                    && StringUtils.isBlank(bestMeta.getPromptData())
+                    && StringUtils.isBlank(bestMeta.getPromptContent())) {
+                Artwork full = artworkService.getById(bestMeta.getId());
+                return full != null ? full : bestMeta;
+            }
+            return bestMeta;
         }
 
         return artworkService.getOne(new QueryWrapper<Artwork>()
@@ -963,7 +1084,43 @@ public class OwnAiDesignTools {
         if (matchesAny(merged, "音乐", "播客", "播放", "music", "player", "audio")) {
             set.addAll(Arrays.asList("音乐", "播放", "player", "audio"));
         }
+        if (matchesAny(merged, "shader", "webgl", "glsl", "背景", "流体", "光影", "background", "fluid", "mesh")) {
+            set.addAll(Arrays.asList("shader", "webgl", "背景", "流体", "background", "动态背景"));
+        }
+        if (matchesAny(merged, "glass", "glassmorphism", "毛玻璃", "液态玻璃", "liquid", "frosted")) {
+            set.addAll(Arrays.asList("glass", "glassmorphism", "毛玻璃", "液态玻璃", "liquid"));
+        }
+        if (matchesAny(merged, "pricing", "定价", "套餐", "付费", "checkout", "card", "bento")) {
+            set.addAll(Arrays.asList("pricing", "定价", "bento", "card", "卡片"));
+        }
+        if (matchesAny(merged, "button", "按钮", "微交互", "spring", "motion", "动效", "交互")) {
+            set.addAll(Arrays.asList("button", "按钮", "微交互", "spring", "交互", "动效"));
+        }
         return new ArrayList<>(set);
+    }
+
+    private boolean isLikelyEnglishQuery(String... parts) {
+        StringBuilder sb = new StringBuilder();
+        for (String p : parts) {
+            if (StringUtils.isNotBlank(p)) {
+                sb.append(p);
+            }
+        }
+        String merged = sb.toString().trim();
+        if (merged.isEmpty()) {
+            return false;
+        }
+        int latin = 0;
+        int cjk = 0;
+        for (int i = 0; i < merged.length(); i++) {
+            char ch = merged.charAt(i);
+            if ((ch >= 'a' && ch <= 'z') || (ch >= 'A' && ch <= 'Z')) {
+                latin++;
+            } else if (ch >= 0x4E00 && ch <= 0x9FFF) {
+                cjk++;
+            }
+        }
+        return latin > 0 && cjk == 0;
     }
 
     private int scoreArtworkForSearch(Artwork aw, List<String> tokens, String device) {
@@ -972,7 +1129,9 @@ public class OwnAiDesignTools {
         }
         int score = Integer.valueOf(1).equals(aw.getIsDeconstructed()) ? 5 : 0;
         String hay = (StringUtils.defaultString(aw.getTitle()) + " "
-                + StringUtils.defaultString(aw.getSummary())).toLowerCase(Locale.ROOT);
+                + StringUtils.defaultString(aw.getTitleEn()) + " "
+                + StringUtils.defaultString(aw.getSummary()) + " "
+                + StringUtils.defaultString(aw.getSummaryEn())).toLowerCase(Locale.ROOT);
 
         if (StringUtils.isNotBlank(device)) {
             String targetDev = resolveDeviceType(device);
@@ -1011,7 +1170,7 @@ public class OwnAiDesignTools {
             colors.put("border", "rgba(255, 255, 255, 0.08)");
             colors.put("textPrimary", "#F4F5F8");
             colors.put("textSecondary", "#8E95A5");
-            colors.put("accent", "#6366F1");
+            colors.put("accent", "#FAFAFA");
         } else {
             colors.put("background", "#FAF9F6");
             colors.put("surface", "#FFFFFF");
@@ -1378,5 +1537,21 @@ public class OwnAiDesignTools {
             String promptCn,
             String coverUrl,
             String tags
+    ) implements Serializable {}
+
+    public record VisualReferenceMcpResult(
+            String artworkId,
+            String title,
+            String titleEn,
+            String device,
+            String coverUrl,
+            String videoUrl,
+            String designMd,
+            Map<String, String> colorPalette,
+            String typography,
+            String layout,
+            List<String> motionTokens,
+            boolean isMemberOnly,
+            boolean isFullAccess
     ) implements Serializable {}
 }

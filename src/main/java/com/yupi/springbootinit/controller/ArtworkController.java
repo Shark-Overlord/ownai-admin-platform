@@ -24,6 +24,7 @@ import com.yupi.springbootinit.model.vo.artwork.ArtworkDetailVO;
 import com.yupi.springbootinit.model.vo.artwork.ArtworkDeconstructionVO;
 import com.yupi.springbootinit.model.vo.artwork.ArtworkHomeOverviewVO;
 import com.yupi.springbootinit.model.vo.artwork.ArtworkVO;
+import com.yupi.springbootinit.model.vo.artwork.VisualReferenceSpecVO;
 import com.yupi.springbootinit.config.CosClientConfig;
 import com.yupi.springbootinit.manager.CosManager;
 import com.yupi.springbootinit.manager.PublicContentAntiCrawlerManager;
@@ -32,7 +33,10 @@ import com.yupi.springbootinit.service.ContentApiKeyService;
 import com.yupi.springbootinit.service.ContentDraftPublishService;
 import com.yupi.springbootinit.service.ContentExternalService;
 import com.yupi.springbootinit.service.ContentModuleDraftBridgeService;
+import com.yupi.springbootinit.service.MemberDeliveryAuditService;
 import com.yupi.springbootinit.service.UserService;
+import com.yupi.springbootinit.service.VisualReferenceSpecService;
+import org.springframework.beans.factory.annotation.Autowired;
 import com.yupi.springbootinit.utils.ArtworkPreviewBridgeInjector;
 import cn.hutool.http.HttpUtil;
 import io.swagger.annotations.Api;
@@ -101,6 +105,12 @@ public class ArtworkController {
 
     @Resource
     private PublicContentAntiCrawlerManager publicContentAntiCrawlerManager;
+
+    @Autowired(required = false)
+    private MemberDeliveryAuditService memberDeliveryAuditService;
+
+    @Autowired(required = false)
+    private VisualReferenceSpecService visualReferenceSpecService;
 
     /**
      * 管理员添加艺术作品 Admin add artwork
@@ -321,7 +331,11 @@ public class ArtworkController {
     @ApiOperation("获取已解锁作品的提示词 Get unlocked artwork prompt")
     public BaseResponse<String> getArtworkVOById(long id, HttpServletRequest request) {
         User loginUser = userService.getLoginUserPermitNull(request);
-        return ResultUtils.success(artworkService.getArtworkPromptContent(id, loginUser));
+        String prompt = artworkService.getArtworkPromptContent(id, loginUser);
+        if (memberDeliveryAuditService != null && loginUser != null) {
+            memberDeliveryAuditService.checkAndRecord(loginUser, id, MemberDeliveryAuditService.CHANNEL_PROMPT_COPY, request);
+        }
+        return ResultUtils.success(prompt);
     }
 
     @GetMapping("/detail")
@@ -344,7 +358,11 @@ public class ArtworkController {
         response.setHeader("Cache-Control", "private, no-store");
         User loginUser = userService.getLoginUserPermitNull(request);
         boolean adminView = loginUser != null && userService.isAdmin(loginUser);
-        return ResultUtils.success(artworkService.getArtworkDeconstruction(id, loginUser, adminView));
+        ArtworkDeconstructionVO vo = artworkService.getArtworkDeconstruction(id, loginUser, adminView);
+        if (memberDeliveryAuditService != null && loginUser != null && !adminView) {
+            memberDeliveryAuditService.checkAndRecord(loginUser, id, MemberDeliveryAuditService.CHANNEL_DECONSTRUCTION, request);
+        }
+        return ResultUtils.success(vo);
     }
 
     /**
@@ -355,8 +373,27 @@ public class ArtworkController {
     public void downloadArtworkSource(@RequestParam("id") long id, HttpServletRequest request,
             HttpServletResponse response) throws IOException {
         User loginUser = userService.getLoginUser(request);
+        String verifiedSourceUrl = artworkService.getArtworkSourceZipUrl(id, loginUser);
+        if (memberDeliveryAuditService != null) {
+            memberDeliveryAuditService.checkAndRecord(loginUser, id, MemberDeliveryAuditService.CHANNEL_SOURCE_DOWNLOAD, request);
+        }
         resourceDownloadService.download("artwork", id, null, loginUser,
-                () -> artworkService.getArtworkSourceZipUrl(id, loginUser), "artwork-" + id + "-source", response);
+                () -> verifiedSourceUrl, "artwork-" + id + "-source", response);
+    }
+
+    @GetMapping("/design-spec")
+    @ApiOperation("获取视觉参考 DESIGN.md 规范")
+    public BaseResponse<VisualReferenceSpecVO> getVisualReferenceSpec(
+            @RequestParam("id") long id,
+            @RequestParam(value = "locale", required = false) String locale,
+            HttpServletRequest request,
+            HttpServletResponse response) {
+        response.setHeader("Cache-Control", "private, no-store");
+        if (visualReferenceSpecService == null) {
+            throw new BusinessException(ErrorCode.OPERATION_ERROR, "Visual reference spec service unavailable");
+        }
+        User loginUser = userService.getLoginUserPermitNull(request);
+        return ResultUtils.success(visualReferenceSpecService.buildVisualReferenceSpec(id, loginUser, locale, request));
     }
 
 

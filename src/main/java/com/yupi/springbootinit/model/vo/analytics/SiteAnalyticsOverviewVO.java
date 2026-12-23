@@ -39,6 +39,8 @@ public class SiteAnalyticsOverviewVO implements Serializable {
 
     private List<TutorialPostMetric> tutorialPosts = new ArrayList<>();
 
+    private ConversionFunnel conversionFunnel = new ConversionFunnel();
+
     @Data
     public static class MetricSummary implements Serializable {
 
@@ -159,6 +161,58 @@ public class SiteAnalyticsOverviewVO implements Serializable {
         private Long chapterId;
 
         private String chapterTitle;
+
+        private static final long serialVersionUID = 1L;
+    }
+
+    @Data
+    public static class ConversionFunnel implements Serializable {
+
+        private Long visitors = 0L;
+
+        private Long registrations = 0L;
+
+        private Long payingUsers = 0L;
+
+        private Long paidOrders = 0L;
+
+        private Double paidRevenueCny = 0D;
+
+        private Double paidRevenueUsd = 0D;
+
+        private Double registerRate = 0D;
+
+        private Double paymentRateFromRegister = 0D;
+
+        private List<FunnelBreakdownMetric> byCountry = new ArrayList<>();
+
+        private List<FunnelBreakdownMetric> byLandingPath = new ArrayList<>();
+
+        private List<FunnelBreakdownMetric> bySource = new ArrayList<>();
+
+        private static final long serialVersionUID = 1L;
+    }
+
+    @Data
+    public static class FunnelBreakdownMetric implements Serializable {
+
+        private String name;
+
+        private Long visitors = 0L;
+
+        private Long registrations = 0L;
+
+        private Long payingUsers = 0L;
+
+        private Long paidOrders = 0L;
+
+        private Double paidRevenueCny = 0D;
+
+        private Double paidRevenueUsd = 0D;
+
+        private Double registerRate = 0D;
+
+        private Double paymentRate = 0D;
 
         private static final long serialVersionUID = 1L;
     }

@@ -5,6 +5,7 @@ import { BarChartOutlined, BookOutlined, EyeOutlined, FileTextOutlined, StarOutl
 import dayjs, { type Dayjs } from 'dayjs';
 import {
   getSiteAnalyticsOverview,
+  type FunnelBreakdownMetric,
   type SiteAnalyticsOverview,
   type TrafficDailyMetric,
   type TrafficDimensionMetric,
@@ -137,6 +138,30 @@ const dimensionColumns = [
   {
     title: '占比', dataIndex: 'percentage', width: 100,
     render: (value: number) => <Tag>{Number(value || 0).toFixed(1)}%</Tag>,
+  },
+];
+
+const funnelColumns = [
+  { title: '维度', dataIndex: 'name', ellipsis: true },
+  { title: '独立访客 UV', dataIndex: 'visitors', width: 110 },
+  { title: '新注册用户', dataIndex: 'registrations', width: 100 },
+  {
+    title: '注册转化率',
+    dataIndex: 'registerRate',
+    width: 110,
+    render: (v: number) => <Tag color={v > 0 ? 'blue' : 'default'}>{Number(v || 0).toFixed(1)}%</Tag>,
+  },
+  { title: '付费用户', dataIndex: 'payingUsers', width: 95 },
+  { title: '付费订单', dataIndex: 'paidOrders', width: 95 },
+  {
+    title: '实收金额',
+    width: 150,
+    render: (_: unknown, row: FunnelBreakdownMetric) => {
+      const parts: string[] = [];
+      if (row.paidRevenueCny > 0) parts.push(`¥${Number(row.paidRevenueCny).toFixed(2)}`);
+      if (row.paidRevenueUsd > 0) parts.push(`$${Number(row.paidRevenueUsd).toFixed(2)}`);
+      return parts.length ? parts.join(' / ') : '—';
+    },
   },
 ];
 
@@ -319,6 +344,90 @@ export default function SiteAnalytics() {
             loading={loading}
           />
         </Suspense>
+
+        <Card
+          title="流量 → 注册 → 付费 转化归因漏斗"
+          extra={<Typography.Text type="secondary">基于首次着陆归因（UTM / 来源 / 着陆页 / 国家）</Typography.Text>}
+          style={{ marginTop: 16 }}
+        >
+          <Row gutter={[16, 16]}>
+            <Col xs={24} sm={12} xl={6}>
+              <Statistic title="独立访客 UV" value={overview?.conversionFunnel?.visitors || 0} />
+            </Col>
+            <Col xs={24} sm={12} xl={6}>
+              <Statistic
+                title="新注册用户"
+                value={overview?.conversionFunnel?.registrations || 0}
+                suffix={`转化率 ${Number(overview?.conversionFunnel?.registerRate || 0).toFixed(1)}%`}
+              />
+            </Col>
+            <Col xs={24} sm={12} xl={6}>
+              <Statistic
+                title="已完成付费用户"
+                value={overview?.conversionFunnel?.payingUsers || 0}
+                suffix={`${overview?.conversionFunnel?.paidOrders || 0} 单`}
+              />
+            </Col>
+            <Col xs={24} sm={12} xl={6}>
+              <Statistic
+                title="区间实收金额"
+                value={`¥${Number(overview?.conversionFunnel?.paidRevenueCny || 0).toFixed(2)}`}
+                suffix={
+                  (overview?.conversionFunnel?.paidRevenueUsd || 0) > 0
+                    ? `· $${Number(overview?.conversionFunnel?.paidRevenueUsd || 0).toFixed(2)}`
+                    : '· $0.00'
+                }
+              />
+            </Col>
+          </Row>
+          <Tabs
+            style={{ marginTop: 16 }}
+            items={[
+              {
+                key: 'country',
+                label: `按国家/地区（${overview?.conversionFunnel?.byCountry?.length || 0}）`,
+                children: (
+                  <Table<FunnelBreakdownMetric>
+                    rowKey="name"
+                    size="small"
+                    columns={funnelColumns}
+                    dataSource={overview?.conversionFunnel?.byCountry || []}
+                    pagination={{ pageSize: 10, hideOnSinglePage: true }}
+                    scroll={{ x: 760 }}
+                  />
+                ),
+              },
+              {
+                key: 'landing',
+                label: `按首次着陆页（${overview?.conversionFunnel?.byLandingPath?.length || 0}）`,
+                children: (
+                  <Table<FunnelBreakdownMetric>
+                    rowKey="name"
+                    size="small"
+                    columns={funnelColumns}
+                    dataSource={overview?.conversionFunnel?.byLandingPath || []}
+                    pagination={{ pageSize: 10, hideOnSinglePage: true }}
+                    scroll={{ x: 760 }}
+                  />
+                ),
+              },
+              {
+                key: 'source',
+                label: `按来源渠道（${overview?.conversionFunnel?.bySource?.length || 0}）`,
+                children: (
+                  <Table<FunnelBreakdownMetric>
+                    rowKey="name"
+                    size="small"
+                    columns={funnelColumns}
+                    dataSource={overview?.conversionFunnel?.bySource || []}
+                    pagination={{ pageSize: 10, hideOnSinglePage: true }}
+                    scroll={{ x: 760 }}
+                  />
+                ),
+              },
+            ]}
+          />
+        </Card>
 
         <Card
           title="教程内容表现"

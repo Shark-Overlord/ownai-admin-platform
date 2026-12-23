@@ -80,7 +80,7 @@ export function ProjectsPage() {
             <button
               type="button"
               onClick={() => inputRef.current?.click()}
-              className="inline-flex h-9 items-center justify-center gap-2 rounded-md bg-[var(--hero-ink)] px-4 text-sm font-medium text-[var(--hero-bg)] shadow-sm transition-[transform,box-shadow,background-color] duration-150 hover:bg-black focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--hero-ink)]/15"
+              className="inline-flex h-9 items-center justify-center gap-2 rounded-md bg-[var(--hero-ink)] px-4 text-sm font-medium text-[var(--hero-bg)] shadow-sm transition-[transform,box-shadow,opacity] duration-150 hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--hero-ink)]/15"
             >
               <Plus className="h-4 w-4" />
               New Project

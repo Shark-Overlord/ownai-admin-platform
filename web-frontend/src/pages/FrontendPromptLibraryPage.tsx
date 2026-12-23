@@ -2,6 +2,7 @@ import ResourceHotSort from "@/components/ResourceHotSort";
 import { trackResource, useResourceView } from "@/lib/resource-analytics";
 import { usePromptUnlock } from "@/components/prompt/PromptUnlockProvider";
 import { subscribePromptAccess } from "@/lib/prompt-unlock";
+import { fetchVisualReferenceSpec } from "@/lib/design-spec";
 import { useEffect, useRef, useState } from "react";
 import * as DialogPrimitive from "@radix-ui/react-dialog";
 import {
@@ -1621,6 +1622,8 @@ export function PromptDetailDialog({
     ? detail.item.categoryEn || translateTaxonomyName(detail.item.category, "en-US")
     : detail.item.category;
   const [isCopied, setIsCopied] = useState(false);
+  const [isDesignMdLoading, setIsDesignMdLoading] = useState(false);
+  const [isDesignMdCopied, setIsDesignMdCopied] = useState(false);
   const [isFavorited, setIsFavorited] = useState(Boolean(detail.item.favorited));
   const [favoriteCount, setFavoriteCount] = useState(detail.item.favoriteCount ?? 0);
   const [isFavoriteLoading, setIsFavoriteLoading] = useState(false);
@@ -1710,6 +1713,42 @@ export function PromptDetailDialog({
       navigate("/pricing");
     } else {
       redirectToLogin();
+    }
+  };
+
+  const handleCopyDesignMd = async () => {
+    if (detail.item.sourceType !== "artwork" || isDesignMdLoading) {
+      return;
+    }
+    setIsDesignMdLoading(true);
+    try {
+      const spec = await fetchVisualReferenceSpec(detail.item.id, locale);
+      await navigator.clipboard.writeText(spec.designMd);
+      setIsDesignMdCopied(true);
+      window.setTimeout(() => setIsDesignMdCopied(false), 1800);
+      if (spec.usedTrial) {
+        onMessage(
+          isEn
+            ? `Full DESIGN.md copied (${spec.trialRemaining ?? 0} free full exports left)`
+            : `已复制完整 DESIGN.md（剩余 ${spec.trialRemaining ?? 0} 次免费完整体验）`,
+        );
+      } else if (!spec.isFullAccess) {
+        onMessage(
+          isEn
+            ? "Preview DESIGN.md copied — sign in for 2 free full exports or upgrade"
+            : "已复制精简版 DESIGN.md，登录可享 2 次免费完整规范导出",
+        );
+      } else {
+        onMessage(isEn ? "DESIGN.md copied for AI coding tools" : "已复制 DESIGN.md 视觉参考规范");
+      }
+    } catch (error) {
+      if (error instanceof RequestError && error.code === 42900) {
+        onMessage(error.message);
+      } else {
+        onMessage(isEn ? "Failed to export DESIGN.md" : "DESIGN.md 生成失败，请重试");
+      }
+    } finally {
+      setIsDesignMdLoading(false);
     }
   };
 
@@ -1908,6 +1947,32 @@ export function PromptDetailDialog({
               item={detail.item}
               variant="section"
             />
+
+            {detail.item.sourceType === "artwork" ? (
+              <button
+                type="button"
+                disabled={isDesignMdLoading}
+                onClick={() => void handleCopyDesignMd()}
+                className="mt-3 inline-flex h-9 cursor-pointer items-center justify-center gap-2 rounded-[10px] border border-[var(--chat-border)] bg-[var(--chat-control-soft)] px-3.5 text-[13px] font-medium text-[var(--chat-ink)] transition-colors hover:border-[var(--chat-border-strong)] hover:bg-[var(--chat-control-hover)] disabled:opacity-60"
+              >
+                {isDesignMdLoading ? (
+                  <LoaderCircle className="h-3.5 w-3.5 animate-spin" />
+                ) : isDesignMdCopied ? (
+                  <Check className="h-3.5 w-3.5" />
+                ) : (
+                  <FileText className="h-3.5 w-3.5" />
+                )}
+                <span>
+                  {isDesignMdCopied
+                    ? isEn
+                      ? "DESIGN.md Copied"
+                      : "已复制 DESIGN.md"
+                    : isEn
+                      ? "Copy DESIGN.md"
+                      : "复制 DESIGN.md 视觉规范"}
+                </span>
+              </button>
+            ) : null}
 
             {shouldShowSections ? (
               <div className="mt-8">
@@ -3113,6 +3178,11 @@ export function FrontendPromptLibraryPage() {
         <RequestErrorToast
           message={message}
           onClose={() => setMessage(null)}
+          tone={
+            message.includes("已复制") || message.toLowerCase().includes("copied")
+              ? "success"
+              : "error"
+          }
           variant="chat"
         />
       ) : null}

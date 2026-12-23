@@ -141,7 +141,7 @@ export function ProfileMcpPanel({ profile }: ProfileMcpPanelProps) {
 3. 如果是其他客户端（如 Codex / Antigravity / Windsurf）：
    同样添加 command 为 "npx"，args 为 ["-y", "@ownaii/mcp-bridge"] 的 stdio 服务。
 
-配置完成后，初次启动或调用时会自动在默认浏览器打开授权确认页，点击允许即可在 IDE 中直接召回 600+ 顶尖设计切片。`;
+配置完成后，初次启动或调用时会自动在默认浏览器打开授权确认页，点击允许即可在 IDE 中直接召回 940+ 视觉参考图与精炼 DESIGN.md 设计规范。`;
 
   // 手动配置 JSON 片段
   const standardConfigJson = JSON.stringify(
@@ -160,24 +160,24 @@ export function ProfileMcpPanel({ profile }: ProfileMcpPanelProps) {
   // 测试用例列表：仅展示标题 + 复制按钮
   const TEST_CASES = [
     {
-      id: "case-promo",
-      title: "电商促销弹窗切片",
-      prompt: "帮我找一个极简深色风格的电商促销弹窗，需要弹簧阻尼动效与关闭倒计时，直接输出 TSX 切片。",
+      id: "case-saas-spec",
+      title: "深色 SaaS 落地页 DESIGN.md",
+      prompt: "帮我找一套极简深色风格的 SaaS 落地页视觉参考，调用 get_visual_reference_spec 返回 DESIGN.md 设计规范。",
     },
     {
-      id: "case-pricing",
-      title: "企业级 SaaS 定价卡片",
-      prompt: "找一个企业级 SaaS 的深色定价表切片，包含月年切换与推荐套餐高亮交互。",
+      id: "case-pricing-spec",
+      title: "浅色定价页与卡片层级规范",
+      prompt: "帮我提取一套克制浅色系 SaaS 定价页的排版层级、阴影与交互 DESIGN.md 规范，直接按规范生成页面。",
     },
     {
-      id: "case-tabbar",
-      title: "移动端触觉弹性 TabBar",
-      prompt: "找一套移动端 App 底部沉浸式 TabBar 切片，包含触觉弹性微动效与状态栏。",
+      id: "case-mobile-spec",
+      title: "移动端 App 布局与弹簧规范",
+      prompt: "帮我找一套 iOS 极简风移动端 App 视觉参考，返回 390px 布局节奏与触觉弹簧 DESIGN.md 规范。",
     },
     {
-      id: "case-600",
-      title: "检索 600+ 案例与完整源包",
-      prompt: "检索 OwnAI 平台已解构的高质感移动端社交类作品案例，提供切片概览与完整工程 ZIP 直链。",
+      id: "case-browse-refs",
+      title: "先看 5 套参考图再选风格",
+      prompt: "调用 find_design_artworks 帮我推荐 5 套高质感极简官网视觉参考，展示封面图让我挑选后再导出 DESIGN.md。",
     },
   ];
 
@@ -195,18 +195,17 @@ export function ProfileMcpPanel({ profile }: ProfileMcpPanelProps) {
                 MCP 本地 IDE 助手
               </h2>
               {isMember ? (
-                <span className="inline-flex items-center gap-1 rounded-full border border-emerald-500/20 bg-emerald-500/10 px-2 py-0.5 text-[10px] font-medium text-emerald-400">
-                  <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
+                <span className="inline-flex items-center rounded-full border border-emerald-500/20 bg-emerald-500/10 px-2 py-0.5 text-[10px] font-medium text-emerald-500">
                   <span>{isLifetime ? "永久特权已生效" : "会员特权已生效"}</span>
                 </span>
               ) : (
-                <span className="inline-flex items-center gap-1 rounded-full border border-[var(--hero-border)] bg-[var(--hero-bg)] px-2 py-0.5 text-[10px] text-[var(--hero-muted)]">
+                <span className="inline-flex items-center rounded-full border border-[var(--hero-border)] bg-[var(--hero-bg)] px-2 py-0.5 text-[10px] text-[var(--hero-muted)]">
                   未开通会员
                 </span>
               )}
             </div>
             <p className="text-[12px] text-[var(--hero-muted)] mt-0.5">
-              3 步完成配置，在 Cursor / Claude 中自然语言直调 600+ 顶尖设计切片
+              3 步完成配置，在 Cursor / Claude / Codex 中自然语言直调视觉参考图与 DESIGN.md 规范
             </p>
           </div>
         </div>

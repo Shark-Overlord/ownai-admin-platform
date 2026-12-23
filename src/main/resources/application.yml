@@ -102,6 +102,13 @@ ownai:
     oauth2:
       client-id: ${OWNAI_MCP_OAUTH2_CLIENT_ID:ownai-workbuddy-client}
       client-secret: ${OWNAI_MCP_OAUTH2_CLIENT_SECRET:}
+  delivery:
+    audit:
+      enabled: ${OWNAI_DELIVERY_AUDIT_ENABLED:true}
+    rate-limit:
+      member-hourly-limit: ${OWNAI_DELIVERY_MEMBER_HOURLY_LIMIT:80}
+    trial:
+      design-spec-limit: ${OWNAI_DELIVERY_DESIGN_SPEC_TRIAL_LIMIT:2}
 
 creem:
   enabled: ${CREEM_ENABLED:true}
