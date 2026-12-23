@@ -162,13 +162,15 @@ export async function exportStyleBoardSpec(
   projectGoal?: string,
   options?: { signal?: AbortSignal },
 ): Promise<VisualReferenceSpecVO> {
-  const numericIds = artworkIds
-    .map((id) => Number(id))
-    .filter((n) => Number.isFinite(n) && n > 0);
+  // Keep 19-digit Snowflake IDs as strings in JSON so JS Number (IEEE 754) never loses precision;
+  // Jackson deserializes numeric JSON strings into exact 64-bit java.lang.Long.
+  const safeIds = artworkIds
+    .map((id) => String(id).trim())
+    .filter((id) => /^\d+$/.test(id));
   const result = await postJson<VisualReferenceSpecVO>(
     "/artwork/style-board/export",
     {
-      artworkIds: numericIds,
+      artworkIds: safeIds,
       locale,
       projectGoal: projectGoal?.trim() || undefined,
     },
