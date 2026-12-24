@@ -1,5 +1,23 @@
 import request from './request';
 
+export interface RevenuePlanBreakdown {
+  key: string;
+  label: string;
+  paidOrders: number;
+  revenueCny: number;
+  revenueUsd: number;
+}
+
+export interface DailyRevenuePoint {
+  date: string;
+  dailyRevenueCny: number;
+  cumulativeRevenueCny: number;
+  dailyRevenueUsd: number;
+  cumulativeRevenueUsd: number;
+  paidOrders: number;
+  cumulativePaidOrders: number;
+}
+
 export interface DashboardOverview {
   user: {
     total: number;
@@ -19,8 +37,19 @@ export interface DashboardOverview {
   commerce: {
     todayArtworkOrders: number;
     todayMemberOrders: number;
+    todayPaidOrders?: number;
     todayOrderAmount: number;
+    todayOrderAmountUsd?: number;
     pendingOrders: number;
+    totalPaidOrders: number;
+    totalRevenueCny: number;
+    totalRevenueUsd: number;
+    monthPaidOrders: number;
+    monthRevenueCny: number;
+    monthRevenueUsd: number;
+    avgOrderAmountCny: number;
+    planBreakdown: RevenuePlanBreakdown[];
+    revenueTrend: DailyRevenuePoint[];
   };
   point: {
     todayGranted: number;
