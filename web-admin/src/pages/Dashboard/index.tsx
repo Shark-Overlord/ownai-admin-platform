@@ -15,6 +15,7 @@ import {
 import { useNavigate } from 'react-router-dom';
 import type { DashboardOverview } from '../../api/dashboard';
 import { getDashboardOverview } from '../../api/dashboard';
+import RevenueCumulativeCard from '../../components/dashboard/RevenueCumulativeCard';
 
 const zeroOverview: DashboardOverview = {
   user: { total: 0, todayNew: 0, member: 0, month: 0, year: 0, lifetime: 0 },
@@ -25,7 +26,22 @@ const zeroOverview: DashboardOverview = {
     promptAssetUnpublished: 0,
     promptFavoriteTotal: 0,
   },
-  commerce: { todayArtworkOrders: 0, todayMemberOrders: 0, todayOrderAmount: 0, pendingOrders: 0 },
+  commerce: {
+    todayArtworkOrders: 0,
+    todayMemberOrders: 0,
+    todayOrderAmount: 0,
+    todayOrderAmountUsd: 0,
+    pendingOrders: 0,
+    totalPaidOrders: 0,
+    totalRevenueCny: 0,
+    totalRevenueUsd: 0,
+    monthPaidOrders: 0,
+    monthRevenueCny: 0,
+    monthRevenueUsd: 0,
+    avgOrderAmountCny: 0,
+    planBreakdown: [],
+    revenueTrend: [],
+  },
   point: { todayGranted: 0, todayDeducted: 0, totalBalance: 0 },
   imageGeneration: {
     todayTasks: 0,
@@ -42,7 +58,10 @@ const zeroOverview: DashboardOverview = {
 };
 
 function money(value?: number) {
-  return `¥${Number(value || 0).toFixed(2)}`;
+  return `¥${Number(value || 0).toLocaleString('zh-CN', {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  })}`;
 }
 
 function ratio(value: number, total: number) {
@@ -101,7 +120,7 @@ export default function Dashboard() {
   return (
     <PageContainer
       title="概况"
-      content="站点运营总览，统计口径为今天 00:00 至当前时间；待处理和任务状态为当前全量状态。"
+      content="站点运营总览，交易金额与订单仅统计已支付成功订单（已剔除取消、待支付及免费发放）。"
       extra={[
         <Typography.Text key="refresh" type="secondary" onClick={loadOverview} style={{ cursor: 'pointer' }}>
           刷新
@@ -189,23 +208,45 @@ export default function Dashboard() {
           </Col>
 
           <Col xs={24} xl={12}>
-            <Card title="今日交易与积分">
+            <Card
+              title="今日交易与积分"
+              extra={
+                <span style={{ display: 'inline-flex', alignItems: 'center', gap: 12, fontSize: 12 }}>
+                  <Typography.Text type="secondary" style={{ fontSize: 12 }}>仅统计已支付成功</Typography.Text>
+                  <Typography.Link onClick={() => navigate('/member-order')} style={{ fontSize: 12 }}>
+                    订单明细
+                  </Typography.Link>
+                </span>
+              }
+            >
               <Row gutter={[16, 16]}>
                 <Col span={12}>
                   <Statistic
-                    title="作品订单"
+                    title="今日作品成交"
                     value={overview.commerce.todayArtworkOrders}
                     prefix={<ShoppingCartOutlined />}
                   />
                 </Col>
                 <Col span={12}>
-                  <Statistic title="会员订单" value={overview.commerce.todayMemberOrders} prefix={<CrownOutlined />} />
+                  <Statistic
+                    title="今日会员成交"
+                    value={overview.commerce.todayMemberOrders}
+                    prefix={<CrownOutlined />}
+                  />
                 </Col>
                 <Col span={12}>
-                  <Statistic title="今日订单金额" value={money(overview.commerce.todayOrderAmount)} />
+                  <Statistic title="今日实收金额" value={money(overview.commerce.todayOrderAmount)} />
+                  {Number(overview.commerce.todayOrderAmountUsd || 0) > 0 && (
+                    <Typography.Text type="secondary" style={{ fontSize: 12 }}>
+                      含海外 ${Number(overview.commerce.todayOrderAmountUsd).toFixed(2)}
+                    </Typography.Text>
+                  )}
                 </Col>
                 <Col span={12}>
-                  <Statistic title="待支付订单" value={overview.commerce.pendingOrders} />
+                  <Statistic title="历史累计实收" value={money(overview.commerce.totalRevenueCny)} />
+                  <Typography.Text type="secondary" style={{ fontSize: 12 }}>
+                    累计成交 {overview.commerce.totalPaidOrders || 0} 笔
+                  </Typography.Text>
                 </Col>
                 <Col span={12}>
                   <Statistic title="今日发放积分" value={overview.point.todayGranted} />
@@ -215,6 +256,12 @@ export default function Dashboard() {
                 </Col>
               </Row>
             </Card>
+          </Col>
+        </Row>
+
+        <Row gutter={[16, 16]} style={{ marginTop: 16 }}>
+          <Col span={24}>
+            <RevenueCumulativeCard commerce={overview.commerce} />
           </Col>
         </Row>
 

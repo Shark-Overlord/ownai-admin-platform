@@ -2,7 +2,9 @@ package com.yupi.springbootinit.model.vo.dashboard;
 
 import java.io.Serializable;
 import java.math.BigDecimal;
+import java.util.ArrayList;
 import java.util.Date;
+import java.util.List;
 import lombok.Data;
 
 @Data
@@ -63,9 +65,67 @@ public class DashboardOverviewVO implements Serializable {
 
         private Long todayMemberOrders = 0L;
 
+        private Long todayPaidOrders = 0L;
+
         private BigDecimal todayOrderAmount = BigDecimal.ZERO;
 
+        private BigDecimal todayOrderAmountUsd = BigDecimal.ZERO;
+
         private Long pendingOrders = 0L;
+
+        private Long totalPaidOrders = 0L;
+
+        private BigDecimal totalRevenueCny = BigDecimal.ZERO;
+
+        private BigDecimal totalRevenueUsd = BigDecimal.ZERO;
+
+        private Long monthPaidOrders = 0L;
+
+        private BigDecimal monthRevenueCny = BigDecimal.ZERO;
+
+        private BigDecimal monthRevenueUsd = BigDecimal.ZERO;
+
+        private BigDecimal avgOrderAmountCny = BigDecimal.ZERO;
+
+        private List<RevenuePlanBreakdown> planBreakdown = new ArrayList<>();
+
+        private List<DailyRevenuePoint> revenueTrend = new ArrayList<>();
+
+        private static final long serialVersionUID = 1L;
+    }
+
+    @Data
+    public static class RevenuePlanBreakdown implements Serializable {
+
+        private String key;
+
+        private String label;
+
+        private Long paidOrders = 0L;
+
+        private BigDecimal revenueCny = BigDecimal.ZERO;
+
+        private BigDecimal revenueUsd = BigDecimal.ZERO;
+
+        private static final long serialVersionUID = 1L;
+    }
+
+    @Data
+    public static class DailyRevenuePoint implements Serializable {
+
+        private String date;
+
+        private BigDecimal dailyRevenueCny = BigDecimal.ZERO;
+
+        private BigDecimal cumulativeRevenueCny = BigDecimal.ZERO;
+
+        private BigDecimal dailyRevenueUsd = BigDecimal.ZERO;
+
+        private BigDecimal cumulativeRevenueUsd = BigDecimal.ZERO;
+
+        private Long paidOrders = 0L;
+
+        private Long cumulativePaidOrders = 0L;
 
         private static final long serialVersionUID = 1L;
     }
