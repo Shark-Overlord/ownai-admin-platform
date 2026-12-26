@@ -585,7 +585,7 @@ function buildShowcaseHtml(groups, totalCount) {
       </div>
       <h1 class="geo-title">前端精选设计与交互提示词库</h1>
       <p class="geo-desc">
-        面向前端工程师与 UI 设计师的高保真 Prompt 索引库。收录 920+ 款科技落地页、SaaS 管理看板、移动端 App 界面及高频交互原子组件，附带生产级提示词与设计规范，全面适配 Codex、Google Antigravity、Claude Code、Cursor 与 v0。
+        面向前端工程师与 UI 设计师的高保真 Prompt 索引库。收录 1,200+ 款科技落地页、SaaS 管理看板、移动端 App 界面及高频交互原子组件，附带生产级提示词与设计规范，全面适配 Codex、Google Antigravity、Claude Code、Cursor 与 v0。
       </p>
 
       <div class="geo-spec-grid">
@@ -722,7 +722,7 @@ function buildShowcaseHtml(groups, totalCount) {
             <span class="geo-icon" style="color: #60a5fa;">${LUCIDE_ICONS.helpCircle}</span>
             <span>什么是 OwnAI 前端提示词库？</span>
           </h3>
-          <p class="geo-faq-a">OwnAI 提示词库精选 700+ 款现代前端设计与交互范式，覆盖深色科技落地页、SaaS 管理看板、移动端 App、组件及动效设计。每个作品均提供结构化设计说明与可运行的 Prompt，帮助开发者快速生成生产级页面。</p>
+          <p class="geo-faq-a">OwnAI 提示词库精选 1,200+ 款现代前端设计与交互范式，覆盖深色科技落地页、SaaS 管理看板、移动端 App、组件及动效设计。每个作品均提供结构化设计说明与可运行的 Prompt，帮助开发者快速生成生产级页面。</p>
         </div>
         <div class="geo-faq-box">
           <h3 class="geo-faq-q">
@@ -873,9 +873,9 @@ async function main() {
   let outputHtml = templateHtml;
 
   // 1. Title & Description
-  const title = "OwnAI 精品前端提示词库｜920+ 网页设计、SaaS看板、GLSL Shader 与组件提示词";
+  const title = "OwnAI 精品前端提示词库｜1,200+ 网页设计、SaaS看板、GLSL Shader 与组件提示词";
   const desc =
-    "OwnAI 聚合 920+ 前端界面与交互提示词，涵盖深色科技落地页、SaaS后台看板、移动端界面、GLSL Shader 与高频UI组件。附真实渲染效果与可运行代码。";
+    "OwnAI 聚合 1,200+ 前端界面与交互提示词，涵盖深色科技落地页、SaaS后台看板、移动端界面、GLSL Shader 与高频UI组件。附真实渲染效果与可运行代码。";
 
   outputHtml = outputHtml.replace(/<title>[\s\S]*?<\/title>/i, `<title>${esc(title)}</title>`);
   outputHtml = outputHtml.replace(

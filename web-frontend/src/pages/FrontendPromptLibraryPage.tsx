@@ -2435,7 +2435,7 @@ export function FrontendPromptLibraryPage() {
         ? `${routedArtwork.titleEn || routedArtwork.title} — Frontend UI Prompt & Live Preview | OwnAI`
         : `${routedArtwork.titleEn ? `${routedArtwork.titleEn} (${routedArtwork.title})` : routedArtwork.title} · 前端提示词 · OwnAI`
       : isEn
-        ? "Frontend UI Prompt Library — 920+ Landing Pages, SaaS Dashboards, Components & Shaders | OwnAI"
+        ? "Frontend UI Prompt Library — 1,200+ Landing Pages, SaaS Dashboards, Components & Shaders | OwnAI"
         : "前端提示词库｜网页 UI、组件与交互提示词 · OwnAI",
     routedArtwork
       ? (isEn
@@ -2445,7 +2445,7 @@ export function FrontendPromptLibraryPage() {
           ? "Curated frontend UI prompt with live preview and React/Tailwind code specs for Codex, Google Antigravity, Claude Code & Cursor."
           : "附真实渲染效果的前端 UI 提示词与设计规范，深度适配 Codex、Antigravity、Claude 与 Cursor。")
       : (isEn
-        ? "Browse 920+ production-ready frontend UI prompts, React/Tailwind source bundles, and GLSL shaders for Codex, Google Antigravity, Claude Code, and Cursor with live visual previews."
+        ? "Browse 1,200+ production-ready frontend UI prompts, React/Tailwind source bundles, and GLSL shaders for Codex, Google Antigravity, Claude Code, and Cursor with live visual previews."
         : "按页面类型与风格浏览 OwnAI 前端提示词，全面适配 Codex、Antigravity、Claude 与 Cursor，每条附真实渲染效果；免费提示词可直接复制全文。"),
     {
       canonical: routedArtwork

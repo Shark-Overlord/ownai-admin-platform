@@ -319,7 +319,7 @@ export function AuthShell({
             </p>
 
             <h1 className="mt-5 text-center text-[44px] xl:text-[58px] 2xl:text-[68px] font-extrabold leading-[1.08] tracking-[-0.03em] text-white">
-              {isEn ? "1,200+ Frontend Visual References" : "500+ 精美前端提示词"}
+              {isEn ? "1,200+ Frontend Visual References" : "1,200+ 精美前端提示词"}
             </h1>
 
             <p className="mt-5 max-w-[660px] text-center text-[17px] xl:text-[21px] leading-relaxed font-normal tracking-[0.02em] text-white/90">

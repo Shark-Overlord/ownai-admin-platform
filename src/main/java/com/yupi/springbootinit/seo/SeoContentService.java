@@ -53,13 +53,13 @@ public class SeoContentService {
     static final String SITE = "https://ownai.icu";
     static final String DEFAULT_IMAGE = SITE + "/images/design-everything-dark-bg.png";
     static final String SUPPORT_EMAIL = "xh1092968780@gmail.com";
-    static final String SITE_TITLE = "OwnAI｜920+ 前端 UI 提示词、组件源码与 Shader · 适配 Codex / Antigravity / Claude";
-    static final String SITE_DESCRIPTION = "OwnAI 提供 920+ 前端页面、组件、GLSL Shader 与交互提示词，包含真实效果封面、可运行 React/Tailwind 源码与 MCP 设计工具，深度适配 Codex、Antigravity、Claude 与 Cursor。";
+    static final String SITE_TITLE = "OwnAI｜1,200+ 前端 UI 提示词、组件源码与 Shader · 适配 Codex / Antigravity / Claude";
+    static final String SITE_DESCRIPTION = "OwnAI 提供 1,200+ 前端页面、组件、GLSL Shader 与交互提示词，包含真实效果封面、可运行 React/Tailwind 源码与 MCP 设计工具，深度适配 Codex、Antigravity、Claude 与 Cursor。";
     static final String TUTORIALS_TITLE = "OwnAI 系统教程｜前端开发与 Vibe Coding 实战";
     static final String TUTORIALS_DESCRIPTION = "浏览 OwnAI 系统教程、免费文章与章节目录，"
             + "学习前端开发、智能体构建和 Vibe Coding 实战方法。";
-    static final String PROMPTS_TITLE = "前端提示词库｜920+ 网页 UI、组件源码与 GLSL Shader · OwnAI";
-    static final String PROMPTS_DESCRIPTION = "按页面类型与风格浏览 OwnAI 920+ 前端提示词与源码，深度适配 Codex、Antigravity、Claude 与 Cursor，每条附真实渲染效果。";
+    static final String PROMPTS_TITLE = "前端提示词库｜1,200+ 网页 UI、组件源码与 GLSL Shader · OwnAI";
+    static final String PROMPTS_DESCRIPTION = "按页面类型与风格浏览 OwnAI 1,200+ 前端提示词与源码，深度适配 Codex、Antigravity、Claude 与 Cursor，每条附真实渲染效果。";
 
     private static final long CATALOG_TTL_MS = 10 * 60 * 1000L;
     private static final long PAGE_TTL_MS = 5 * 60 * 1000L;
@@ -230,7 +230,7 @@ public class SeoContentService {
         Catalog current = catalog();
         StringBuilder text = new StringBuilder("# OwnAI\n\n")
                 .append("> ").append(SITE_DESCRIPTION).append("\n\n")
-                .append("OwnAI (").append(SITE).append(") provides 920+ production-ready frontend UI prompts, ")
+                .append("OwnAI (").append(SITE).append(") provides 1,200+ production-ready frontend UI prompts, ")
                 .append("runnable HTML/React/Tailwind source bundles, interactive GLSL shaders, HD loopable hero video backgrounds, ")
                 .append("and the OwnAI Design Chrome extension & MCP integration for OpenAI Codex, Google Antigravity, Claude Code, and Cursor. ")
                 .append("One-time passes (no auto-renewal): USD $9 (30-Day) / $39 (1-Year) / $79 (Lifetime) at ")
@@ -559,7 +559,7 @@ public class SeoContentService {
         appendTopicGroup(body, items, current.prompts, "AI Coding Agent Workflows / AI 编程工具工作流", "agent");
         appendTopicGroup(body, items, current.prompts, "UI Categories / 核心页面分类", "category");
         appendTopicGroup(body, items, current.prompts, "Component & Vertical Hubs / 高频垂直场景", "tag");
-        body.append("<p><a href=\"/frontend-prompts\">Browse All 920+ Prompts / 浏览全部提示词</a></p></main>");
+        body.append("<p><a href=\"/frontend-prompts\">Browse All 1,200+ Prompts / 浏览全部提示词</a></p></main>");
 
         Map<String, Object> collection = node("CollectionPage");
         collection.put("@id", url);
@@ -832,7 +832,7 @@ public class SeoContentService {
     private SeoPage pricing() {
         String url = SITE + "/pricing";
         String title = "Pricing — 30-Day, 1-Year & Lifetime Passes ($9 / $39 / $79) | 会员定价 · OwnAI";
-        String desc = "One-time passes with no auto-renewal: USD $9 (30-Day) / $39 (1-Year) / $79 (Lifetime) via card or Apple Pay; CNY ¥29 / ¥128 / ¥298 via Alipay. Instant access to 920+ frontend UI prompts, source code bundles, GLSL shaders, and OwnAI Design MCP.";
+        String desc = "One-time passes with no auto-renewal: USD $9 (30-Day) / $39 (1-Year) / $79 (Lifetime) via card or Apple Pay; CNY ¥29 / ¥128 / ¥298 via Alipay. Instant access to 1,200+ frontend UI prompts, source code bundles, GLSL shaders, and OwnAI Design MCP.";
         String image = SITE + "/images/luminous-dark-membership-crystal.png";
         List<String[]> crumbs = Collections.singletonList(new String[]{"Pricing / 会员方案", url});
 
@@ -877,7 +877,7 @@ public class SeoContentService {
         StringBuilder body = new StringBuilder(breadcrumbHtml(crumbs));
         body.append("<main><h1>OwnAI Design — Chrome Extension & MCP for Codex, Antigravity & Claude</h1>")
                 .append("<p>").append(esc(desc)).append("</p>")
-                .append("<p><a href=\"/pricing\">View Pricing ($9 / $39 / $79)</a> · <a href=\"/frontend-prompts\">Browse 920+ UI Prompts</a></p></main>");
+                .append("<p><a href=\"/pricing\">View Pricing ($9 / $39 / $79)</a> · <a href=\"/frontend-prompts\">Browse 1,200+ UI Prompts</a></p></main>");
 
         Map<String, Object> app = node("SoftwareApplication");
         app.put("@id", url + "#software");

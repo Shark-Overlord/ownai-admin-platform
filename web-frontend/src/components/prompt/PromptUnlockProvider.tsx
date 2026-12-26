@@ -339,8 +339,8 @@ export function PromptUnlockProvider({ children }: { children: ReactNode }) {
                 </Dialog.Title>
                 <Dialog.Description className="mt-1 text-[12px] text-[var(--hero-muted)]">
                   {isEn
-                    ? "Instant access to 920+ UI components, GLSL shaders & full source code"
-                    : "一次开通，畅享 920+ 商业级组件源码、Shader 与解构提示词"}
+                    ? "Instant access to 1,200+ UI components, GLSL shaders & full source code"
+                    : "一次开通，畅享 1,200+ 商业级组件源码、Shader 与解构提示词"}
                 </Dialog.Description>
               </div>
             </header>

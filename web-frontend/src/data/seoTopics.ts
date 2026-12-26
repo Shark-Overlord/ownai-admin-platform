@@ -156,7 +156,7 @@ export const SEO_TOPICS: readonly SeoTopicDefinition[] = [
     titleZh: "OpenAI Codex 前端 UI 提示词与源码合集",
     shortLabelEn: "Codex UI Prompts",
     shortLabelZh: "Codex UI 提示词",
-    descriptionEn: "920+ structured UI prompts, HTML/React/Tailwind source bundles & design-token specs built for OpenAI Codex CLI and cloud tasks.",
+    descriptionEn: "1,200+ structured UI prompts, HTML/React/Tailwind source bundles & design-token specs built for OpenAI Codex CLI and cloud tasks.",
     descriptionZh: "专为 OpenAI Codex CLI 与云端编码任务打造的结构化前端 UI 提示词、React/Tailwind 源码与设计令牌集合，减少反复调试样式的返工。",
     guideEn: "OpenAI Codex ships production layouts fastest when given explicit layout hierarchy, spacing tokens, and breakpoint rules instead of vague visual adjectives. Paste any OwnAI prompt or extracted OwnAI Design spec directly into Codex CLI or your repository AGENTS.md workflow.",
     guideZh: "在 Codex CLI 或任务指令中直接附带 OwnAI 的结构化布局层级、Tailwind 令牌与动效规格，可显著提升首版页面还原度与组件复用率。",

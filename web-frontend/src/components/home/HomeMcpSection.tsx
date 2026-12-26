@@ -361,7 +361,7 @@ export function HomeMcpSection() {
           <p className="mx-auto mt-3 max-w-[660px] text-[14px] leading-7 text-[var(--hero-muted)]">
             {isEn
               ? "Tired of AI shipping generic, template-looking layouts? Query 1,200+ curated visual references right inside your IDE and pull compact DESIGN.md specs that keep every interface crisp."
-              : "还在忍受 AI 写出的页面满是千篇一律的“AI 味”？在 IDE 中用一句自然语言检索 940+ 精选视觉参考，直接返回精炼 DESIGN.md 设计规范，让模型顺着真实审美锚点输出高完成度界面。"}
+              : "还在忍受 AI 写出的页面满是千篇一律的“AI 味”？在 IDE 中用一句自然语言检索 1,200+ 精选视觉参考，直接返回精炼 DESIGN.md 设计规范，让模型顺着真实审美锚点输出高完成度界面。"}
           </p>
 
           <div className="mt-6 flex flex-wrap items-center justify-center gap-2.5">
@@ -552,7 +552,7 @@ export function HomeMcpSection() {
             <p className="mt-1.5 text-[12px] leading-relaxed text-[var(--hero-muted)]">
               {isEn
                 ? "Anchor your coding agent to 1,200+ curated visual references and 60fps demos before it writes a single line of UI."
-                : "直连 940+ 精选视觉参考图与 60fps 演示锚点，让大模型先对齐真实设计标准再写代码，不再产出模板感界面。"}
+                : "直连 1,200+ 精选视觉参考图与 60fps 演示锚点，让大模型先对齐真实设计标准再写代码，不再产出模板感界面。"}
             </p>
           </div>
 

@@ -141,7 +141,7 @@ export function ProfileMcpPanel({ profile }: ProfileMcpPanelProps) {
 3. 如果是其他客户端（如 Codex / Antigravity / Windsurf）：
    同样添加 command 为 "npx"，args 为 ["-y", "@ownaii/mcp-bridge"] 的 stdio 服务。
 
-配置完成后，初次启动或调用时会自动在默认浏览器打开授权确认页，点击允许即可在 IDE 中直接召回 940+ 视觉参考图与精炼 DESIGN.md 设计规范。`;
+配置完成后，初次启动或调用时会自动在默认浏览器打开授权确认页，点击允许即可在 IDE 中直接召回 1,200+ 视觉参考图与精炼 DESIGN.md 设计规范。`;
 
   // 手动配置 JSON 片段
   const standardConfigJson = JSON.stringify(
