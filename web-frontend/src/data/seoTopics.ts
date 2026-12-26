@@ -27,6 +27,12 @@ const CAT_INTERACTIVE = "2125976157499727874";
 const CAT_MOBILE = "2125976169076006914";
 
 export const SEO_TAXONOMY_EN_MAP: Record<string, string> = {
+  "组件": "UI Components",
+  "动效": "Motion & Shaders",
+  "落地页": "Landing Pages",
+  "App界面": "Mobile App UI",
+  "前端UI提示词库": "Frontend UI Prompts",
+  "企业服务页": "Enterprise & SaaS",
   "官网落地页": "Landing Pages & Websites",
   "官网与落地页": "Landing Pages & Websites",
   "页面区块": "UI Sections & Blocks",

@@ -9,6 +9,7 @@ import {
   persistLoginUser,
   sendLoginEmailCode,
 } from "@/lib/auth";
+import { useDocumentMeta } from "@/hooks/useDocumentMeta";
 import { usePreferredLocale } from "@/lib/locale";
 import type { LoginUserVO } from "@/lib/types";
 
@@ -110,6 +111,13 @@ export function LoginPage() {
     import.meta.env.VITE_LOGIN_CAPTCHA_REQUIRED !== "false";
   const { locale } = usePreferredLocale();
   const copy = LOGIN_PAGE_COPY[locale];
+  useDocumentMeta(
+    locale === "en-US" ? "Sign in | OwnAI" : "登录｜OwnAI",
+    locale === "en-US"
+      ? "Sign in to OwnAI with Google, GitHub, or email verification code to access 1,200+ frontend visual references and DESIGN.md specs."
+      : "登录 OwnAI 账号，解锁全站前端视觉参考、源码包与官方 MCP 助手。",
+    { robots: "noindex, nofollow" },
+  );
   const location = useLocation();
   const navigate = useNavigate();
 

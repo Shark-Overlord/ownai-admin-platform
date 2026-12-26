@@ -9,6 +9,7 @@ import {
   registerAndLoginByEmail,
   sendRegisterEmailCode,
 } from "@/lib/auth";
+import { useDocumentMeta } from "@/hooks/useDocumentMeta";
 import { usePreferredLocale } from "@/lib/locale";
 
 const REGISTER_PAGE_COPY = {
@@ -105,6 +106,13 @@ function isValidEmail(value: string) {
 export function RegisterPage() {
   const { locale } = usePreferredLocale();
   const copy = REGISTER_PAGE_COPY[locale];
+  useDocumentMeta(
+    locale === "en-US" ? "Create Account | OwnAI" : "注册｜OwnAI",
+    locale === "en-US"
+      ? "Create your OwnAI account with Google, GitHub, or email to claim 2 free full DESIGN.md exports."
+      : "注册 OwnAI 账号，登录后可免费体验 2 次完整 DESIGN.md 导出。",
+    { robots: "noindex, nofollow" },
+  );
   const location = useLocation();
   const navigate = useNavigate();
   const queryRedirect = new URLSearchParams(location.search).get("redirectTo");
@@ -446,11 +454,22 @@ export function RegisterPage() {
 
             <div className="shrink-0 px-5 pb-5 pt-3">
               <p className="mb-3 text-[12px] leading-5 text-[var(--hero-muted)]">
-                请先阅读
-                <Link className="mx-1 text-[var(--hero-ink)] underline underline-offset-4" to="/legal/terms" target="_blank">《用户协议》</Link>
-                <Link className="mr-1 text-[var(--hero-ink)] underline underline-offset-4" to="/legal/privacy" target="_blank">《隐私政策》</Link>
-                和
-                <Link className="ml-1 text-[var(--hero-ink)] underline underline-offset-4" to="/legal/service-rules" target="_blank">《服务使用规范》</Link>
+                {locale === "en-US" ? (
+                  <>
+                    Please read the{" "}
+                    <Link className="text-[var(--hero-ink)] underline underline-offset-4" to="/legal/terms" target="_blank">Terms of Service</Link>,{" "}
+                    <Link className="text-[var(--hero-ink)] underline underline-offset-4" to="/legal/privacy" target="_blank">Privacy Policy</Link>, and{" "}
+                    <Link className="text-[var(--hero-ink)] underline underline-offset-4" to="/legal/service-rules" target="_blank">Service Rules</Link> first.
+                  </>
+                ) : (
+                  <>
+                    请先阅读
+                    <Link className="mx-1 text-[var(--hero-ink)] underline underline-offset-4" to="/legal/terms" target="_blank">《用户协议》</Link>
+                    <Link className="mr-1 text-[var(--hero-ink)] underline underline-offset-4" to="/legal/privacy" target="_blank">《隐私政策》</Link>
+                    和
+                    <Link className="ml-1 text-[var(--hero-ink)] underline underline-offset-4" to="/legal/service-rules" target="_blank">《服务使用规范》</Link>
+                  </>
+                )}
               </p>
               <label className="flex cursor-pointer items-start gap-3 rounded-[12px] border border-[var(--hero-border)] bg-[var(--hero-ink)]/[0.025] px-3.5 py-3">
                 <input

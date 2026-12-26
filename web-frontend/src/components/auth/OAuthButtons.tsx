@@ -52,32 +52,34 @@ export const GITHUB_OAUTH_STATE_STORAGE_KEY = "ownai-github-oauth-state";
 const GIS_SCRIPT_ID = "ownai-google-gsi-script";
 
 let gsiScriptPromise: Promise<void> | null = null;
+let loadedGsiLang: string | null = null;
 
-function loadGoogleIdentityScript(): Promise<void> {
+function loadGoogleIdentityScript(hl: string): Promise<void> {
   if (typeof window === "undefined") {
     return Promise.reject(new Error("Browser only"));
   }
-  if (window.google?.accounts?.id) {
+  if (window.google?.accounts?.id && loadedGsiLang === hl) {
     return Promise.resolve();
   }
-  if (gsiScriptPromise) {
+  if (gsiScriptPromise && loadedGsiLang === hl) {
     return gsiScriptPromise;
   }
+  const existing = document.getElementById(GIS_SCRIPT_ID) as HTMLScriptElement | null;
+  if (existing && loadedGsiLang !== hl) {
+    existing.remove();
+    gsiScriptPromise = null;
+  }
+  loadedGsiLang = hl;
   gsiScriptPromise = new Promise<void>((resolve, reject) => {
-    const existing = document.getElementById(GIS_SCRIPT_ID) as HTMLScriptElement | null;
-    if (existing) {
-      existing.addEventListener("load", () => resolve(), { once: true });
-      existing.addEventListener("error", () => reject(new Error("Failed to load Google script")), { once: true });
-      return;
-    }
     const script = document.createElement("script");
     script.id = GIS_SCRIPT_ID;
-    script.src = "https://accounts.google.com/gsi/client";
+    script.src = `https://accounts.google.com/gsi/client?hl=${encodeURIComponent(hl)}`;
     script.async = true;
     script.defer = true;
     script.onload = () => resolve();
     script.onerror = () => {
       gsiScriptPromise = null;
+      loadedGsiLang = null;
       reject(new Error("Failed to load Google sign-in script"));
     };
     document.head.appendChild(script);
@@ -126,7 +128,7 @@ export function OAuthButtons({ redirectTo, onSuccess, onError }: OAuthButtonsPro
     let cancelled = false;
     const renderGoogleButton = async () => {
       try {
-        await loadGoogleIdentityScript();
+        await loadGoogleIdentityScript(isZh ? "zh-CN" : "en");
         if (cancelled || !googleContainerRef.current) {
           return;
         }

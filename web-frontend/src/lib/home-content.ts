@@ -121,7 +121,7 @@ function normalizeVideoList(videoList: HomeVideoItem[] | undefined) {
       ...item,
       videoUrl: isNonEmptyString(item.videoUrl) ? item.videoUrl.trim() : undefined,
       posterUrl: item.posterUrl.trim(),
-      alt: isNonEmptyString(item.alt) ? item.alt : `前端界面演示 ${index + 1}`,
+      alt: isNonEmptyString(item.alt) ? item.alt : `Frontend UI Preview ${index + 1}`,
       sort: Number.isFinite(item.sort) ? item.sort : index + 1,
     }))
     .sort((left, right) => left.sort - right.sort);

@@ -1,9 +1,10 @@
-import { lazy, Suspense } from "react";
+import { lazy, Suspense, useEffect } from "react";
 import { RouteLoadBoundary } from "@/components/RouteLoadBoundary";
 import { PromptUnlockProvider } from "@/components/prompt/PromptUnlockProvider";
 import { Navigate, Route, Routes, useLocation } from "react-router-dom";
 import { ProtectedRoute } from "@/components/auth/ProtectedRoute";
 import { SiteAnalyticsTracker } from "@/components/analytics/SiteAnalyticsTracker";
+import { getPreferredLocale, setPreferredLocale } from "@/lib/locale";
 const ContactPage = lazy(() => import("@/pages/ContactPage").then(module => ({ default: module.ContactPage })));
 const FrontendPromptLibraryPage = lazy(() => import("@/pages/FrontendPromptLibraryPage").then(module => ({ default: module.FrontendPromptLibraryPage })));
 const ArtworkDeconstructionPage = lazy(() => import("@/pages/ArtworkDeconstruction"));
@@ -33,25 +34,31 @@ import { AnnouncementPopup } from "@/components/home/AnnouncementPopup";
 
 function RouteRobotsPolicy() {
   const location = useLocation();
-  const topicMatch = location.pathname.match(/^\/topics\/([a-z0-9-]+)$/);
+  const normalizedPath =
+    location.pathname === "/en"
+      ? "/"
+      : location.pathname.startsWith("/en/")
+        ? location.pathname.slice(3)
+        : location.pathname;
+  const topicMatch = normalizedPath.match(/^\/topics\/([a-z0-9-]+)$/);
   const isIndexableTopic =
-    location.pathname === "/topics" ||
+    normalizedPath === "/topics" ||
     Boolean(topicMatch && isValidTopicSlug(topicMatch[1]));
   const potentiallyIndexable =
-    location.pathname === "/" ||
-    location.pathname === "/ownai-design" ||
-    location.pathname === "/codex-reset" ||
-    location.pathname === "/traffic-tags" ||
-    location.pathname === "/tutorials" ||
-    location.pathname === "/frontend-prompts" ||
-    location.pathname === "/playground" ||
+    normalizedPath === "/" ||
+    normalizedPath === "/ownai-design" ||
+    normalizedPath === "/codex-reset" ||
+    normalizedPath === "/traffic-tags" ||
+    normalizedPath === "/tutorials" ||
+    normalizedPath === "/frontend-prompts" ||
+    normalizedPath === "/playground" ||
     isIndexableTopic ||
-    location.pathname === "/video-backgrounds" ||
-    location.pathname === "/pricing" ||
-    /^\/prompts\/\d+$/.test(location.pathname) ||
-    location.pathname.startsWith("/legal/") ||
-    location.pathname.startsWith("/tutorials/books/") ||
-    location.pathname.startsWith("/tutorials/posts/");
+    normalizedPath === "/video-backgrounds" ||
+    normalizedPath === "/pricing" ||
+    /^\/prompts\/\d+$/.test(normalizedPath) ||
+    normalizedPath.startsWith("/legal/") ||
+    normalizedPath.startsWith("/tutorials/books/") ||
+    normalizedPath.startsWith("/tutorials/posts/");
 
   useRobotsMeta(potentiallyIndexable ? null : "noindex, nofollow");
   return null;
@@ -60,11 +67,23 @@ function RouteRobotsPolicy() {
 function App() {
   useTheme(); // Initialize theme on load
   const location = useLocation();
+  useEffect(() => {
+    const path = location.pathname || "";
+    const langParam = new URLSearchParams(location.search).get("lang")?.trim().toLowerCase();
+    if (path === "/en" || path.startsWith("/en/") || langParam === "en" || langParam === "en-us") {
+      setPreferredLocale("en-US");
+    } else if (langParam === "zh" || langParam === "zh-cn") {
+      setPreferredLocale("zh-CN");
+    }
+  }, [location.pathname, location.search]);
   const isDeconstructionRoute = location.pathname.startsWith(
     "/artwork/deconstruction/",
   );
   // Search / AI-citation landings on a single prompt should see the prompt first.
-  const isPromptDetailRoute = location.pathname.startsWith("/prompts/");
+  const isPromptDetailRoute =
+    location.pathname.startsWith("/prompts/") ||
+    location.pathname.startsWith("/en/prompts/");
+  const isEnFallback = getPreferredLocale() === "en-US";
 
   return (
     <>
@@ -72,12 +91,16 @@ function App() {
       <RouteRobotsPolicy />
       {!isDeconstructionRoute && !isPromptDetailRoute && <AnnouncementPopup />}
       <PromptUnlockProvider>
-      <RouteLoadBoundary><Suspense fallback={<main className="flex min-h-[60vh] items-center justify-center gap-3 bg-[var(--hero-surface)] text-[14px] text-[var(--hero-muted)]" role="status">正在加载页面…</main>}><Routes>
+      <RouteLoadBoundary><Suspense fallback={<main className="flex min-h-[60vh] items-center justify-center gap-3 bg-[var(--hero-surface)] text-[14px] text-[var(--hero-muted)]" role="status">{isEnFallback ? "Loading..." : "正在加载页面…"}</main>}><Routes>
       <Route path="/" element={<HomePage />} />
+      <Route path="/en" element={<HomePage />} />
+      <Route path="/en/" element={<HomePage />} />
       <Route path="/ownai-design" element={<OwnAIDesignPage />} />
+      <Route path="/en/ownai-design" element={<OwnAIDesignPage />} />
       <Route path="/codex-reset" element={<CodexResetMonitorPage />} />
       <Route path="/traffic-tags" element={<TrafficTagsPage />} />
       <Route path="/playground" element={<PlaygroundPage />} />
+      <Route path="/en/playground" element={<PlaygroundPage />} />
       <Route path="/image-studio" element={<Navigate to="/image-studio-2" replace />} />
       <Route
         path="/image-studio-2"
@@ -90,9 +113,13 @@ function App() {
       <Route element={<FrontendPromptLibraryPage />}>
         <Route path="/frontend-prompts" />
         <Route path="/prompts/:promptId" />
+        <Route path="/en/frontend-prompts" />
+        <Route path="/en/prompts/:promptId" />
       </Route>
       <Route path="/topics" element={<TopicHubPage />} />
       <Route path="/topics/:slug" element={<TopicHubPage />} />
+      <Route path="/en/topics" element={<TopicHubPage />} />
+      <Route path="/en/topics/:slug" element={<TopicHubPage />} />
       <Route
         path="/artwork/deconstruction/:id"
         element={
@@ -115,7 +142,9 @@ function App() {
         element={<TutorialPostPage />}
       />
       <Route path="/contact" element={<ContactPage />} />
+      <Route path="/en/contact" element={<ContactPage />} />
       <Route path="/legal/:document" element={<LegalPage />} />
+      <Route path="/en/legal/:document" element={<LegalPage />} />
       <Route
         path="/profile"
         element={
@@ -126,10 +155,14 @@ function App() {
       />
       <Route path="/projects" element={<Navigate to="/profile" replace />} />
       <Route path="/pricing" element={<PricingPage />} />
+      <Route path="/en/pricing" element={<PricingPage />} />
       <Route path="/pricing/payment-result" element={<PricingPaymentResultPage />} />
+      <Route path="/en/pricing/payment-result" element={<PricingPaymentResultPage />} />
       <Route path="/auth/login" element={<LoginPage />} />
+      <Route path="/en/auth/login" element={<LoginPage />} />
       <Route path="/auth/callback/github" element={<OAuthCallbackPage />} />
       <Route path="/auth/register" element={<RegisterPage />} />
+      <Route path="/en/auth/register" element={<RegisterPage />} />
       <Route path="/mcp/auth" element={<McpAuthPage />} />
       <Route path="*" element={<Navigate to="/" replace />} />
       </Routes></Suspense></RouteLoadBoundary>

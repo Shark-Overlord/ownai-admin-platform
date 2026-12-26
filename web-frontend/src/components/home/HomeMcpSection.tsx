@@ -11,9 +11,9 @@ import {
   Sparkles,
   Terminal,
 } from "lucide-react";
+import { usePreferredLocale, type AppLocale } from "@/lib/locale";
 import { cn } from "@/lib/utils";
 
-// 解构页同款真实 SVG 图标
 function ToolIcon({ name, className = "h-4 w-4" }: { name: "Cursor" | "Claude" | "Antigravity" | "Codex"; className?: string }) {
   if (name === "Cursor") {
     return (
@@ -66,14 +66,15 @@ interface DemoScenario {
   badge: string;
 }
 
-const DEMO_SCENARIOS: DemoScenario[] = [
-  {
-    id: "saas-dark",
-    tag: "深色 SaaS 落地页",
-    prompt: "帮我找一套极简深色风格的 SaaS 落地页视觉参考，返回可直接喂给模型的 DESIGN.md 设计规范。",
-    toolName: "get_visual_reference_spec",
-    responseFile: "DESIGN.md",
-    responseSnippet: `# DESIGN.md — Monochrome Dark SaaS Landing
+const DEMO_SCENARIOS: Record<AppLocale, DemoScenario[]> = {
+  "zh-CN": [
+    {
+      id: "saas-dark",
+      tag: "深色 SaaS 落地页",
+      prompt: "帮我找一套极简深色风格的 SaaS 落地页视觉参考，返回可直接喂给模型的 DESIGN.md 设计规范。",
+      toolName: "get_visual_reference_spec",
+      responseFile: "DESIGN.md",
+      responseSnippet: `# DESIGN.md — Monochrome Dark SaaS Landing
 
 ![Visual Reference](https://ownai.icu/covers/saas-monochrome.webp)
 - Target Surface: Responsive Web (1440px desktop + 390px mobile)
@@ -92,15 +93,15 @@ const DEMO_SCENARIOS: DemoScenario[] = [
 ## Guardrails (Anti-Patterns)
 - 严格遵循参考图的克制黑白灰、留白比例与 1px 细边框质感
 - 严禁擅自添加高饱和荧光渐变、霓虹发光边框或装饰性小圆点`,
-    badge: "get_visual_reference_spec · DESIGN.md",
-  },
-  {
-    id: "pricing-light",
-    tag: "定价页与卡片层级",
-    prompt: "我要做一张克制浅色系的 SaaS 定价页，帮我提取排版层级、阴影材质与交互手感的 DESIGN.md 规范。",
-    toolName: "get_visual_reference_spec",
-    responseFile: "DESIGN.md",
-    responseSnippet: `# DESIGN.md — Minimal Light Pricing Architecture
+      badge: "get_visual_reference_spec · DESIGN.md",
+    },
+    {
+      id: "pricing-light",
+      tag: "定价页与卡片层级",
+      prompt: "我要做一张克制浅色系的 SaaS 定价页，帮我提取排版层级、阴影材质与交互手感的 DESIGN.md 规范。",
+      toolName: "get_visual_reference_spec",
+      responseFile: "DESIGN.md",
+      responseSnippet: `# DESIGN.md — Minimal Light Pricing Architecture
 
 ![Visual Reference](https://ownai.icu/covers/pricing-minimal-light.webp)
 - Target Surface: Responsive Web (3-column pricing grid)
@@ -119,15 +120,15 @@ const DEMO_SCENARIOS: DemoScenario[] = [
 ## Guardrails (Anti-Patterns)
 - 推荐档位仅通过描边对比与主按钮强调，不使用彩虹渐变按钮
 - 保证 390px 移动端单列堆叠不裁切、按钮对比度 >= 7:1`,
-    badge: "Surface & Typography Tokens",
-  },
-  {
-    id: "mobile-app",
-    tag: "移动端 App 规范",
-    prompt: "帮我挑一套 iOS 极简风移动端 App 视觉参考，返回 390px 布局节奏、安全区与触觉弹簧 DESIGN.md 规范。",
-    toolName: "get_visual_reference_spec",
-    responseFile: "DESIGN.md",
-    responseSnippet: `# DESIGN.md — Editorial iOS Minimal App
+      badge: "Surface & Typography Tokens",
+    },
+    {
+      id: "mobile-app",
+      tag: "移动端 App 规范",
+      prompt: "帮我挑一套 iOS 极简风移动端 App 视觉参考，返回 390px 布局节奏、安全区与触觉弹簧 DESIGN.md 规范。",
+      toolName: "get_visual_reference_spec",
+      responseFile: "DESIGN.md",
+      responseSnippet: `# DESIGN.md — Editorial iOS Minimal App
 
 ![Visual Reference](https://ownai.icu/covers/ios-editorial-app.webp)
 - Target Surface: Mobile App (390px viewport · iOS Safe Area)
@@ -146,9 +147,93 @@ const DEMO_SCENARIOS: DemoScenario[] = [
 ## Guardrails (Anti-Patterns)
 - 底部导航预留 env(safe-area-inset-bottom)，避免与手势条重叠
 - 严禁堆砌浮夸光晕或低对比度灰底浅字`,
-    badge: "Mobile 390px · Motion Spec",
-  },
-];
+      badge: "Mobile 390px · Motion Spec",
+    },
+  ],
+  "en-US": [
+    {
+      id: "saas-dark",
+      tag: "Dark SaaS Landing",
+      prompt: "Find a minimal dark SaaS landing page visual reference and return a compact DESIGN.md spec I can feed directly to my coding agent.",
+      toolName: "get_visual_reference_spec",
+      responseFile: "DESIGN.md",
+      responseSnippet: `# DESIGN.md — Monochrome Dark SaaS Landing
+
+![Visual Reference](https://ownai.icu/covers/saas-monochrome.webp)
+- Target Surface: Responsive Web (1440px desktop + 390px mobile)
+- Motion Reference Video: https://ownai.icu/demos/saas-60fps.mp4
+
+## Color Palette & Surface Tokens
+- background: #0A0A0B   surface: #131316
+- border: rgba(255, 255, 255, 0.09) (1px hairline)
+- textPrimary: #F4F4F5   textSecondary: #A1A1AA
+
+## Typography & Motion Curves
+- Display 48px SemiBold (-0.03em) · Body 15px Regular (1.6)
+- Reveal: cubic-bezier(0.22, 1, 0.36, 1) 240ms
+- Press: spring(stiffness: 420, damping: 28, activeScale: 0.97)
+
+## Guardrails (Anti-Patterns)
+- Preserve exact monochrome restraint, whitespace ratio, and 1px hairline borders
+- Never inject neon purple gradients, glowing borders, or decorative pulsing dots`,
+      badge: "get_visual_reference_spec · DESIGN.md",
+    },
+    {
+      id: "pricing-light",
+      tag: "Minimal Pricing UI",
+      prompt: "Extract a restrained light-mode SaaS pricing DESIGN.md spec covering typography hierarchy, layered shadows, and toggle motion.",
+      toolName: "get_visual_reference_spec",
+      responseFile: "DESIGN.md",
+      responseSnippet: `# DESIGN.md — Minimal Light Pricing Architecture
+
+![Visual Reference](https://ownai.icu/covers/pricing-minimal-light.webp)
+- Target Surface: Responsive Web (3-column pricing grid)
+- Visual Direction: High-contrast monochrome type, quiet elevation, zero marketing clutter
+
+## Color Palette & Surface Tokens
+- background: #FAFAFA   surface: #FFFFFF
+- border: rgba(9, 9, 11, 0.08)   accentBtn: #111113 / #FFFFFF
+- elevation: 0 20px 44px -18px rgba(15, 23, 42, 0.16)
+
+## Typography & Layout Rhythm
+- Price Metric: 44px Bold tabular-nums (-0.03em)
+- Card Radius: 18px · Padding: 28px · Grid Gap: 20px
+- Segmented Toggle: spring(stiffness: 400, damping: 30)
+
+## Guardrails (Anti-Patterns)
+- Highlight the featured tier with crisp border contrast and one solid CTA, never rainbow gradients
+- Maintain clean single-column 390px stacking with >= 7:1 button text contrast`,
+      badge: "Surface & Typography Tokens",
+    },
+    {
+      id: "mobile-app",
+      tag: "Mobile iOS Spec",
+      prompt: "Pick an editorial iOS mobile app visual reference and return its 390px layout rhythm, safe-area rules, and spring physics as DESIGN.md.",
+      toolName: "get_visual_reference_spec",
+      responseFile: "DESIGN.md",
+      responseSnippet: `# DESIGN.md — Editorial iOS Minimal App
+
+![Visual Reference](https://ownai.icu/covers/ios-editorial-app.webp)
+- Target Surface: Mobile App (390px viewport · iOS Safe Area)
+- Motion Reference Video: https://ownai.icu/demos/ios-tab-60fps.mp4
+
+## Color Palette & Surface Tokens
+- canvas: #0B0B0D   sheet: rgba(20, 20, 24, 0.86)
+- backdrop: blur(20px) saturate(160%)
+- hairline: 1px solid rgba(255, 255, 255, 0.10)
+
+## Layout & Haptic Motion Curves
+- Gutter: 16px · Card Radius: 20px (continuous corner)
+- Sheet Detent: spring(stiffness: 380, damping: 28, mass: 0.85)
+- Tab Press: scale 0.96 -> 1.0 (150ms cubic-bezier(0.2, 0, 0, 1))
+
+## Guardrails (Anti-Patterns)
+- Reserve env(safe-area-inset-bottom) on bottom bars to avoid home-indicator overlap
+- Avoid heavy glow halos or low-contrast gray-on-gray controls`,
+      badge: "Mobile 390px · Motion Spec",
+    },
+  ],
+};
 
 const SUPPORTED_TOOLS = [
   { name: "Cursor" as const, label: "Cursor" },
@@ -158,6 +243,8 @@ const SUPPORTED_TOOLS = [
 ];
 
 export function HomeMcpSection() {
+  const { locale } = usePreferredLocale();
+  const isEn = locale === "en-US";
   const navigate = useNavigate();
   const sectionRef = useRef<HTMLElement>(null);
   const [isInView, setIsInView] = useState(false);
@@ -165,14 +252,14 @@ export function HomeMcpSection() {
   const [activeTool, setActiveTool] = useState<"Cursor" | "Claude" | "Codex" | "Antigravity">("Cursor");
   const [scenarioIndex, setScenarioIndex] = useState(0);
 
-  // 打字机状态
   const [typedPrompt, setTypedPrompt] = useState("");
   const [showToolCall, setShowToolCall] = useState(false);
   const [typedSnippet, setTypedSnippet] = useState("");
   const [isTyping, setIsTyping] = useState(false);
 
   const installCmd = "npx -y @ownaii/mcp-bridge";
-  const scenario = DEMO_SCENARIOS[scenarioIndex];
+  const scenarios = DEMO_SCENARIOS[locale];
+  const scenario = scenarios[scenarioIndex % scenarios.length];
 
   const handleCopy = () => {
     navigator.clipboard.writeText(installCmd);
@@ -205,7 +292,6 @@ export function HomeMcpSection() {
     return () => observer.disconnect();
   }, []);
 
-  // 打字机动画调度循环（仅在滚动进入视口后启动，避免首屏滚动掉帧）
   useEffect(() => {
     if (!isInView) {
       return;
@@ -224,15 +310,13 @@ export function HomeMcpSection() {
     const fullSnippet = scenario.responseSnippet;
 
     let pIndex = 0;
-    // 第一阶段：逐字打入提问
     const promptTimer = setInterval(() => {
       if (cancelled) return;
-      pIndex += 1;
+      pIndex += 2;
       setTypedPrompt(fullPrompt.slice(0, pIndex));
       if (pIndex >= fullPrompt.length) {
         clearInterval(promptTimer);
 
-        // 提问完成后稍作停顿，直接流式返回结果代码切片
         delayTimeout = setTimeout(() => {
           if (cancelled) return;
           setShowToolCall(true);
@@ -240,16 +324,16 @@ export function HomeMcpSection() {
           let sIndex = 0;
           snippetTimer = setInterval(() => {
             if (cancelled) return;
-            sIndex += 4;
+            sIndex += 6;
             setTypedSnippet(fullSnippet.slice(0, sIndex));
             if (sIndex >= fullSnippet.length) {
               if (snippetTimer) clearInterval(snippetTimer);
               setIsTyping(false);
             }
           }, 16);
-        }, 280);
+        }, 220);
       }
-    }, 36);
+    }, 28);
 
     return () => {
       cancelled = true;
@@ -257,10 +341,10 @@ export function HomeMcpSection() {
       if (delayTimeout) clearTimeout(delayTimeout);
       if (snippetTimer) clearInterval(snippetTimer);
     };
-  }, [isInView, scenarioIndex]);
+  }, [isInView, scenarioIndex, locale]);
 
   const handleReplay = () => {
-    setScenarioIndex((prev) => (prev + 1) % DEMO_SCENARIOS.length);
+    setScenarioIndex((prev) => (prev + 1) % scenarios.length);
   };
 
   return (
@@ -269,14 +353,15 @@ export function HomeMcpSection() {
       className="border-t border-[var(--hero-border)] bg-[var(--hero-bg)] px-4 py-12 sm:px-6 sm:py-16 lg:px-8 lg:py-20 text-[var(--hero-ink)]"
     >
       <div className="mx-auto max-w-[1120px]">
-        {/* 顶部标题区 - 优雅大居中对齐 */}
         <div className="mx-auto max-w-[760px] text-center pb-10 border-b border-[var(--hero-border)]">
           <h2 className="text-[28px] font-semibold tracking-[-0.045em] sm:text-[38px] text-[var(--hero-ink)]">
-            本地 IDE 直连 · 视觉规范呼之即来
+            {isEn ? "Direct IDE Connection · Visual Specs on Demand" : "本地 IDE 直连 · 视觉规范呼之即来"}
           </h2>
 
           <p className="mx-auto mt-3 max-w-[660px] text-[14px] leading-7 text-[var(--hero-muted)]">
-            还在忍受 AI 写出的页面满是千篇一律的“AI 味”？在 IDE 中用一句自然语言检索 940+ 精选视觉参考，直接返回精炼 DESIGN.md 设计规范，让模型顺着真实审美锚点输出高完成度界面。
+            {isEn
+              ? "Tired of AI shipping generic, template-looking layouts? Query 1,200+ curated visual references right inside your IDE and pull compact DESIGN.md specs that keep every interface crisp."
+              : "还在忍受 AI 写出的页面满是千篇一律的“AI 味”？在 IDE 中用一句自然语言检索 940+ 精选视觉参考，直接返回精炼 DESIGN.md 设计规范，让模型顺着真实审美锚点输出高完成度界面。"}
           </p>
 
           <div className="mt-6 flex flex-wrap items-center justify-center gap-2.5">
@@ -285,7 +370,7 @@ export function HomeMcpSection() {
               onClick={handleGoProfile}
               className="inline-flex h-9 items-center gap-2 rounded-[9px] bg-[var(--hero-ink)] px-4 text-[12px] font-medium text-[var(--hero-bg)] transition-opacity hover:opacity-88 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--hero-ink)]/20"
             >
-              <span>配置 MCP 助手</span>
+              <span>{isEn ? "Set Up MCP Assistant" : "配置 MCP 助手"}</span>
               <ArrowRight className="h-3.5 w-3.5" />
             </button>
             <button
@@ -304,10 +389,9 @@ export function HomeMcpSection() {
           </div>
         </div>
 
-        {/* 支持的 AI 工具展示行（使用解构页真实 SVG 图标） */}
         <div className="mt-8 flex flex-wrap items-center justify-center gap-3 sm:gap-4">
           <div className="flex items-center gap-2 text-[12px] text-[var(--hero-muted)]">
-            <span className="font-medium">支持</span>
+            <span className="font-medium">{isEn ? "Works with" : "支持"}</span>
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
@@ -319,7 +403,7 @@ export function HomeMcpSection() {
                   type="button"
                   onClick={() => {
                     setActiveTool(tool.name);
-                    setScenarioIndex(toolIdx % DEMO_SCENARIOS.length);
+                    setScenarioIndex(toolIdx % scenarios.length);
                   }}
                   className={cn(
                     "inline-flex cursor-pointer items-center gap-2 rounded-full px-3 py-1.5 text-[12px] font-medium transition-all duration-180",
@@ -336,25 +420,20 @@ export function HomeMcpSection() {
           </div>
         </div>
 
-        {/* 核心展示区：仿 iOS Safari 浏览器大窗口 */}
         <div className="mt-6 overflow-hidden rounded-[20px] sm:rounded-[24px] border border-[var(--hero-border)] bg-[var(--hero-surface)] shadow-[0_26px_70px_-20px_rgba(0,0,0,0.55)]">
-          {/* iOS / Safari 浏览器顶栏（1:1 复刻用户设计参考） */}
           <div className="relative flex h-11 items-center justify-between border-b border-[var(--hero-border)] bg-[var(--hero-bg)]/80 px-4 backdrop-blur-md">
-            {/* 左侧三色小圆点 */}
             <div className="flex items-center gap-2">
               <span className="h-2.5 w-2.5 rounded-full bg-[#ff5f56]" />
               <span className="h-2.5 w-2.5 rounded-full bg-[#ffbd2e]" />
               <span className="h-2.5 w-2.5 rounded-full bg-[#27c93f]" />
             </div>
 
-            {/* 中间 Safari 居中椭圆胶囊地址栏 */}
             <div className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2">
               <div className="flex h-6 w-[180px] sm:w-[240px] items-center justify-center rounded-full border border-[var(--hero-border)] bg-[var(--hero-surface)] px-3 text-[11px] font-mono shadow-[0_1px_2px_rgba(0,0,0,0.04)]">
                 <span className="tracking-wide text-[var(--hero-ink)]/70 text-[11px]">ownai.icu</span>
               </div>
             </div>
 
-            {/* 右侧：客户端标识 */}
             <div className="flex items-center gap-2 font-mono text-[11px] text-[var(--hero-muted)]">
               <div className="hidden sm:flex items-center gap-1.5">
                 <ToolIcon name={activeTool} className="h-3.5 w-3.5 opacity-80" />
@@ -363,11 +442,12 @@ export function HomeMcpSection() {
             </div>
           </div>
 
-          {/* 场景快速切换 Tab 栏 */}
           <div className="flex items-center justify-between border-b border-[var(--hero-border)] bg-[var(--hero-surface)]/50 px-4 py-2">
             <div className="flex items-center gap-1.5 overflow-x-auto">
-              <span className="text-[11px] text-[var(--hero-muted)] mr-1 hidden sm:inline">用例示范:</span>
-              {DEMO_SCENARIOS.map((item, idx) => (
+              <span className="text-[11px] text-[var(--hero-muted)] mr-1 hidden sm:inline">
+                {isEn ? "Examples:" : "用例示范:"}
+              </span>
+              {scenarios.map((item, idx) => (
                 <button
                   key={item.id}
                   type="button"
@@ -387,17 +467,15 @@ export function HomeMcpSection() {
             <button
               type="button"
               onClick={handleReplay}
-              title="重新播放或切换用例"
+              title={isEn ? "Switch example" : "重新播放或切换用例"}
               className="inline-flex items-center gap-1 rounded-md px-2 py-1 text-[11px] text-[var(--hero-muted)] hover:text-[var(--hero-ink)] hover:bg-[var(--hero-ink)]/[0.04]"
             >
               <RotateCcw className="h-3 w-3" />
-              <span className="hidden sm:inline">切换演示</span>
+              <span className="hidden sm:inline">{isEn ? "Next Demo" : "切换演示"}</span>
             </button>
           </div>
 
-          {/* 对话式动态逐字终端交互区 */}
           <div className="p-5 sm:p-7 font-mono text-[12px] leading-relaxed space-y-4 bg-[var(--hero-surface)]/30">
-            {/* 开发者提问气泡（带打字机效果） */}
             <div className="flex items-start gap-3">
               <div className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-[var(--hero-border)] bg-[var(--hero-bg)] text-[var(--hero-ink)] shadow-xs">
                 <ToolIcon name={activeTool} className="h-3.5 w-3.5" />
@@ -416,7 +494,6 @@ export function HomeMcpSection() {
               </div>
             </div>
 
-            {/* AI 返回视觉参考与 DESIGN.md 规范 */}
             {showToolCall && (
               <div className="flex items-start gap-3 animate-in fade-in duration-300">
                 <div className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-[var(--hero-border)] bg-[var(--hero-surface)] p-1 shadow-xs overflow-hidden">
@@ -450,9 +527,13 @@ export function HomeMcpSection() {
                     </pre>
 
                     <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pt-2 border-t border-[var(--hero-border)] text-[11px] text-[var(--hero-muted)]">
-                      <span>✓ 已返回视觉参考图、色板/字体/动效 Tokens 与防跑偏约束</span>
+                      <span>
+                        {isEn
+                          ? "✓ Visual anchor, palette/type/motion tokens & anti-pattern guardrails ready"
+                          : "✓ 已返回视觉参考图、色板/字体/动效 Tokens 与防跑偏约束"}
+                      </span>
                       <span className="font-sans font-medium text-[var(--hero-ink)]">
-                        模型可直接按规范生成同风格界面
+                        {isEn ? "Ready for your coding agent to implement" : "模型可直接按规范生成同风格界面"}
                       </span>
                     </div>
                   </div>
@@ -462,45 +543,52 @@ export function HomeMcpSection() {
           </div>
         </div>
 
-        {/* 底部四项特性简介（直击痛点） */}
         <div className="mt-12 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
           <div className="rounded-[14px] border border-[var(--hero-border)] bg-[var(--hero-surface)] p-4">
             <div className="flex items-center gap-2 text-[14px] font-medium text-[var(--hero-ink)]">
               <Sparkles className="h-4 w-4 text-[var(--hero-muted)]" />
-              <span>彻底告别廉价“AI 味”</span>
+              <span>{isEn ? "Zero Generic AI Slop" : "彻底告别廉价“AI 味”"}</span>
             </div>
             <p className="mt-1.5 text-[12px] leading-relaxed text-[var(--hero-muted)]">
-              直连 940+ 精选视觉参考图与 60fps 演示锚点，让大模型先对齐真实设计标准再写代码，不再产出模板感界面。
+              {isEn
+                ? "Anchor your coding agent to 1,200+ curated visual references and 60fps demos before it writes a single line of UI."
+                : "直连 940+ 精选视觉参考图与 60fps 演示锚点，让大模型先对齐真实设计标准再写代码，不再产出模板感界面。"}
             </p>
           </div>
 
           <div className="rounded-[14px] border border-[var(--hero-border)] bg-[var(--hero-surface)] p-4">
             <div className="flex items-center gap-2 text-[14px] font-medium text-[var(--hero-ink)]">
               <FileText className="h-4 w-4 text-[var(--hero-muted)]" />
-              <span>精炼 DESIGN.md 规范直出</span>
+              <span>{isEn ? "Compact DESIGN.md Specs" : "精炼 DESIGN.md 规范直出"}</span>
             </div>
             <p className="mt-1.5 text-[12px] leading-relaxed text-[var(--hero-muted)]">
-              两阶段轻量召回，直接提炼色板、字体比例、留白节奏与 1px 材质层级，不灌冗长代码、省 Token 且更贴合业务。
+              {isEn
+                ? "Two-stage lightweight retrieval delivers exact color, typography, spacing, and 1px hairline tokens without bloating context."
+                : "两阶段轻量召回，直接提炼色板、字体比例、留白节奏与 1px 材质层级，不灌冗长代码、省 Token 且更贴合业务。"}
             </p>
           </div>
 
           <div className="rounded-[14px] border border-[var(--hero-border)] bg-[var(--hero-surface)] p-4">
             <div className="flex items-center gap-2 text-[14px] font-medium text-[var(--hero-ink)]">
               <ShieldCheck className="h-4 w-4 text-[var(--hero-muted)]" />
-              <span>内置动效与防跑偏约束</span>
+              <span>{isEn ? "Built-In Motion & Guardrails" : "内置动效与防跑偏约束"}</span>
             </div>
             <p className="mt-1.5 text-[12px] leading-relaxed text-[var(--hero-muted)]">
-              携带物理弹簧与贝塞尔曲线参数，并写明禁止乱加荧光渐变、冗余胶囊等反模式规则，确保产出克制耐看。
+              {isEn
+                ? "Ships with tuned spring physics, easing curves, and strict anti-pattern rules banning unsolicited neon glow and badge clutter."
+                : "携带物理弹簧与贝塞尔曲线参数，并写明禁止乱加荧光渐变、冗余胶囊等反模式规则，确保产出克制耐看。"}
             </p>
           </div>
 
           <div className="rounded-[14px] border border-[var(--hero-border)] bg-[var(--hero-surface)] p-4">
             <div className="flex items-center gap-2 text-[14px] font-medium text-[var(--hero-ink)]">
               <Layers className="h-4 w-4 text-[var(--hero-muted)]" />
-              <span>跨框架跨 IDE 即插即用</span>
+              <span>{isEn ? "Framework & IDE Agnostic" : "跨框架跨 IDE 即插即用"}</span>
             </div>
             <p className="mt-1.5 text-[12px] leading-relaxed text-[var(--hero-muted)]">
-              一套视觉规范通吃 React、Vue、原生 HTML 或移动端；在 Cursor、Claude、Codex、Antigravity 一句话即召回。
+              {isEn
+                ? "One visual specification works across React, Vue, vanilla HTML, or SwiftUI — summonable in Cursor, Claude, Codex, and Antigravity."
+                : "一套视觉规范通吃 React、Vue、原生 HTML 或移动端；在 Cursor、Claude、Codex、Antigravity 一句话即召回。"}
             </p>
           </div>
         </div>
@@ -508,5 +596,3 @@ export function HomeMcpSection() {
     </section>
   );
 }
-
-

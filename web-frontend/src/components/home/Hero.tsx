@@ -3,12 +3,15 @@ import gsap from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
 import { DiagonalVideoGallery } from "@/components/home/HomeLandingSections";
 import type { HomeHeroContent } from "@/lib/home-content";
+import { usePreferredLocale } from "@/lib/locale";
 import { Link } from "react-router-dom";
 import { ArrowRight } from "lucide-react";
 
 gsap.registerPlugin(ScrollTrigger);
 
 export function Hero({ content }: { content: HomeHeroContent }) {
+  const { locale } = usePreferredLocale();
+  const isEn = locale === "en-US";
   const containerRef = useRef<HTMLElement>(null);
   const copyRef = useRef<HTMLDivElement>(null);
 
@@ -45,6 +48,12 @@ export function Hero({ content }: { content: HomeHeroContent }) {
     return () => media.revert();
   }, []);
 
+  const eyebrow = isEn ? "CURATED · DECONSTRUCTED · AI-READY" : content.eyebrow;
+  const title = isEn ? "1,200+ Frontend Visual References & DESIGN.md" : content.title;
+  const description = isEn
+    ? "Give Claude Code, Codex, Cursor, and Antigravity real visual anchors, runnable UI bundles, and GLSL shaders — zero generic AI slop."
+    : content.description;
+
   return (
     <section
       id="home"
@@ -57,22 +66,32 @@ export function Hero({ content }: { content: HomeHeroContent }) {
       <div className="relative z-[2] mx-auto flex w-full max-w-[1200px] justify-center">
         <div ref={copyRef} className="flex w-full max-w-[1120px] flex-col items-center">
           <div className="hero-title-copy-lockup mt-7 flex w-full flex-col items-center sm:mt-8">
-            <p
-              className="hero-eyebrow-copy font-medium uppercase text-white/80"
-            >
-              {content.eyebrow}
+            <p className="hero-eyebrow-copy font-medium uppercase text-white/80">
+              {eyebrow}
             </p>
 
             <h1 className="mt-4 max-w-[1040px] text-center text-[clamp(38px,4.6vw,64px)] font-semibold leading-[1.1] tracking-[-0.05em] text-white">
-              {content.title}
+              {title}
             </h1>
 
-            <p
-              className="hero-bottom-copy max-w-[760px] text-center font-normal tracking-[0.04em] text-white/80 sm:tracking-[0.08em]"
-            >
-              {content.description}
+            <p className="hero-bottom-copy max-w-[760px] text-center font-normal tracking-[0.02em] text-white/80 sm:tracking-[0.04em]">
+              {description}
             </p>
-            <Link to="/frontend-prompts" className="mt-6 inline-flex h-10 items-center gap-2 rounded-lg bg-white px-4 text-[14px] font-medium text-black transition-colors hover:bg-white/90 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white">浏览前端资源<ArrowRight size={15} /></Link>
+            <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
+              <Link
+                to="/frontend-prompts"
+                className="inline-flex h-10 items-center gap-2 rounded-lg bg-white px-4 text-[14px] font-medium text-black transition-colors hover:bg-white/90 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white"
+              >
+                {isEn ? "Explore Visual Library" : "浏览前端资源"}
+                <ArrowRight size={15} />
+              </Link>
+              <Link
+                to="/playground"
+                className="inline-flex h-10 items-center gap-2 rounded-lg border border-white/25 bg-black/35 px-4 text-[14px] font-medium text-white backdrop-blur-sm transition-colors hover:border-white/45 hover:bg-white/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white"
+              >
+                {isEn ? "Open Free Playground" : "免费调参台"}
+              </Link>
+            </div>
           </div>
         </div>
       </div>
