@@ -15,7 +15,7 @@ import {
 } from "@/lib/auth-session";
 import { usePreferredLocale, type AppLocale } from "@/lib/locale";
 import { useDocumentMeta } from "@/hooks/useDocumentMeta";
-import { createMemberPayment, listMemberPricePlans } from "@/lib/member";
+import { createCreemGuestPayment, createMemberPayment, listMemberPricePlans } from "@/lib/member";
 import { clearMemberReturnPath, normalizeMemberReturnPath, persistMemberReturnPath } from "@/lib/member-return";
 import { easeOutExpo, revealVariants, staggerContainer } from "@/lib/motion";
 import { getCurrentLoginUser } from "@/lib/profile";
@@ -276,6 +276,8 @@ export function PricingPage() {
   const [emailCopied, setEmailCopied] = useState(false);
   const [pendingPurchaseType, setPendingPurchaseType] = useState<MemberPriceConfigPlan["planType"] | null>(null);
   const [purchaseRulesAccepted, setPurchaseRulesAccepted] = useState(false);
+  const [guestEmail, setGuestEmail] = useState("");
+  const [guestEmailError, setGuestEmailError] = useState("");
 
   useEffect(() => {
     if (!currencyManuallySet) {
@@ -447,13 +449,24 @@ export function PricingPage() {
     },
   );
 
-  const handlePurchase = async (planType: MemberPriceConfigPlan["planType"]) => {
+  const GUEST_EMAIL_PATTERN = /^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$/;
+
+  const handlePurchase = async (planType: MemberPriceConfigPlan["planType"], guestEmailInput?: string) => {
     if (paymentInFlight.current) return;
-    if (!getPersistedAuthToken()) {
+    const authToken = getPersistedAuthToken();
+    const isGuestUsd = !authToken && currency === "USD";
+    const normalizedGuestEmail = (guestEmailInput ?? guestEmail).trim().toLowerCase();
+
+    if (!authToken && !isGuestUsd) {
       const redirectTo = memberReturnPath
         ? `/pricing?returnTo=${encodeURIComponent(memberReturnPath)}`
         : "/pricing";
-      navigate("/auth/login", { state: { redirectTo } });
+      navigate(isEn ? "/en/auth/login" : "/auth/login", { state: { redirectTo } });
+      return;
+    }
+
+    if (isGuestUsd && !GUEST_EMAIL_PATTERN.test(normalizedGuestEmail)) {
+      setGuestEmailError(isEn ? "Please enter a valid email address." : "请输入有效的邮箱地址。");
       return;
     }
 
@@ -465,15 +478,23 @@ export function PricingPage() {
     }
 
     setError("");
+    setGuestEmailError("");
     paymentInFlight.current = true;
     setCreatingPlanType(planType);
-    const requestKey = `ownai:${channel}:checkout:${planType}`;
+    const requestKey = isGuestUsd
+      ? `ownai:creem:guest:${planType}:${normalizedGuestEmail}`
+      : `ownai:${channel}:checkout:${planType}`;
     try {
       let requestId = sessionStorage.getItem(requestKey) ?? createPaymentRequestId();
       sessionStorage.setItem(requestKey, requestId);
+      const executeCheckout = (reqId: string) =>
+        isGuestUsd
+          ? createCreemGuestPayment(planType, normalizedGuestEmail, reqId, locale)
+          : createMemberPayment(planType, reqId, channel, locale);
+
       let checkout: Awaited<ReturnType<typeof createMemberPayment>>;
       try {
-        checkout = await createMemberPayment(planType, requestId, channel);
+        checkout = await executeCheckout(requestId);
       } catch (paymentError) {
         const message = paymentError instanceof Error ? paymentError.message : "";
         if (!/payment request has (?:already finished|expired)/i.test(message)) {
@@ -481,7 +502,7 @@ export function PricingPage() {
         }
         requestId = createPaymentRequestId();
         sessionStorage.setItem(requestKey, requestId);
-        checkout = await createMemberPayment(planType, requestId, channel);
+        checkout = await executeCheckout(requestId);
       }
       sessionStorage.setItem(`ownai:alipay:order:${checkout.orderNo}`, requestKey);
 
@@ -516,16 +537,20 @@ export function PricingPage() {
   };
 
   const handlePurchaseIntent = (planType: MemberPriceConfigPlan["planType"]) => {
-    if (!getPersistedAuthToken()) {
+    if (!getPersistedAuthToken() && currency !== "USD") {
       const redirectTo = memberReturnPath
         ? `/pricing?returnTo=${encodeURIComponent(memberReturnPath)}`
         : "/pricing";
-      navigate("/auth/login", { state: { redirectTo } });
+      navigate(isEn ? "/en/auth/login" : "/auth/login", { state: { redirectTo } });
       return;
     }
     setPurchaseRulesAccepted(false);
+    setGuestEmailError("");
     setPendingPurchaseType(planType);
   };
+
+  const isGuestUsdModal = !getPersistedAuthToken() && currency === "USD";
+  const isGuestEmailValid = GUEST_EMAIL_PATTERN.test(guestEmail.trim());
 
   return (
     <div className="pricing-page page-shell relative min-h-screen text-[var(--hero-ink)]">
@@ -637,13 +662,68 @@ export function PricingPage() {
           <DialogPrimitive.Overlay className="fixed inset-0 z-[90] bg-black/65 backdrop-blur-[3px]" />
           <DialogPrimitive.Content className="fixed left-1/2 top-1/2 z-[100] w-[calc(100%-32px)] max-w-[460px] -translate-x-1/2 -translate-y-1/2 rounded-[16px] border border-white/10 bg-[#171717] p-5 text-white shadow-[0_24px_70px_rgba(0,0,0,0.48)] focus:outline-none">
             <DialogPrimitive.Title className="text-[16px] font-semibold">
-              {isEn ? "Confirm Membership Terms" : "确认购买规则"}
+              {isGuestUsdModal
+                ? isEn
+                  ? "Instant Checkout — No Signup Needed"
+                  : "免注册快捷支付"
+                : isEn
+                  ? "Confirm Membership Terms"
+                  : "确认购买规则"}
             </DialogPrimitive.Title>
             <DialogPrimitive.Description className="mt-2 text-[13px] leading-6 text-white/62">
-              {isEn
-                ? "This is a one-time digital membership purchase with no automatic renewal."
-                : "本次购买为会员服务，一次性支付且不自动续费。"}
+              {isGuestUsdModal
+                ? isEn
+                  ? "Enter your email to receive your receipt and unlock OwnAI Pro right after payment."
+                  : "填写邮箱即可直接前往国际银行卡 / Apple Pay 收银台，付款后自动开通会员。"
+                : isEn
+                  ? "This is a one-time digital membership purchase with no automatic renewal."
+                  : "本次购买为会员服务，一次性支付且不自动续费。"}
             </DialogPrimitive.Description>
+
+            {isGuestUsdModal ? (
+              <div className="mt-4 space-y-1.5">
+                <div className="flex items-center justify-between gap-2">
+                  <label htmlFor="guest-checkout-email" className="text-[12px] font-medium text-white/85">
+                    {isEn ? "Email address" : "收据与登录邮箱"}
+                  </label>
+                  <Link
+                    to={isEn ? "/en/auth/login" : "/auth/login"}
+                    state={{
+                      redirectTo: memberReturnPath
+                        ? `${isEn ? "/en/pricing" : "/pricing"}?returnTo=${encodeURIComponent(memberReturnPath)}`
+                        : isEn
+                          ? "/en/pricing"
+                          : "/pricing",
+                    }}
+                    className="text-[11px] text-white/60 underline underline-offset-4 hover:text-white"
+                  >
+                    {isEn ? "Already have an account? Sign in" : "已有账号？去登录"}
+                  </Link>
+                </div>
+                <input
+                  id="guest-checkout-email"
+                  type="email"
+                  autoComplete="email"
+                  value={guestEmail}
+                  onChange={(event) => {
+                    setGuestEmail(event.target.value);
+                    if (guestEmailError) setGuestEmailError("");
+                  }}
+                  placeholder="you@company.com"
+                  className="h-10 w-full rounded-[9px] border border-white/14 bg-white/[0.05] px-3 text-[13px] text-white placeholder:text-white/35 focus:border-white/45 focus:outline-none"
+                />
+                {guestEmailError ? (
+                  <p className="text-[11px] text-rose-400">{guestEmailError}</p>
+                ) : (
+                  <p className="text-[11px] leading-4 text-white/48">
+                    {isEn
+                      ? "We'll automatically provision & sign you into your Pro account after checkout."
+                      : "付款完成后自动创建并登录 Pro 账号；如该邮箱已注册则直接充入原账号。"}
+                  </p>
+                )}
+              </div>
+            ) : null}
+
             <ul className="mt-4 list-disc space-y-2 pl-5 text-[13px] leading-6 text-white/62">
               {isEn ? (
                 <>
@@ -676,17 +756,28 @@ export function PricingPage() {
               </DialogPrimitive.Close>
               <button
                 type="button"
-                disabled={!purchaseRulesAccepted || !pendingPurchaseType}
+                disabled={!purchaseRulesAccepted || !pendingPurchaseType || (isGuestUsdModal && !isGuestEmailValid)}
                 onClick={() => {
                   const planType = pendingPurchaseType;
                   if (!planType) return;
+                  if (isGuestUsdModal && !isGuestEmailValid) {
+                    setGuestEmailError(isEn ? "Please enter a valid email address." : "请输入有效的邮箱地址。");
+                    return;
+                  }
+                  const capturedEmail = guestEmail.trim();
                   setPendingPurchaseType(null);
                   setPurchaseRulesAccepted(false);
-                  void handlePurchase(planType);
+                  void handlePurchase(planType, capturedEmail);
                 }}
                 className="inline-flex h-9 items-center justify-center rounded-[8px] bg-white px-4 text-[13px] font-semibold text-black disabled:cursor-not-allowed disabled:opacity-40"
               >
-                {isEn ? "Agree & Continue to Checkout" : "同意并前往支付"}
+                {isGuestUsdModal
+                  ? isEn
+                    ? "Continue to Card / Apple Pay"
+                    : "前往国际卡 / Apple Pay 支付"
+                  : isEn
+                    ? "Agree & Continue to Checkout"
+                    : "同意并前往支付"}
               </button>
             </div>
           </DialogPrimitive.Content>

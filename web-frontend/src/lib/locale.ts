@@ -91,6 +91,7 @@ export function setPreferredLocale(locale: AppLocale) {
       "/pricing",
       "/frontend-prompts",
       "/topics",
+      "/mcp/auth",
       "/auth/login",
       "/auth/register",
     ];

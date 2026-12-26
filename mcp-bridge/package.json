@@ -1,14 +1,41 @@
 {
   "name": "@ownaii/mcp-bridge",
-  "version": "1.0.4",
-  "description": "OwnAI Design Assistant MCP Server Bridge with Browser One-Click OAuth",
+  "version": "1.1.0",
+  "description": "OwnAI MCP Server — Feed Claude Code, Cursor, Codex & Antigravity 1,200+ real UI visual references, GLSL shaders & compact DESIGN.md specs (zero-login Free Mode + 1-click Pro OAuth).",
   "main": "bin/index.js",
   "bin": {
     "mcp-bridge": "bin/index.js",
     "ownai-mcp": "bin/index.js"
   },
   "type": "commonjs",
-  "keywords": ["mcp", "ownai", "cursor", "claude-desktop", "design-assistant"],
-  "author": "OwnAI Team",
-  "license": "MIT"
+  "homepage": "https://ownai.icu/en",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/Shark-Overlord/ownai-admin-platform.git",
+    "directory": "mcp-bridge"
+  },
+  "bugs": {
+    "url": "https://ownai.icu/en/contact"
+  },
+  "keywords": [
+    "mcp",
+    "model-context-protocol",
+    "ownai",
+    "design-md",
+    "ui-design",
+    "frontend",
+    "claude-code",
+    "claude-desktop",
+    "cursor",
+    "codex",
+    "antigravity",
+    "tailwind",
+    "glsl-shader",
+    "design-system"
+  ],
+  "author": "OwnAI Team <xh1092968780@gmail.com>",
+  "license": "MIT",
+  "engines": {
+    "node": ">=18.0.0"
+  }
 }

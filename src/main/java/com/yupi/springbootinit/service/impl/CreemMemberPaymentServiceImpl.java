@@ -9,6 +9,7 @@ import com.yupi.springbootinit.config.CreemProperties;
 import com.yupi.springbootinit.exception.BusinessException;
 import com.yupi.springbootinit.exception.ThrowUtils;
 import com.yupi.springbootinit.mapper.MemberOrderMapper;
+import com.yupi.springbootinit.model.dto.member.CreemGuestPaymentCreateRequest;
 import com.yupi.springbootinit.model.dto.member.MemberPaymentCreateRequest;
 import com.yupi.springbootinit.model.dto.member.MemberPaymentResumeRequest;
 import com.yupi.springbootinit.model.entity.MemberOrder;
@@ -17,6 +18,7 @@ import com.yupi.springbootinit.model.enums.MemberLevelEnum;
 import com.yupi.springbootinit.model.enums.MemberOrderTypeEnum;
 import com.yupi.springbootinit.model.enums.MemberPlanTypeEnum;
 import com.yupi.springbootinit.model.enums.OrderStatusEnum;
+import com.yupi.springbootinit.model.enums.UserRoleEnum;
 import com.yupi.springbootinit.model.vo.member.MemberPaymentCreateVO;
 import com.yupi.springbootinit.model.vo.member.MemberPaymentStatusVO;
 import com.yupi.springbootinit.service.CreemMemberPaymentService;
@@ -27,6 +29,7 @@ import com.yupi.springbootinit.service.creem.CreemCheckoutQueryResult;
 import com.yupi.springbootinit.service.creem.CreemCheckoutSession;
 import com.yupi.springbootinit.service.creem.CreemPaymentGateway;
 import com.yupi.springbootinit.service.creem.HttpCreemPaymentGateway;
+import jakarta.annotation.Resource;
 import java.io.UnsupportedEncodingException;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
@@ -34,13 +37,23 @@ import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.time.Instant;
+import java.util.ArrayDeque;
 import java.util.Base64;
 import java.util.Date;
-import jakarta.annotation.Resource;
+import java.util.Deque;
+import java.util.Locale;
+import java.util.Set;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.regex.Pattern;
 import javax.crypto.Mac;
 import javax.crypto.spec.SecretKeySpec;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.StringUtils;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.mail.SimpleMailMessage;
+import org.springframework.mail.javamail.JavaMailSender;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -49,8 +62,17 @@ import org.springframework.transaction.annotation.Transactional;
 public class CreemMemberPaymentServiceImpl implements CreemMemberPaymentService {
 
     public static final String PAYMENT_CHANNEL = "creem";
+    private static final String MODE_AUTH = "0";
+    private static final String MODE_GUEST_AUTO_CLAIM = "1";
+    private static final String MODE_GUEST_EXISTING = "2";
+    private static final Pattern EMAIL_PATTERN =
+            Pattern.compile("^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\\.[A-Za-z]{2,}$");
+    private static final int GUEST_IP_MAX_PER_MINUTE = 10;
+    private static final long GUEST_IP_WINDOW_MS = 60_000L;
 
     private final ObjectMapper objectMapper = new ObjectMapper();
+    private final ConcurrentHashMap<String, Deque<Long>> guestIpTimestamps = new ConcurrentHashMap<>();
+    private final Set<String> emailedOrderNos = ConcurrentHashMap.newKeySet();
 
     @Resource
     private MemberOrderMapper memberOrderMapper;
@@ -69,6 +91,12 @@ public class CreemMemberPaymentServiceImpl implements CreemMemberPaymentService 
 
     @Resource
     private CreemMemberPaymentSettlementService settlementService;
+
+    @Autowired(required = false)
+    private JavaMailSender javaMailSender;
+
+    @Value("${spring.mail.username:}")
+    private String mailFrom;
 
     @Override
     @Transactional(rollbackFor = Exception.class)
@@ -89,7 +117,7 @@ public class CreemMemberPaymentServiceImpl implements CreemMemberPaymentService 
                     ErrorCode.OPERATION_ERROR, "This payment request has already finished. Create a new request to buy again.");
             ThrowUtils.throwIf(isExpired(existing), ErrorCode.OPERATION_ERROR,
                     "This payment request has expired. Create a new request to buy again.");
-            return createAndBindSession(existing, loginUser);
+            return createAndBindSession(existing, loginUser, MODE_AUTH, request.getLocale());
         }
 
         Date activeOrderCutoff = new Date(System.currentTimeMillis()
@@ -103,6 +131,69 @@ public class CreemMemberPaymentServiceImpl implements CreemMemberPaymentService 
         }
 
         validatePlanChange(loginUser, planType);
+        MemberOrder order = createPendingCreemOrder(loginUser.getId(), planType, request.getRequestId());
+        return createAndBindSession(order, loginUser, MODE_AUTH, request.getLocale());
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public MemberPaymentCreateVO createGuestPayment(CreemGuestPaymentCreateRequest request, String clientIp) {
+        ThrowUtils.throwIf(request == null, ErrorCode.PARAMS_ERROR, "Request body is required");
+        enforceGuestIpRateLimit(clientIp);
+        ThrowUtils.throwIf(StringUtils.isBlank(request.getRequestId()) || request.getRequestId().length() > 64,
+                ErrorCode.PARAMS_ERROR, "requestId is required and must be within 64 characters");
+        MemberPlanTypeEnum planType = MemberPlanTypeEnum.getEnumByValue(request.getPlanType());
+        ThrowUtils.throwIf(planType == null, ErrorCode.PARAMS_ERROR, "Invalid membership plan");
+        String normalizedEmail = StringUtils.trimToEmpty(request.getCustomerEmail()).toLowerCase(Locale.ROOT);
+        ThrowUtils.throwIf(!EMAIL_PATTERN.matcher(normalizedEmail).matches(),
+                ErrorCode.PARAMS_ERROR, "Please enter a valid email address");
+        ensureCreemConfigured();
+
+        User targetUser = userService.findOrCreateGuestCheckoutUser(normalizedEmail);
+        ThrowUtils.throwIf(targetUser == null || targetUser.getId() == null,
+                ErrorCode.SYSTEM_ERROR, "Unable to prepare guest checkout account");
+        String checkoutMode = isGuestAutoClaimEligible(targetUser) ? MODE_GUEST_AUTO_CLAIM : MODE_GUEST_EXISTING;
+        String effectiveLocale = StringUtils.defaultIfBlank(request.getLocale(), "en-US");
+
+        MemberOrder existing = memberOrderMapper.selectByPaymentRequestIdForUpdate(targetUser.getId(), request.getRequestId());
+        if (existing != null) {
+            ThrowUtils.throwIf(!PAYMENT_CHANNEL.equals(existing.getPaymentChannel())
+                    || !StringUtils.equals(existing.getPlanType(), planType.getValue()),
+                    ErrorCode.PARAMS_ERROR, "Payment request id is already in use");
+            ThrowUtils.throwIf(!OrderStatusEnum.PENDING.getValue().equals(existing.getOrderStatus()),
+                    ErrorCode.OPERATION_ERROR, "This payment request has already finished. Create a new request to buy again.");
+            ThrowUtils.throwIf(isExpired(existing), ErrorCode.OPERATION_ERROR,
+                    "This payment request has expired. Create a new request to buy again.");
+            return createAndBindSession(existing, targetUser, checkoutMode, effectiveLocale);
+        }
+
+        Date activeOrderCutoff = new Date(System.currentTimeMillis()
+                - creemProperties.getPendingOrderTimeoutMinutes() * 60_000L);
+        MemberOrder activePendingOrder = memberOrderMapper.selectActivePendingByUserForUpdate(targetUser.getId(),
+                PAYMENT_CHANNEL, OrderStatusEnum.PENDING.getValue(), activeOrderCutoff);
+        if (activePendingOrder != null) {
+            if (StringUtils.equals(activePendingOrder.getPlanType(), planType.getValue())) {
+                return createAndBindSession(activePendingOrder, targetUser, checkoutMode, effectiveLocale);
+            }
+            if (StringUtils.isNotBlank(activePendingOrder.getThirdPartyOrderNo())) {
+                CreemCheckoutQueryResult queryResult = creemPaymentGateway.queryCheckout(activePendingOrder.getThirdPartyOrderNo());
+                if (queryResult != null && queryResult.isPaid()) {
+                    MemberPlanTypeEnum prevPlan = MemberPlanTypeEnum.getEnumByValue(activePendingOrder.getPlanType());
+                    settlementService.completeOrder(activePendingOrder.getOrderNo(), queryResult.getCheckoutId(),
+                            queryResult.getProductId(), creemProperties.getProductIdForPlan(prevPlan));
+                    throw new BusinessException(ErrorCode.OPERATION_ERROR,
+                            "Your previous membership order already completed. Please sign in with your email.");
+                }
+            }
+            settlementService.markOrderClosed(activePendingOrder.getOrderNo(), OrderStatusEnum.CANCELLED.getValue());
+        }
+
+        validatePlanChange(targetUser, planType);
+        MemberOrder order = createPendingCreemOrder(targetUser.getId(), planType, request.getRequestId());
+        return createAndBindSession(order, targetUser, checkoutMode, effectiveLocale);
+    }
+
+    private MemberOrder createPendingCreemOrder(Long userId, MemberPlanTypeEnum planType, String requestId) {
         String productId = creemProperties.getProductIdForPlan(planType);
         BigDecimal usdPrice = creemProperties.getUsdPriceForPlan(planType);
         ThrowUtils.throwIf(StringUtils.isBlank(productId) || usdPrice == null || usdPrice.compareTo(BigDecimal.ZERO) <= 0,
@@ -111,7 +202,7 @@ public class CreemMemberPaymentServiceImpl implements CreemMemberPaymentService 
         Date now = new Date();
         MemberOrder order = new MemberOrder();
         order.setOrderNo("MEM" + IdUtil.getSnowflakeNextIdStr());
-        order.setUserId(loginUser.getId());
+        order.setUserId(userId);
         order.setMemberLevel(MemberLevelEnum.MEMBER.getValue());
         order.setPlanType(planType.getValue());
         order.setDurationDays(planType.isLifetime() ? 0 : planType.getDurationDays());
@@ -122,13 +213,12 @@ public class CreemMemberPaymentServiceImpl implements CreemMemberPaymentService 
         order.setCurrency("USD");
         order.setPointsAmount(0);
         order.setPaymentChannel(PAYMENT_CHANNEL);
-        order.setPaymentRequestId(request.getRequestId());
+        order.setPaymentRequestId(requestId);
         order.setCreateTime(now);
         order.setUpdateTime(now);
         boolean saved = memberService.save(order);
         ThrowUtils.throwIf(!saved, ErrorCode.OPERATION_ERROR, "Failed to create membership order");
-
-        return createAndBindSession(order, loginUser);
+        return order;
     }
 
     @Override
@@ -146,7 +236,7 @@ public class CreemMemberPaymentServiceImpl implements CreemMemberPaymentService 
                 ErrorCode.OPERATION_ERROR, "Only pending orders can be resumed");
         ThrowUtils.throwIf(isExpired(order), ErrorCode.OPERATION_ERROR,
                 "This payment request has expired. Create a new request to buy again.");
-        return createAndBindSession(order, loginUser);
+        return createAndBindSession(order, loginUser, MODE_AUTH, null);
     }
 
     @Override
@@ -157,17 +247,18 @@ public class CreemMemberPaymentServiceImpl implements CreemMemberPaymentService 
         ThrowUtils.throwIf(!loginUser.getId().equals(order.getUserId()), ErrorCode.NO_AUTH_ERROR);
         ThrowUtils.throwIf(!PAYMENT_CHANNEL.equals(order.getPaymentChannel()), ErrorCode.PARAMS_ERROR,
                 "This order is not a Creem payment");
-        return refreshAndBuildPaymentStatus(order);
+        return refreshAndBuildPaymentStatus(order, MODE_AUTH);
     }
 
     @Override
     public MemberPaymentStatusVO getPaymentStatusByResultToken(String orderNo, String resultToken) {
-        ThrowUtils.throwIf(!verifyResultToken(orderNo, resultToken), ErrorCode.NO_AUTH_ERROR,
+        String checkoutMode = parseAndVerifyResultTokenMode(orderNo, resultToken);
+        ThrowUtils.throwIf(checkoutMode == null, ErrorCode.NO_AUTH_ERROR,
                 "Payment result link is invalid or expired");
         MemberOrder order = memberOrderMapper.selectOne(new QueryWrapper<MemberOrder>().eq("orderNo", orderNo));
         ThrowUtils.throwIf(order == null || !PAYMENT_CHANNEL.equals(order.getPaymentChannel()),
                 ErrorCode.NOT_FOUND_ERROR, "Membership order not found");
-        return refreshAndBuildPaymentStatus(order);
+        return refreshAndBuildPaymentStatus(order, checkoutMode);
     }
 
     @Override
@@ -230,13 +321,14 @@ public class CreemMemberPaymentServiceImpl implements CreemMemberPaymentService 
         }
     }
 
-    private MemberPaymentCreateVO createAndBindSession(MemberOrder order, User loginUser) {
+    private MemberPaymentCreateVO createAndBindSession(MemberOrder order, User loginUser,
+            String checkoutMode, String locale) {
         MemberPlanTypeEnum planType = MemberPlanTypeEnum.getEnumByValue(order.getPlanType());
         String productId = creemProperties.getProductIdForPlan(planType);
         ThrowUtils.throwIf(StringUtils.isBlank(productId), ErrorCode.OPERATION_ERROR, "Creem product is not configured");
 
-        String resultToken = createResultToken(order.getOrderNo());
-        String successUrl = buildSuccessReturnUrl(order.getOrderNo(), resultToken);
+        String resultToken = createResultToken(order.getOrderNo(), checkoutMode);
+        String successUrl = buildSuccessReturnUrl(order.getOrderNo(), resultToken, locale);
 
         CreemCheckoutCommand command = new CreemCheckoutCommand();
         command.setOrderNo(order.getOrderNo());
@@ -260,7 +352,7 @@ public class CreemMemberPaymentServiceImpl implements CreemMemberPaymentService 
         return vo;
     }
 
-    private MemberPaymentStatusVO refreshAndBuildPaymentStatus(MemberOrder order) {
+    private MemberPaymentStatusVO refreshAndBuildPaymentStatus(MemberOrder order, String checkoutMode) {
         CreemCheckoutQueryResult queryResult = null;
         if (OrderStatusEnum.PENDING.getValue().equals(order.getOrderStatus())
                 && StringUtils.isNotBlank(order.getThirdPartyOrderNo())
@@ -297,6 +389,20 @@ public class CreemMemberPaymentServiceImpl implements CreemMemberPaymentService 
             response.setMemberExpireTime(currentUser.getMemberExpireTime());
             response.setMemberActive(MemberLevelEnum.MEMBER.getValue().equals(currentUser.getMemberLevel())
                     && (currentUser.getMemberExpireTime() == null || currentUser.getMemberExpireTime().after(new Date())));
+
+            if (OrderStatusEnum.COMPLETED.getValue().equals(order.getOrderStatus())
+                    && (MODE_GUEST_AUTO_CLAIM.equals(checkoutMode) || MODE_GUEST_EXISTING.equals(checkoutMode))) {
+                String customerEmail = resolveCustomerEmail(currentUser);
+                response.setAccountEmailMasked(maskEmail(customerEmail));
+                if (MODE_GUEST_AUTO_CLAIM.equals(checkoutMode) && isGuestAutoClaimEligible(currentUser)) {
+                    response.setGuestAccountCreated(Boolean.TRUE);
+                    response.setAutoLoginUser(userService.buildLoginUserWithToken(currentUser));
+                    sendGuestWelcomeEmailAsync(order.getOrderNo(), customerEmail, order.getPlanType(), true);
+                } else {
+                    response.setExistingAccountCredited(Boolean.TRUE);
+                    sendGuestWelcomeEmailAsync(order.getOrderNo(), customerEmail, order.getPlanType(), false);
+                }
+            }
         }
         return response;
     }
@@ -314,9 +420,13 @@ public class CreemMemberPaymentServiceImpl implements CreemMemberPaymentService 
         return null;
     }
 
-    private String buildSuccessReturnUrl(String orderNo, String resultToken) {
+    private String buildSuccessReturnUrl(String orderNo, String resultToken, String locale) {
         String baseUrl = StringUtils.defaultIfBlank(creemProperties.getFrontendReturnUrl(),
                 "https://ownai.icu/pricing/payment-result");
+        boolean preferEn = StringUtils.isNotBlank(locale) && locale.toLowerCase(Locale.ROOT).startsWith("en");
+        if (preferEn && baseUrl.contains("/pricing/payment-result") && !baseUrl.contains("/en/pricing/payment-result")) {
+            baseUrl = baseUrl.replace("/pricing/payment-result", "/en/pricing/payment-result");
+        }
         String separator = baseUrl.contains("?") ? "&" : "?";
         return baseUrl + separator
                 + "orderNo=" + urlEncode(orderNo)
@@ -333,37 +443,142 @@ public class CreemMemberPaymentServiceImpl implements CreemMemberPaymentService 
     }
 
     public String createResultToken(String orderNo) {
+        return createResultToken(orderNo, MODE_AUTH);
+    }
+
+    public String createResultToken(String orderNo, String checkoutMode) {
         long expiresAt = Instant.now().getEpochSecond() + 30 * 60L;
+        String safeMode = StringUtils.defaultIfBlank(checkoutMode, MODE_AUTH);
         String payload = Base64.getUrlEncoder().withoutPadding()
-                .encodeToString((orderNo + ":" + expiresAt).getBytes(StandardCharsets.UTF_8));
+                .encodeToString((orderNo + ":" + expiresAt + ":" + safeMode).getBytes(StandardCharsets.UTF_8));
         String sig = Base64.getUrlEncoder().withoutPadding().encodeToString(signResultPayload(payload));
         return payload + "." + sig;
     }
 
     public boolean verifyResultToken(String orderNo, String token) {
+        return parseAndVerifyResultTokenMode(orderNo, token) != null;
+    }
+
+    private String parseAndVerifyResultTokenMode(String orderNo, String token) {
         if (StringUtils.isAnyBlank(orderNo, token) || !creemProperties.isConfigured()) {
-            return false;
+            return null;
         }
         String[] parts = token.split("\\.", -1);
         if (parts.length != 2) {
-            return false;
+            return null;
         }
         try {
             byte[] expected = signResultPayload(parts[0]);
             byte[] actual = Base64.getUrlDecoder().decode(parts[1]);
             if (!MessageDigest.isEqual(expected, actual)) {
-                return false;
+                return null;
             }
             String decoded = new String(Base64.getUrlDecoder().decode(parts[0]), StandardCharsets.UTF_8);
-            int idx = decoded.lastIndexOf(':');
-            if (idx <= 0 || !orderNo.equals(decoded.substring(0, idx))) {
-                return false;
+            String[] segments = decoded.split(":", -1);
+            if (segments.length != 2 && segments.length != 3) {
+                return null;
             }
-            long expiresAt = Long.parseLong(decoded.substring(idx + 1));
-            return expiresAt >= Instant.now().getEpochSecond();
+            if (!orderNo.equals(segments[0])) {
+                return null;
+            }
+            long expiresAt = Long.parseLong(segments[1]);
+            if (expiresAt < Instant.now().getEpochSecond()) {
+                return null;
+            }
+            if (segments.length == 3) {
+                String mode = segments[2];
+                if (!MODE_AUTH.equals(mode) && !MODE_GUEST_AUTO_CLAIM.equals(mode) && !MODE_GUEST_EXISTING.equals(mode)) {
+                    return null;
+                }
+                return mode;
+            }
+            return MODE_AUTH;
         } catch (RuntimeException e) {
+            return null;
+        }
+    }
+
+    private boolean isGuestAutoClaimEligible(User user) {
+        if (user == null) {
             return false;
         }
+        String role = StringUtils.defaultIfBlank(user.getUserRole(), UserRoleEnum.USER.getValue());
+        return UserRoleEnum.USER.getValue().equals(role)
+                && user.getUserPassword() != null
+                && user.getUserPassword().startsWith("!guest!")
+                && StringUtils.isBlank(user.getGoogleSub())
+                && StringUtils.isBlank(user.getGithubId());
+    }
+
+    private String maskEmail(String email) {
+        if (StringUtils.isBlank(email) || !email.contains("@")) {
+            return null;
+        }
+        int at = email.indexOf('@');
+        String local = email.substring(0, at);
+        String domain = email.substring(at);
+        if (local.length() <= 2) {
+            return local.charAt(0) + "***" + domain;
+        }
+        return local.substring(0, 2) + "***" + domain;
+    }
+
+    private void enforceGuestIpRateLimit(String clientIp) {
+        String key = StringUtils.defaultIfBlank(clientIp, "unknown");
+        long now = System.currentTimeMillis();
+        Deque<Long> deque = guestIpTimestamps.computeIfAbsent(key, k -> new ArrayDeque<>());
+        synchronized (deque) {
+            while (!deque.isEmpty() && now - deque.peekFirst() > GUEST_IP_WINDOW_MS) {
+                deque.pollFirst();
+            }
+            if (deque.size() >= GUEST_IP_MAX_PER_MINUTE) {
+                throw new BusinessException(ErrorCode.TOO_MANY_REQUESTS,
+                        "Too many checkout requests. Please wait a minute and try again.");
+            }
+            deque.addLast(now);
+        }
+    }
+
+    private void sendGuestWelcomeEmailAsync(String orderNo, String email, String planType, boolean isNewAccount) {
+        if (javaMailSender == null || StringUtils.isBlank(mailFrom) || StringUtils.isBlank(email)) {
+            return;
+        }
+        if (emailedOrderNos.size() > 10_000) {
+            emailedOrderNos.clear();
+        }
+        if (!emailedOrderNos.add(orderNo)) {
+            return;
+        }
+        CompletableFuture.runAsync(() -> {
+            try {
+                SimpleMailMessage msg = new SimpleMailMessage();
+                msg.setFrom(mailFrom);
+                msg.setTo(email);
+                msg.setSubject("Welcome to OwnAI Pro — Your Membership Is Active (" + orderNo + ")");
+                String planLabel = "lifetime".equals(planType) ? "Lifetime Access"
+                        : "year".equals(planType) ? "1-Year Pass" : "30-Day Pass";
+                StringBuilder body = new StringBuilder();
+                body.append("Hi,\n\n")
+                        .append("Thank you for upgrading to OwnAI Pro (").append(planLabel).append(").\n")
+                        .append("Order No: ").append(orderNo).append("\n\n");
+                if (isNewAccount) {
+                    body.append("We automatically created your OwnAI Pro account using ").append(email).append(".\n")
+                            .append("Whenever you sign in on another device, open https://ownai.icu/en/auth/login ")
+                            .append("and sign in using Email Verification Code, Google, or GitHub with this exact email.\n\n");
+                } else {
+                    body.append("Your OwnAI Pro pass has been credited directly to your existing account (").append(email).append(").\n")
+                            .append("Sign in at https://ownai.icu/en/auth/login to access all 1,200+ assets and MCP tools.\n\n");
+                }
+                body.append("Quick links:\n")
+                        .append("- Browse 1,200+ Visual References: https://ownai.icu/en/frontend-prompts\n")
+                        .append("- Set up IDE MCP (`npx -y @ownaii/mcp-bridge --login`): https://ownai.icu/en/mcp/auth\n")
+                        .append("- Support: xh1092968780@gmail.com\n");
+                msg.setText(body.toString());
+                javaMailSender.send(msg);
+            } catch (Exception e) {
+                log.warn("Best-effort guest welcome email failed for order {}: {}", orderNo, e.getMessage());
+            }
+        });
     }
 
     private byte[] signResultPayload(String payload) {

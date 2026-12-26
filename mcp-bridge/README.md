@@ -1,61 +1,118 @@
-# OwnAI MCP Server (智能设计与解构助手)
+# @ownaii/mcp-bridge
 
-通过 MCP (Model Context Protocol) 协议，让 Cursor、Claude Desktop 等 AI 客户端直接连接您的 OwnAI 设计资产库。
+**Stop shipping generic AI slop.** Connect Claude Code, Cursor, OpenAI Codex, Antigravity, or Claude Desktop directly to **OwnAI** — 1,200+ curated frontend visual references, interactive GLSL shaders, physical spring motion tokens, and compact `DESIGN.md` specifications.
 
-## ✨ 核心能力
+Works **instantly with zero signup** in Free Mode, with optional 1-click browser login to unlock all 1,200+ Pro references, full runnable source bundles, and personal favorites.
 
-1. **🎨 检索您的个人解构收藏**：直接调用工作台解构收藏的切片代码、提示词、图标与媒体文件。
-2. **🧩 平台设计作品库检索**：检索高质量前端设计作品与解构规范，辅助 AI 编写前端页面。
-3. **⚡ 全自动化网页一键授权**：无需手动输入或复制 API Key，首次启动自动调起浏览器完成授权。
-4. **👑 会员权益绑定**：面向月度、年度、永久付费会员提供，支持实时有效期验证。
-
----
-
-## 🚀 接入指南
-
-### 1. 在 Cursor 中配置
-
-打开 Cursor `Settings` -> `Features` -> `MCP` -> 点击 `+ Add New MCP Server`：
-
-* **Name**: `ownai-design`
-* **Type**: `command`
-* **Command**:
-  ```bash
-  node E:/JAVA_project/springboot-init-master/mcp-bridge/bin/index.js
-  ```
-  *(若已发布为全局包，可直接输入 `npx -y @ownai/mcp-server`)*
+- **Web Library**: [https://ownai.icu/en](https://ownai.icu/en)
+- **Free Interactive Playground**: [https://ownai.icu/en/playground](https://ownai.icu/en/playground)
+- **One-Time Pro Passes ($9 / $39 / $79 — No Auto-Renewal)**: [https://ownai.icu/en/pricing](https://ownai.icu/en/pricing)
 
 ---
 
-### 2. 在 Claude Desktop 中配置
+## Quickstart (Zero Login Required)
 
-打开 Claude Desktop 配置文件：
-* **macOS**: `~/Library/Application Support/Claude/claude_desktop_config.json`
-* **Windows**: `%APPDATA%\Claude\claude_desktop_config.json`
+Add `@ownaii/mcp-bridge` to your AI coding client. On first run with no saved token, it connects automatically in **Free Preview Mode** — no account, API key, or browser popup required.
 
-添加如下配置：
+### Claude Code (CLI)
+
+```bash
+claude mcp add ownai-design -- npx -y @ownaii/mcp-bridge
+```
+
+### Cursor (`~/.cursor/mcp.json` or Project `.cursor/mcp.json`)
 
 ```json
 {
   "mcpServers": {
     "ownai-design": {
-      "command": "node",
-      "args": ["E:/JAVA_project/springboot-init-master/mcp-bridge/bin/index.js"]
+      "command": "npx",
+      "args": ["-y", "@ownaii/mcp-bridge"]
     }
   }
 }
 ```
 
+### Claude Desktop
+
+Add to:
+- **macOS**: `~/Library/Application Support/Claude/claude_desktop_config.json`
+- **Windows**: `%APPDATA%\Claude\claude_desktop_config.json`
+
+```json
+{
+  "mcpServers": {
+    "ownai-design": {
+      "command": "npx",
+      "args": ["-y", "@ownaii/mcp-bridge"]
+    }
+  }
+}
+```
+
+### OpenAI Codex CLI (`~/.codex/config.toml`)
+
+```toml
+[mcp_servers.ownai-design]
+command = "npx"
+args = ["-y", "@ownaii/mcp-bridge"]
+```
+
+### Google Antigravity / Windsurf
+
+Add the standard stdio server entry with `command: "npx"` and `args: ["-y", "@ownaii/mcp-bridge"]` in your MCP configuration.
+
 ---
 
-### 3. 一键授权使用
+## Try These Prompts Right Away
 
-1. 保存配置后，启动 Cursor 或 Claude Desktop；
-2. 浏览器会自动弹出 OwnAI 授权页面；
-3. 登录并点击 **【确认授权给 Cursor / Claude Desktop】**；
-4. 页面提示“授权成功”后，返回 AI 客户端即可直接开始对话！
+Once connected, paste any of these into your AI coding agent:
 
-#### 对话示例：
-* *"帮我查看我在 OwnAI 收藏的所有状态栏组件切片代码"*
-* *"搜索 OwnAI 平台关于登录页的设计作品并提供解构参考"*
-* *"查询最新的 Claude 质感提示词模板"*
+- *"Use OwnAI `get_visual_reference_spec` to find a restrained dark SaaS landing page and return its `DESIGN.md` + preview image before coding."*
+- *"Call `find_design_artworks` for 5 minimalist editorial pricing pages so I can pick a visual anchor."*
+- *"Call `find_motion_presets` for a crisp tactile spring button press in Framer Motion and Tailwind CSS."*
+- *"Fetch a light-mode monochrome dashboard design system via `get_design_system` and follow its exact spacing and contrast guardrails."*
+
+---
+
+## Free Mode vs. Pro Pass
+
+| Capability | Free Mode (Default, Zero Login) | OwnAI Pro (`--login`) |
+| --- | --- | --- |
+| Instant setup with no account or API key | Yes | 1-click browser OAuth |
+| `get_visual_reference_spec` (Visual preview + `DESIGN.md`) | Free catalog | All 1,200+ curated references |
+| `find_design_artworks` (Visual browsing with cover screenshots) | Yes | Yes |
+| `get_design_system` (Color, typography, layout & motion tokens) | Yes | Full deconstructed tokens |
+| `find_motion_presets` (Framer Motion / CSS / Tailwind springs) | Yes | Yes |
+| `find_prompts_for_creation` (Public UI prompt templates) | Free prompts | Full Pro prompt library |
+| `find_design_components` & full React/HTML/Shader source slices | — | Included |
+| Personal saved collections & favorites sync | — | Included |
+
+### Connecting Your Pro Account
+
+If you hold an OwnAI Pro pass (**30-Day $9**, **1-Year $39**, or **Lifetime $79** — one-time payment via Card / Apple Pay, no recurring subscription at [ownai.icu/en/pricing](https://ownai.icu/en/pricing)):
+
+```bash
+npx -y @ownaii/mcp-bridge --login
+```
+
+This opens a 1-click authorization page in your browser and stores your token locally at `~/.ownai/mcp-auth.json`. Future sessions automatically upgrade to the full Pro MCP endpoint.
+
+---
+
+## CLI Options & Environment Variables
+
+| Option / Env Var | Description |
+| --- | --- |
+| `--login` / `OWNAI_MCP_LOGIN=1` | Open browser for 1-click Pro OAuth and save `~/.ownai/mcp-auth.json` |
+| `--free` / `OWNAI_MCP_FREE=1` | Force zero-login Free Preview Mode (`/mcp/free/sse`) |
+| `--logout` | Remove saved local credentials (`~/.ownai/mcp-auth.json`) |
+| `OWNAI_MCP_TOKEN` | Provide an `omk_...` token directly via environment variable (CI / headless) |
+| `OWNAI_API_URL` | Override API base URL (default: `https://ownai.icu/api`) |
+| `OWNAI_WEB_URL` | Override web base URL (default: `https://ownai.icu`) |
+
+---
+
+## License & Support
+
+MIT License. Questions or enterprise inquiries: [xh1092968780@gmail.com](mailto:xh1092968780@gmail.com)
