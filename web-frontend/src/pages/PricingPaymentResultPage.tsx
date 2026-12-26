@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useState } from "react";
-import { CheckCircle2, CircleAlert, Copy, LoaderCircle } from "lucide-react";
+import { CheckCircle2, CircleAlert, Copy, LoaderCircle, Terminal } from "lucide-react";
 import { Link, useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { Navbar } from "@/components/home/Navbar";
 import { contactContent } from "@/data/contact";
-import { getPersistedAuthToken, updatePersistedLoginUser } from "@/lib/auth-session";
+import { getPersistedAuthToken, persistLoginUser, updatePersistedLoginUser } from "@/lib/auth-session";
 import { usePreferredLocale, type AppLocale } from "@/lib/locale";
 import {
   getAlipayPaymentResultStatus,
@@ -44,6 +44,7 @@ export function PricingPaymentResultPage() {
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(true);
   const [contactCopied, setContactCopied] = useState(false);
+  const [autoSignedIn, setAutoSignedIn] = useState(false);
 
   const refresh = useCallback(async () => {
     if (!orderNo) {
@@ -53,7 +54,7 @@ export function PricingPaymentResultPage() {
     }
     const authToken = getPersistedAuthToken();
     if (!authToken && !resultToken) {
-      navigate("/auth/login", {
+      navigate(isEn ? "/en/auth/login" : "/auth/login", {
         replace: true,
         state: { redirectTo: `${location.pathname}${location.search}` },
       });
@@ -67,17 +68,22 @@ export function PricingPaymentResultPage() {
           : await getAlipayPaymentResultStatus(orderNo, resultToken);
       setStatus(nextStatus);
       setError("");
-      if (nextStatus.orderStatus === "completed" && authToken) {
-        if (nextStatus.orderType === "point_recharge") {
-          if (typeof nextStatus.pointBalance === "number") {
-            updatePersistedLoginUser({ pointBalance: nextStatus.pointBalance });
+      if (nextStatus.orderStatus === "completed") {
+        if (!authToken && nextStatus.autoLoginUser?.token) {
+          persistLoginUser(nextStatus.autoLoginUser);
+          setAutoSignedIn(true);
+        } else if (authToken) {
+          if (nextStatus.orderType === "point_recharge") {
+            if (typeof nextStatus.pointBalance === "number") {
+              updatePersistedLoginUser({ pointBalance: nextStatus.pointBalance });
+            }
+          } else {
+            updatePersistedLoginUser({
+              memberExpireTime: nextStatus.memberExpireTime ?? undefined,
+              memberLevel: "member",
+              memberPlanType: nextStatus.memberPlanType ?? undefined,
+            });
           }
-        } else {
-          updatePersistedLoginUser({
-            memberExpireTime: nextStatus.memberExpireTime ?? undefined,
-            memberLevel: "member",
-            memberPlanType: nextStatus.memberPlanType ?? undefined,
-          });
         }
       }
     } catch (statusError) {
@@ -119,8 +125,11 @@ export function PricingPaymentResultPage() {
   const isComplete = status?.orderStatus === "completed";
   const isRecharge = status?.orderType === "point_recharge";
   const isTerminal = status && status.orderStatus !== "pending";
-  const isLoggedIn = Boolean(getPersistedAuthToken());
+  const isLoggedIn = Boolean(getPersistedAuthToken()) || autoSignedIn;
   const memberReturnPath = isComplete && isLoggedIn && !isRecharge ? getMemberReturnPath() : null;
+  const libraryPath = isEn ? "/en/frontend-prompts" : "/frontend-prompts";
+  const pricingPath = isEn ? "/en/pricing" : "/pricing";
+  const loginPath = isEn ? "/en/auth/login" : "/auth/login";
 
   return (
     <div className="pricing-page page-shell min-h-screen text-[var(--hero-ink)]">
@@ -135,9 +144,11 @@ export function PricingPaymentResultPage() {
               ? (isEn ? "Confirming payment..." : "正在确认支付结果")
               : isComplete && isRecharge
                 ? (isEn ? "Points Credited" : "积分充值成功")
-                : status
-                  ? STATUS_LABEL[locale][status.orderStatus]
-                  : (isEn ? "Unable to confirm order" : "无法确认订单")}
+                : isComplete && autoSignedIn
+                  ? (isEn ? "Membership Activated & Signed In!" : "会员已开通并自动登录")
+                  : status
+                    ? STATUS_LABEL[locale][status.orderStatus]
+                    : (isEn ? "Unable to confirm order" : "无法确认订单")}
           </h1>
           <p className="mt-3 text-sm leading-6 text-[var(--hero-muted)]">
             {orderNo
@@ -154,12 +165,38 @@ export function PricingPaymentResultPage() {
           {status?.failureReason ? <p className="mt-2 text-sm text-red-500">{status.failureReason}</p> : null}
           {error ? <p className="mt-2 text-sm text-red-500">{error}</p> : null}
 
+          {isComplete && !isRecharge && autoSignedIn && (
+            <div className="mt-6 rounded-[12px] border border-emerald-500/25 bg-emerald-500/10 p-5 text-left">
+              <p className="text-[14px] font-semibold text-emerald-300">
+                {isEn ? "Instant Pro Account Ready" : "已自动创建并登录 OwnAI Pro 账号"}
+              </p>
+              <p className="mt-1.5 text-[13px] leading-6 text-[var(--hero-muted)]">
+                {isEn
+                  ? `You are now signed in${status?.accountEmailMasked ? ` as ${status.accountEmailMasked}` : ""}. Whenever you sign in on another device, use Email Verification Code, Google, or GitHub with this same email.`
+                  : `当前已自动登录${status?.accountEmailMasked ? `（${status.accountEmailMasked}）` : ""}。后续在其他设备登录时，使用同一邮箱验证码或 Google/GitHub 登录即可。`}
+              </p>
+            </div>
+          )}
+
+          {isComplete && !isRecharge && !isLoggedIn && status?.existingAccountCredited && (
+            <div className="mt-6 rounded-[12px] border border-white/15 bg-white/[0.04] p-5 text-left">
+              <p className="text-[14px] font-semibold text-[var(--hero-ink)]">
+                {isEn ? "Credited to Your Existing Account" : "会员已充入您原有的账户"}
+              </p>
+              <p className="mt-1.5 text-[13px] leading-6 text-[var(--hero-muted)]">
+                {isEn
+                  ? `Your OwnAI Pro pass is active on ${status.accountEmailMasked || "your existing email"}. Sign in with your Email Code, password, Google, or GitHub to access all 1,200+ assets.`
+                  : `会员已生效于您原有账号${status.accountEmailMasked ? `（${status.accountEmailMasked}）` : ""}，请登录原账号使用全部 1,200+ 资源。`}
+              </p>
+            </div>
+          )}
+
           {isComplete && !isRecharge && (
-            <div className="mt-6 rounded-[12px] border border-amber-500/30 bg-amber-500/10 p-5 text-left">
+            <div className="mt-5 rounded-[12px] border border-amber-500/30 bg-amber-500/10 p-5 text-left">
               <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                 <div>
                   <p className="text-[15px] font-semibold text-amber-300">
-                    {isEn ? "🎉 Welcome to OwnAI Pro!" : "🎉 会员专属社群已解锁"}
+                    {isEn ? "Welcome to OwnAI Pro" : "会员专属社群已解锁"}
                   </p>
                   <p className="mt-1 text-[13px] leading-5 text-[var(--hero-muted)]">
                     {isEn
@@ -185,7 +222,7 @@ export function PricingPaymentResultPage() {
             </div>
           )}
 
-          <div className="mt-7 flex justify-center gap-3">
+          <div className="mt-7 flex flex-wrap justify-center gap-3">
             {!isTerminal || error ? (
               <button type="button" onClick={() => void refresh()} className="pricing-success-primary-action rounded-[8px] px-4 py-2 text-sm font-semibold">
                 {isEn ? "Refresh Status" : "刷新状态"}
@@ -201,15 +238,24 @@ export function PricingPaymentResultPage() {
               </a>
             ) : (
               <Link
-                to={isComplete && isLoggedIn ? "/frontend-prompts" : isComplete ? "/auth/login" : "/pricing"}
-                state={isComplete && !isLoggedIn ? { redirectTo: "/frontend-prompts" } : undefined}
+                to={isComplete && isLoggedIn ? libraryPath : isComplete ? loginPath : pricingPath}
+                state={isComplete && !isLoggedIn ? { redirectTo: libraryPath } : undefined}
                 className={isComplete
                   ? "rounded-[8px] bg-white px-4 py-2 text-sm font-semibold !text-black transition-colors hover:bg-white/90 hover:!text-black"
                   : "rounded-[8px] border border-[var(--plan-border)] px-4 py-2 text-sm font-semibold"}
               >
                 {isComplete
-                  ? (isLoggedIn ? (isEn ? "Explore UI Library" : "探索提示词库") : (isEn ? "Sign In" : "登录账户"))
+                  ? (isLoggedIn ? (isEn ? "Explore UI Library" : "探索提示词库") : (isEn ? "Sign In to Access" : "登录账户"))
                   : (isEn ? "Back to Pricing" : "返回会员套餐")}
+              </Link>
+            )}
+            {isComplete && isLoggedIn && !isRecharge && (
+              <Link
+                to="/profile?tab=mcp"
+                className="inline-flex items-center gap-1.5 rounded-[8px] border border-[var(--plan-border)] px-4 py-2 text-sm font-semibold text-[var(--hero-ink)] transition-colors hover:bg-white/5"
+              >
+                <Terminal className="h-4 w-4" />
+                <span>{isEn ? "Set Up IDE MCP" : "配置 IDE MCP"}</span>
               </Link>
             )}
           </div>

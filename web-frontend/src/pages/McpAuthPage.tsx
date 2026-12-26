@@ -17,7 +17,9 @@ import {
   XCircle,
 } from "lucide-react";
 import { AuthShell } from "@/components/auth/AuthShell";
+import { useDocumentMeta } from "@/hooks/useDocumentMeta";
 import { getPersistedLoginUser } from "@/lib/auth";
+import { usePreferredLocale } from "@/lib/locale";
 import {
   checkMcpAuthStatus,
   authorizeMcp,
@@ -126,6 +128,16 @@ export function McpAuthPage() {
   const location = useLocation();
   const [searchParams] = useSearchParams();
   const navigate = useNavigate();
+  const { locale } = usePreferredLocale();
+  const isEn = locale === "en-US";
+
+  useDocumentMeta(
+    isEn ? "Authorize OwnAI MCP | OwnAI" : "授权接入 OwnAI MCP 服务｜OwnAI",
+    isEn
+      ? "Connect Claude Code, Cursor, Codex, or Antigravity to your OwnAI Pro account with 1-click OAuth."
+      : "一键授权本地 AI IDE 接入 OwnAI MCP，调用 1,200+ 视觉参考与 DESIGN.md 设计规范。",
+    { robots: "noindex, nofollow", ogLocale: isEn ? "en_US" : "zh_CN" },
+  );
 
   const port = searchParams.get("port");
   const isOAuth2 = searchParams.get("oauth2") === "1";
@@ -160,13 +172,16 @@ export function McpAuthPage() {
         const res = await checkMcpAuthStatus();
         setAuthStatus(res);
       } catch (err: any) {
-        setErrorMsg(err?.message || "获取授权状态异常，请刷新重试");
+        setErrorMsg(
+          err?.message ||
+            (isEn ? "Failed to verify authorization status. Please refresh and try again." : "获取授权状态异常，请刷新重试"),
+        );
       } finally {
         setLoading(false);
       }
     }
     loadStatus();
-  }, []);
+  }, [isEn]);
 
   // 2. 点击【确认授权】
   const handleAuthorize = async () => {
@@ -209,7 +224,7 @@ export function McpAuthPage() {
         }
       }
     } catch (err: any) {
-      setErrorMsg(err?.message || "授权失败，请稍后重试");
+      setErrorMsg(err?.message || (isEn ? "Authorization failed. Please try again." : "授权失败，请稍后重试"));
     } finally {
       setAuthorizing(false);
     }
@@ -224,17 +239,19 @@ export function McpAuthPage() {
 
   const handleGoLogin = () => {
     const currentUrl = location.pathname + location.search;
-    navigate(`/auth/login?redirectTo=${encodeURIComponent(currentUrl)}`, {
+    const loginBase = isEn ? "/en/auth/login" : "/auth/login";
+    navigate(`${loginBase}?redirectTo=${encodeURIComponent(currentUrl)}`, {
       state: { redirectTo: currentUrl },
     });
   };
 
   const localUser = getPersistedLoginUser();
+  const pricingRoute = isEn ? "/en/pricing" : "/pricing";
 
   return (
     <AuthShell
-      switchLabel="管理已连接设备"
-      switchCta="个人中心"
+      switchLabel={isEn ? "Manage connected devices" : "管理已连接设备"}
+      switchCta={isEn ? "Profile" : "个人中心"}
       switchTo="/profile"
     >
       <div className="w-full">
@@ -269,10 +286,12 @@ export function McpAuthPage() {
             Model Context Protocol
           </p>
           <h1 className="mt-1 text-[22px] sm:text-[24px] font-bold tracking-tight text-white">
-            授权接入 OwnAI MCP 服务
+            {isEn ? "Authorize OwnAI MCP" : "授权接入 OwnAI MCP 服务"}
           </h1>
           <p className="mt-1 text-[13px] text-zinc-400 leading-normal">
-            连接本地 Agent，实时调用 1,200+ 视觉参考图与精炼 DESIGN.md 设计规范
+            {isEn
+              ? "Connect your local agent to 1,200+ visual references, runnable source bundles & DESIGN.md specs"
+              : "连接本地 Agent，实时调用 1,200+ 视觉参考图与精炼 DESIGN.md 设计规范"}
           </p>
         </div>
 
@@ -280,7 +299,7 @@ export function McpAuthPage() {
         {loading ? (
           <div className="py-12 flex flex-col items-center justify-center gap-3 text-[13px] text-zinc-400">
             <LoaderCircle className="w-5 h-5 animate-spin text-white" />
-            <span>正在校验账号与会员资格…</span>
+            <span>{isEn ? "Checking account and membership status..." : "正在校验账号与会员资格…"}</span>
           </div>
         ) : errorMsg && !authStatus ? (
           /* 状态 2: 接口严重异常 */
@@ -288,7 +307,7 @@ export function McpAuthPage() {
             <div className="p-3.5 rounded-[10px] bg-rose-500/10 border border-rose-500/20 text-left flex items-start gap-2.5">
               <XCircle className="w-4 h-4 text-rose-400 shrink-0 mt-0.5" />
               <div className="text-[13px]">
-                <p className="font-medium text-rose-300">获取授权信息失败</p>
+                <p className="font-medium text-rose-300">{isEn ? "Unable to load authorization status" : "获取授权信息失败"}</p>
                 <p className="text-zinc-400 text-[12px] mt-0.5">{errorMsg}</p>
               </div>
             </div>
@@ -297,7 +316,7 @@ export function McpAuthPage() {
               onClick={() => window.location.reload()}
               className="h-11 w-full rounded-[10px] border border-white/12 bg-white/[0.04] text-[13px] font-medium text-white transition-colors hover:border-white/30 hover:bg-white/[0.08]"
             >
-              刷新重试
+              {isEn ? "Refresh & Retry" : "刷新重试"}
             </button>
           </div>
         ) : !localUser ? (
@@ -306,10 +325,12 @@ export function McpAuthPage() {
             <div className="p-4 rounded-[12px] border border-white/10 bg-white/[0.03] space-y-2 text-left">
               <div className="flex items-center gap-2 text-amber-400 text-[13px] font-medium">
                 <UserIcon className="w-4 h-4" />
-                <span>需要登录 OwnAI 账号</span>
+                <span>{isEn ? "Sign in to authorize Pro MCP" : "需要登录 OwnAI 账号"}</span>
               </div>
               <p className="text-[12px] text-zinc-400 leading-relaxed">
-                请先登录已开通会员的 OwnAI 账号，登录完成后将自动返回当前页面完成一键授权。
+                {isEn
+                  ? "Sign in with your OwnAI Pro account to finish 1-click authorization. Want to try Free Mode first? Run `npx -y @ownaii/mcp-bridge` without `--login`."
+                  : "请先登录已开通会员的 OwnAI 账号，登录完成后将自动返回当前页面完成一键授权。"}
               </p>
             </div>
 
@@ -318,7 +339,7 @@ export function McpAuthPage() {
               onClick={handleGoLogin}
               className="h-11 w-full rounded-[10px] bg-white text-black text-[14px] font-semibold tracking-tight transition-all hover:opacity-90 active:scale-[0.99] shadow-md"
             >
-              立即登录账号
+              {isEn ? "Sign In to Continue" : "立即登录账号"}
             </button>
           </div>
         ) : authorizedToken ? (
@@ -329,11 +350,17 @@ export function McpAuthPage() {
             </div>
 
             <div>
-              <h2 className="text-[16px] font-semibold text-emerald-400">授权连接成功！</h2>
+              <h2 className="text-[16px] font-semibold text-emerald-400">
+                {isEn ? "Connected Successfully!" : "授权连接成功！"}
+              </h2>
               <p className="mt-1 text-[12px] text-zinc-400 leading-relaxed">
                 {callbackSent || port
-                  ? `访问凭证已自动同步至 ${clientName}，您可以直接返回客户端开始调用。`
-                  : `已生成专属 MCP 凭证，可在支持的 AI 客户端中长期调用。`}
+                  ? isEn
+                    ? `Credentials synced automatically to ${clientName}. You can return to your IDE right away.`
+                    : `访问凭证已自动同步至 ${clientName}，您可以直接返回客户端开始调用。`
+                  : isEn
+                    ? "Your personal MCP credential is ready to use across supported AI clients."
+                    : "已生成专属 MCP 凭证，可在支持的 AI 客户端中长期调用。"}
               </p>
             </div>
 
@@ -342,7 +369,7 @@ export function McpAuthPage() {
               <div className="flex items-center justify-between text-[11px] text-zinc-400">
                 <span className="flex items-center gap-1">
                   <KeyRound className="w-3 h-3 text-zinc-400" />
-                  <span>访问凭证 Token (备用)</span>
+                  <span>{isEn ? "Access Token (Backup)" : "访问凭证 Token (备用)"}</span>
                 </span>
                 <button
                   type="button"
@@ -350,7 +377,7 @@ export function McpAuthPage() {
                   className="flex items-center gap-1 text-white hover:text-zinc-300 transition-colors"
                 >
                   {copied ? <Check className="w-3 h-3 text-emerald-400" /> : <Copy className="w-3 h-3" />}
-                  <span>{copied ? "已复制" : "复制"}</span>
+                  <span>{copied ? (isEn ? "Copied" : "已复制") : (isEn ? "Copy" : "复制")}</span>
                 </button>
               </div>
               <div className="font-mono text-[11px] text-zinc-300 break-all bg-white/[0.04] p-2 rounded-[6px] border border-white/5 select-all">
@@ -360,16 +387,16 @@ export function McpAuthPage() {
 
             <div className="flex items-center justify-center gap-1.5 text-[11px] text-zinc-500">
               <ShieldCheck className="w-3.5 h-3.5 text-emerald-400" />
-              <span>与当前付费会员绑定 · 可在个人中心随时吊销</span>
+              <span>{isEn ? "Bound to your Pro membership · Revoke anytime in Profile" : "与当前付费会员绑定 · 可在个人中心随时吊销"}</span>
             </div>
 
             <div className="pt-2">
               <button
                 type="button"
-                onClick={() => navigate("/profile")}
+                onClick={() => navigate("/profile?tab=mcp")}
                 className="h-10 w-full rounded-[8px] border border-white/12 bg-white/[0.04] text-[12px] font-medium text-zinc-300 hover:border-white/30 hover:text-white transition-colors"
               >
-                查看已连接设备
+                {isEn ? "Manage Connected Devices" : "查看已连接设备"}
               </button>
             </div>
           </div>
@@ -388,7 +415,7 @@ export function McpAuthPage() {
                 </div>
                 <div className="text-[11px] text-rose-400 flex items-center gap-1 mt-0.5">
                   <XCircle className="w-3 h-3" />
-                  <span>普通用户（未开通付费会员）</span>
+                  <span>{isEn ? "Free Account (No Active Pro Pass)" : "普通用户（未开通付费会员）"}</span>
                 </div>
               </div>
             </div>
@@ -397,31 +424,47 @@ export function McpAuthPage() {
             <div className="p-3.5 rounded-[12px] border border-white/10 bg-white/[0.02] space-y-2.5 text-left">
               <div className="flex items-center gap-1.5 text-[12px] font-semibold text-amber-300">
                 <Crown className="w-3.5 h-3.5 text-amber-400" />
-                <span>MCP 设计助手专属特权</span>
+                <span>{isEn ? "OwnAI Pro MCP Benefits" : "MCP 设计助手专属特权"}</span>
               </div>
               <ul className="text-[11px] text-zinc-400 space-y-1.5 pl-1 leading-relaxed">
                 <li className="flex items-start gap-1.5">
                   <span className="text-zinc-600 mt-0.5">•</span>
-                  <span><strong>DESIGN.md 规范直出：</strong>在 Cursor / Claude / Codex 中直接召回视觉参考图、色板排版与动效规范。</span>
+                  <span>
+                    {isEn ? (
+                      <><strong>Full 1,200+ DESIGN.md Catalog:</strong> Recall visual references, palettes, typography & motion tokens inside Claude Code, Cursor & Codex.</>
+                    ) : (
+                      <><strong>DESIGN.md 规范直出：</strong>在 Cursor / Claude / Codex 中直接召回视觉参考图、色板排版与动效规范。</>
+                    )}
+                  </span>
                 </li>
                 <li className="flex items-start gap-1.5">
                   <span className="text-zinc-600 mt-0.5">•</span>
-                  <span><strong>私有收藏同步：</strong>随时检索您在工作台解构收藏的灵感资产。</span>
+                  <span>
+                    {isEn ? (
+                      <><strong>Runnable Source & Saved Collections:</strong> Query component slices and your personal saved references on demand.</>
+                    ) : (
+                      <><strong>私有收藏同步：</strong>随时检索您在工作台解构收藏的灵感资产。</>
+                    )}
+                  </span>
                 </li>
                 <li className="flex items-start gap-1.5">
                   <span className="text-zinc-600 mt-0.5">•</span>
-                  <span>月度、年度与永久会员享有无限制连接调用权。</span>
+                  <span>
+                    {isEn
+                      ? "One-time passes from $9 (30-Day / 1-Year / Lifetime — no auto-renewal). Free Preview Mode works without login via `npx -y @ownaii/mcp-bridge`."
+                      : "月度、年度与永久会员享有无限制连接调用权。"}
+                  </span>
                 </li>
               </ul>
             </div>
 
             <button
               type="button"
-              onClick={() => navigate("/pricing")}
+              onClick={() => navigate(pricingRoute)}
               className="h-11 w-full rounded-[10px] bg-white text-black text-[14px] font-semibold tracking-tight transition-all hover:opacity-90 active:scale-[0.99] flex items-center justify-center gap-1.5 shadow-md"
             >
               <Crown className="w-4 h-4 text-amber-600" />
-              <span>开通会员立即连接</span>
+              <span>{isEn ? "Unlock OwnAI Pro Pass" : "开通会员立即连接"}</span>
               <ExternalLink className="w-3.5 h-3.5 text-zinc-600" />
             </button>
           </div>
@@ -441,15 +484,21 @@ export function McpAuthPage() {
                   </span>
                   <span className="inline-flex items-center gap-1 text-[10px] font-medium px-2 py-0.5 rounded-full bg-white/10 border border-white/20 text-white">
                     <Crown className="w-2.5 h-2.5 text-white/90" />
-                    {authStatus.isLifetime
-                      ? "永久尊享会员"
-                      : authStatus.remainingDays != null
-                      ? `会员 · 剩余 ${authStatus.remainingDays} 天`
-                      : "付费会员"}
+                    {isEn
+                      ? authStatus.isLifetime
+                        ? "Lifetime Pro"
+                        : authStatus.remainingDays != null
+                          ? `Pro · ${authStatus.remainingDays}d left`
+                          : "OwnAI Pro"
+                      : authStatus.isLifetime
+                        ? "永久尊享会员"
+                        : authStatus.remainingDays != null
+                          ? `会员 · 剩余 ${authStatus.remainingDays} 天`
+                          : "付费会员"}
                   </span>
                 </div>
                 <p className="text-[11px] text-zinc-400 mt-0.5">
-                  已验证有效权益 · 享有全功能 MCP 数据桥接授权
+                  {isEn ? "Active Pro pass verified · Ready for full MCP bridge access" : "已验证有效权益 · 享有全功能 MCP 数据桥接授权"}
                 </p>
               </div>
             </div>
@@ -457,16 +506,28 @@ export function McpAuthPage() {
             {/* 权限清单 */}
             <div className="space-y-2 text-left">
               <p className="text-[11px] font-medium text-zinc-400 tracking-wide uppercase">
-                授权申请访问以下权限：
+                {isEn ? `Grant ${clientName} access to:` : "授权申请访问以下权限："}
               </p>
               <div className="space-y-1.5 text-[12px] text-zinc-300">
                 <div className="flex items-start gap-2 p-2.5 rounded-[8px] border border-white/5 bg-white/[0.02]">
                   <Check className="w-3.5 h-3.5 text-emerald-400 shrink-0 mt-0.5" />
-                  <span><strong>视觉参考与 DESIGN.md 规范检索：</strong>获取精选作品封面、60fps 演示与精炼色板/排版/动效规范。</span>
+                  <span>
+                    {isEn ? (
+                      <><strong>Visual References & DESIGN.md:</strong> Fetch curated covers, 60fps videos, and color/typography/motion specs.</>
+                    ) : (
+                      <><strong>视觉参考与 DESIGN.md 规范检索：</strong>获取精选作品封面、60fps 演示与精炼色板/排版/动效规范。</>
+                    )}
+                  </span>
                 </div>
                 <div className="flex items-start gap-2 p-2.5 rounded-[8px] border border-white/5 bg-white/[0.02]">
                   <Check className="w-3.5 h-3.5 text-emerald-400 shrink-0 mt-0.5" />
-                  <span><strong>完整提示词与参考实现检索：</strong>按需拉取会员专属深度提示词与参考源码，辅助模型稳定还原。</span>
+                  <span>
+                    {isEn ? (
+                      <><strong>Full Prompts & Component Code:</strong> Retrieve Pro prompts, runnable slices, and your saved favorites.</>
+                    ) : (
+                      <><strong>完整提示词与参考实现检索：</strong>按需拉取会员专属深度提示词与参考源码，辅助模型稳定还原。</>
+                    )}
+                  </span>
                 </div>
               </div>
             </div>
@@ -488,12 +549,12 @@ export function McpAuthPage() {
                 {authorizing ? (
                   <>
                     <LoaderCircle className="w-4 h-4 animate-spin text-black" />
-                    <span>正在授权连接…</span>
+                    <span>{isEn ? "Authorizing..." : "正在授权连接…"}</span>
                   </>
                 ) : (
                   <>
                     <ShieldCheck className="w-4 h-4 text-black" />
-                    <span>确认授权并连接</span>
+                    <span>{isEn ? "Approve & Connect" : "确认授权并连接"}</span>
                   </>
                 )}
               </button>

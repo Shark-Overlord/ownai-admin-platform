@@ -34,6 +34,10 @@ public interface UserService extends IService<User> {
 
     LoginUserVO userRegisterAndLoginByEmail(String userEmail, String userPassword, String checkPassword);
 
+    User findOrCreateGuestCheckoutUser(String userEmail);
+
+    LoginUserVO buildLoginUserWithToken(User user);
+
     LoginUserVO upsertOAuthUser(
             String provider,
             String providerId,

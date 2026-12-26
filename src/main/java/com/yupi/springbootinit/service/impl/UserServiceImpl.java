@@ -171,6 +171,55 @@ public class UserServiceImpl extends ServiceImpl<UserMapper, User> implements Us
     }
 
     @Override
+    public User findOrCreateGuestCheckoutUser(String userEmail) {
+        String normalizedEmail = StringUtils.trimToEmpty(userEmail).toLowerCase(Locale.ROOT);
+        if (StringUtils.isBlank(normalizedEmail)
+                || !normalizedEmail.matches("^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\\.[A-Za-z]{2,}$")) {
+            throw new BusinessException(ErrorCode.PARAMS_ERROR, "Please enter a valid email address");
+        }
+        synchronized (normalizedEmail.intern()) {
+            User existing = findByEmailOrAccount(normalizedEmail);
+            if (existing != null) {
+                if (UserRoleEnum.BAN.getValue().equals(existing.getUserRole())) {
+                    throw new BusinessException(ErrorCode.FORBIDDEN_ERROR, "This account is suspended");
+                }
+                if (StringUtils.isBlank(existing.getUserEmail())
+                        && isRawColumnValueUnused("userEmail", normalizedEmail)) {
+                    User patch = new User();
+                    patch.setId(existing.getId());
+                    patch.setUserEmail(normalizedEmail);
+                    this.updateById(patch);
+                    existing.setUserEmail(normalizedEmail);
+                }
+                checkAndExpireMember(existing);
+                return existing;
+            }
+
+            User created = new User();
+            created.setUserAccount(resolveAvailableUserAccount(normalizedEmail, "guest"));
+            created.setUserEmail(isRawColumnValueUnused("userEmail", normalizedEmail) ? normalizedEmail : null);
+            created.setUserPassword("!guest!" + UUID.randomUUID().toString().replace("-", ""));
+            created.setUserName(normalizedEmail.substring(0, normalizedEmail.indexOf("@")));
+            created.setUserRole(UserRoleEnum.USER.getValue());
+            created.setMemberLevel(MemberLevelEnum.NORMAL.getValue());
+            created.setPointBalance(0);
+            if (!saveUserWithUniqueFallback(created, "guest")) {
+                throw new BusinessException(ErrorCode.SYSTEM_ERROR, "Failed to prepare guest checkout account");
+            }
+            return created;
+        }
+    }
+
+    @Override
+    public LoginUserVO buildLoginUserWithToken(User user) {
+        if (user == null) {
+            throw new BusinessException(ErrorCode.NOT_FOUND_ERROR, "User not found");
+        }
+        checkAndExpireMember(user);
+        return toLoginUserWithToken(user);
+    }
+
+    @Override
     public LoginUserVO upsertOAuthUser(
             String provider,
             String providerId,

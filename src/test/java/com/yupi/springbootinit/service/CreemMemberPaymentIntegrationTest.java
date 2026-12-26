@@ -14,12 +14,15 @@ import com.yupi.springbootinit.controller.CreemPaymentController;
 import com.yupi.springbootinit.exception.BusinessException;
 import com.yupi.springbootinit.mapper.MemberOrderMapper;
 import com.yupi.springbootinit.mapper.UserMapper;
+import com.yupi.springbootinit.model.dto.member.CreemGuestPaymentCreateRequest;
 import com.yupi.springbootinit.model.dto.member.MemberPaymentCreateRequest;
 import com.yupi.springbootinit.model.dto.member.MemberPaymentResumeRequest;
 import com.yupi.springbootinit.model.entity.MemberOrder;
 import com.yupi.springbootinit.model.entity.User;
+import com.yupi.springbootinit.model.vo.LoginUserVO;
 import com.yupi.springbootinit.model.vo.member.MemberPaymentCreateVO;
 import com.yupi.springbootinit.model.vo.member.MemberPaymentStatusVO;
+import com.yupi.springbootinit.service.creem.CreemCheckoutCommand;
 import com.yupi.springbootinit.service.creem.CreemCheckoutQueryResult;
 import com.yupi.springbootinit.service.creem.CreemCheckoutSession;
 import com.yupi.springbootinit.service.creem.CreemPaymentGateway;
@@ -27,6 +30,8 @@ import com.yupi.springbootinit.service.creem.HttpCreemPaymentGateway;
 import com.yupi.springbootinit.service.impl.CreemMemberPaymentServiceImpl;
 import com.yupi.springbootinit.service.impl.CreemMemberPaymentSettlementService;
 import com.yupi.springbootinit.service.impl.MemberServiceImpl;
+import com.yupi.springbootinit.utils.JwtUtils;
+import org.mockito.ArgumentCaptor;
 import java.lang.reflect.Field;
 import java.lang.reflect.Modifier;
 import java.math.BigDecimal;
@@ -90,6 +95,37 @@ class CreemMemberPaymentIntegrationTest {
         @Bean UserService userService(UserMapper userMapper) {
             UserService mockUserService = mock(UserService.class);
             when(mockUserService.getById(any())).thenAnswer(inv -> userMapper.selectById((Long) inv.getArgument(0)));
+            when(mockUserService.findOrCreateGuestCheckoutUser(any())).thenAnswer(inv -> {
+                String email = ((String) inv.getArgument(0)).trim().toLowerCase();
+                User existing = userMapper.selectOne(new com.baomidou.mybatisplus.core.conditions.query.QueryWrapper<User>()
+                        .eq("userEmail", email).or().eq("userAccount", email));
+                if (existing != null) {
+                    return existing;
+                }
+                User created = new User();
+                created.setId(Math.abs((long) email.hashCode()) + 1000L);
+                created.setUserAccount(email);
+                created.setUserEmail(email);
+                created.setUserName(email.substring(0, email.indexOf('@')));
+                created.setUserPassword("!guest!test-secret");
+                created.setUserRole("user");
+                created.setMemberLevel("normal");
+                created.setPointBalance(0);
+                userMapper.insert(created);
+                return created;
+            });
+            when(mockUserService.buildLoginUserWithToken(any())).thenAnswer(inv -> {
+                User user = inv.getArgument(0);
+                LoginUserVO vo = new LoginUserVO();
+                vo.setId(user.getId());
+                vo.setUserName(user.getUserName());
+                vo.setUserRole(user.getUserRole());
+                vo.setMemberLevel(user.getMemberLevel());
+                vo.setMemberPlanType(user.getMemberPlanType());
+                vo.setMemberExpireTime(user.getMemberExpireTime());
+                vo.setToken(JwtUtils.generateToken(user));
+                return vo;
+            });
             return mockUserService;
         }
         @Bean AlipayProperties alipayProperties() { return new AlipayProperties(); }
@@ -144,7 +180,7 @@ class CreemMemberPaymentIntegrationTest {
             }
             jdbc.execute("CREATE TABLE " + table + " (" + String.join(",", cols) + ")");
         }
-        jdbc.update("INSERT INTO user(id, userAccount, userEmail, memberLevel, pointBalance) VALUES (42, 'alice@example.com', 'alice@example.com', 'normal', 0)");
+        jdbc.update("INSERT INTO user(id, userAccount, userEmail, userPassword, userRole, memberLevel, pointBalance) VALUES (42, 'alice@example.com', 'alice@example.com', 'md5_existing_hash', 'user', 'normal', 0)");
     }
 
     private User loginUser() {
@@ -273,5 +309,111 @@ class CreemMemberPaymentIntegrationTest {
         assertEquals("completed", controller.getPaymentResultStatus(created.getOrderNo(), validToken).getData().getOrderStatus());
         assertThrows(BusinessException.class,
                 () -> controller.getPaymentResultStatus(created.getOrderNo(), validToken + "tampered"));
+    }
+
+    @Test
+    void guestCheckoutCreatesAccountAutoLogsInAfterPaymentAndNeverHijacksExistingAccounts() {
+        ArgumentCaptor<CreemCheckoutCommand> cmdCaptor = ArgumentCaptor.forClass(CreemCheckoutCommand.class);
+        when(gateway.createCheckout(cmdCaptor.capture())).thenReturn(
+                new CreemCheckoutSession("ch_guest_100", "https://checkout.creem.io/ch_guest_100"));
+
+        // 1) Invalid email rejected
+        CreemGuestPaymentCreateRequest badReq = new CreemGuestPaymentCreateRequest();
+        badReq.setPlanType("year");
+        badReq.setCustomerEmail("not-an-email");
+        badReq.setRequestId("req_guest_bad");
+        assertThrows(BusinessException.class, () -> creemService.createGuestPayment(badReq, "203.0.113.10"));
+
+        // 2) Brand-new overseas buyer pays with email -> redirects to /en/pricing/payment-result
+        CreemGuestPaymentCreateRequest newReq = new CreemGuestPaymentCreateRequest();
+        newReq.setPlanType("year");
+        newReq.setCustomerEmail("NewBuyer@Example.com");
+        newReq.setRequestId("req_guest_new_1");
+        newReq.setLocale("en-US");
+
+        MemberPaymentCreateVO created = creemService.createGuestPayment(newReq, "203.0.113.11");
+        assertEquals("creem", created.getPaymentChannel());
+        String successUrl = cmdCaptor.getValue().getSuccessUrl();
+        assertTrue(successUrl.contains("/en/pricing/payment-result"), "English guest checkout must return to /en route");
+        String resultToken = successUrl.substring(successUrl.indexOf("resultToken=") + "resultToken=".length());
+
+        // While still unpaid/pending, autoLoginUser MUST NOT be returned
+        CreemCheckoutQueryResult queryPending = new CreemCheckoutQueryResult();
+        queryPending.setRequestSuccess(true);
+        queryPending.setPaid(false);
+        when(gateway.queryCheckout("ch_guest_100")).thenReturn(queryPending);
+        MemberPaymentStatusVO pendingStatus = creemService.getPaymentStatusByResultToken(created.getOrderNo(), resultToken);
+        assertEquals("pending", pendingStatus.getOrderStatus());
+        assertNull(pendingStatus.getAutoLoginUser());
+
+        // Once Creem confirms paid, brand-new guest account gets activated AND auto-logged in with JWT
+        CreemCheckoutQueryResult queryPaid = new CreemCheckoutQueryResult();
+        queryPaid.setRequestSuccess(true);
+        queryPaid.setPaid(true);
+        queryPaid.setCheckoutId("ch_guest_100");
+        queryPaid.setProductId(creemProperties.getYearProductId());
+        queryPaid.setOrderNo(created.getOrderNo());
+        when(gateway.queryCheckout("ch_guest_100")).thenReturn(queryPaid);
+
+        MemberPaymentStatusVO paidStatus = creemService.getPaymentStatusByResultToken(created.getOrderNo(), resultToken);
+        assertEquals("completed", paidStatus.getOrderStatus());
+        assertTrue(paidStatus.isMemberActive());
+        assertEquals(Boolean.TRUE, paidStatus.getGuestAccountCreated());
+        assertNull(paidStatus.getExistingAccountCredited());
+        assertEquals("ne***@example.com", paidStatus.getAccountEmailMasked());
+        assertNotNull(paidStatus.getAutoLoginUser());
+        assertNotNull(paidStatus.getAutoLoginUser().getToken());
+        assertEquals("member", paidStatus.getAutoLoginUser().getMemberLevel());
+
+        // 3) Existing account guest checkout: credits Alice's membership, NEVER leaks autoLoginUser
+        when(gateway.createCheckout(cmdCaptor.capture())).thenReturn(
+                new CreemCheckoutSession("ch_guest_existing", "https://checkout.creem.io/ch_guest_existing"));
+        CreemGuestPaymentCreateRequest existingReq = new CreemGuestPaymentCreateRequest();
+        existingReq.setPlanType("month");
+        existingReq.setCustomerEmail("alice@example.com");
+        existingReq.setRequestId("req_guest_alice_1");
+        existingReq.setLocale("en-US");
+        MemberPaymentCreateVO existingCreated = creemService.createGuestPayment(existingReq, "203.0.113.12");
+        String existingSuccessUrl = cmdCaptor.getValue().getSuccessUrl();
+        String existingResultToken = existingSuccessUrl.substring(existingSuccessUrl.indexOf("resultToken=") + "resultToken=".length());
+
+        CreemCheckoutQueryResult alicePaid = new CreemCheckoutQueryResult();
+        alicePaid.setRequestSuccess(true);
+        alicePaid.setPaid(true);
+        alicePaid.setCheckoutId("ch_guest_existing");
+        alicePaid.setProductId(creemProperties.getMonthProductId());
+        alicePaid.setOrderNo(existingCreated.getOrderNo());
+        when(gateway.queryCheckout("ch_guest_existing")).thenReturn(alicePaid);
+
+        MemberPaymentStatusVO aliceStatus = creemService.getPaymentStatusByResultToken(existingCreated.getOrderNo(), existingResultToken);
+        assertEquals("completed", aliceStatus.getOrderStatus());
+        assertTrue(aliceStatus.isMemberActive());
+        assertEquals(Boolean.TRUE, aliceStatus.getExistingAccountCredited());
+        assertNull(aliceStatus.getAutoLoginUser(), "Existing accounts must NEVER be auto-logged in from guest checkout");
+        assertEquals("member", userMapper.selectById(42L).getMemberLevel());
+
+        // 4) Plan switch while an earlier guest order is pending cancels old unpaid order cleanly
+        when(gateway.createCheckout(cmdCaptor.capture())).thenReturn(
+                new CreemCheckoutSession("ch_switch_1", "https://checkout.creem.io/ch_switch_1"),
+                new CreemCheckoutSession("ch_switch_2", "https://checkout.creem.io/ch_switch_2"));
+        CreemGuestPaymentCreateRequest switchFirst = new CreemGuestPaymentCreateRequest();
+        switchFirst.setPlanType("month");
+        switchFirst.setCustomerEmail("switcher@example.com");
+        switchFirst.setRequestId("req_switch_1");
+        MemberPaymentCreateVO firstOrder = creemService.createGuestPayment(switchFirst, "203.0.113.13");
+
+        CreemCheckoutQueryResult switchUnpaid = new CreemCheckoutQueryResult();
+        switchUnpaid.setRequestSuccess(true);
+        switchUnpaid.setPaid(false);
+        when(gateway.queryCheckout("ch_switch_1")).thenReturn(switchUnpaid);
+
+        CreemGuestPaymentCreateRequest switchSecond = new CreemGuestPaymentCreateRequest();
+        switchSecond.setPlanType("lifetime");
+        switchSecond.setCustomerEmail("switcher@example.com");
+        switchSecond.setRequestId("req_switch_2");
+        MemberPaymentCreateVO secondOrder = creemService.createGuestPayment(switchSecond, "203.0.113.13");
+        assertNotEquals(firstOrder.getOrderNo(), secondOrder.getOrderNo());
+        assertEquals("cancelled", memberOrderMapper.selectByOrderNoForUpdate(firstOrder.getOrderNo()).getOrderStatus());
+        assertEquals("pending", memberOrderMapper.selectByOrderNoForUpdate(secondOrder.getOrderNo()).getOrderStatus());
     }
 }

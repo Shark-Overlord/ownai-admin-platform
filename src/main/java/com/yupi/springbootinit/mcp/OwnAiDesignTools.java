@@ -49,9 +49,9 @@ import org.springframework.stereotype.Component;
 public class OwnAiDesignTools {
 
     private static final String ANONYMOUS_CODE_UPGRADE_NOTICE =
-            "/* 🔒 完整组件切片与单页原型源码属 OwnAI 会员权益。请前往 https://ownai.icu/pricing 开通会员，并在 https://ownai.icu/mcp/auth?client=WorkBuddy 生成专属密钥后配置解锁。 */";
+            "/* OwnAI Pro asset: Unlock all 1,200+ runnable UI source bundles & component slices (one-time pass from $9, no auto-renewal) at https://ownai.icu/en/pricing, then run `npx -y @ownaii/mcp-bridge --login`. | 完整组件源码属 OwnAI 会员权益，前往 https://ownai.icu/pricing 开通后运行 --login 解锁。 */";
     private static final String ANONYMOUS_PROMPT_UPGRADE_NOTICE =
-            "🔒 会员专属深度解构提示词，请前往 https://ownai.icu/pricing 开通会员并在 https://ownai.icu/mcp/auth?client=WorkBuddy 获取专属密钥后解锁。";
+            "OwnAI Pro asset: Unlock all 1,200+ full deconstructed DESIGN.md specs & prompts (one-time pass from $9) at https://ownai.icu/en/pricing, then run `npx -y @ownaii/mcp-bridge --login`. | 会员专属深度解构提示词，前往 https://ownai.icu/pricing 开通后解锁。";
 
     private static final String[] ARTWORK_COMPONENT_COLUMNS = {
             "id", "title", "deviceFrame", "summary", "coverUrl",

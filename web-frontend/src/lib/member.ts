@@ -18,14 +18,40 @@ export async function createMemberPayment(
   planType: "month" | "year" | "lifetime",
   requestId: string,
   paymentChannel: "alipay" | "creem" = "alipay",
+  locale?: string,
 ) {
   const result = await postJson<MemberPaymentCreateResult>("/member/payment/create", {
     planType,
     requestId,
     paymentChannel,
+    locale,
   });
   if (result.code !== 0 || !result.data) {
     throw new RequestError(result.message || "Unable to create checkout session", { code: result.code });
+  }
+  return result.data;
+}
+
+export async function createCreemGuestPayment(
+  planType: "month" | "year" | "lifetime",
+  customerEmail: string,
+  requestId: string,
+  locale?: string,
+) {
+  const result = await postJson<MemberPaymentCreateResult>(
+    "/payment/creem/guest/create",
+    {
+      planType,
+      customerEmail,
+      requestId,
+      locale,
+    },
+    { includeAuthToken: false },
+  );
+  if (result.code !== 0 || !result.data) {
+    throw new RequestError(result.message || "Unable to create guest checkout session", {
+      code: result.code,
+    });
   }
   return result.data;
 }

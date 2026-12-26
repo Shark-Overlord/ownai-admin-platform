@@ -162,9 +162,9 @@ public class VisualReferenceSpecService {
         } else {
             md.append("\n## Full Spec Locked\n");
             if (isEn) {
-                md.append("> Sign in to claim **2 free full DESIGN.md exports**, or unlock all curated visual references at https://ownai.icu/pricing\n");
+                md.append("> Unlock all 1,200+ full DESIGN.md specs, runnable source bundles, and Pro MCP tools (one-time pass from $9 — no signup needed for Card/Apple Pay) at https://ownai.icu/en/pricing, then run `npx -y @ownaii/mcp-bridge --login`.\n");
             } else {
-                md.append("> 登录后可享 **2 次免费完整 DESIGN.md 导出体验**，或前往 https://ownai.icu/pricing 解锁全站视觉参考完整规范。\n");
+                md.append("> 登录后可享 **2 次免费完整 DESIGN.md 导出体验**，或前往 https://ownai.icu/pricing 解锁全站 1,200+ 视觉参考完整规范。\n");
             }
         }
 

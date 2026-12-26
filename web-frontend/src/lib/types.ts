@@ -424,6 +424,10 @@ export interface MemberPaymentStatus {
   orderNo: string;
   orderStatus: "pending" | "completed" | "cancelled" | "expired" | "failed";
   paymentChannel: "alipay" | "creem";
+  accountEmailMasked?: string | null;
+  guestAccountCreated?: boolean | null;
+  existingAccountCredited?: boolean | null;
+  autoLoginUser?: LoginUserVO | null;
 }
 
 export interface MemberOrderQueryRequest {

@@ -19,6 +19,7 @@ import {
   Wand2,
 } from "lucide-react";
 import { listMyMcpKeys, revokeMcpKey, type McpKeyVO } from "@/lib/mcp";
+import { usePreferredLocale } from "@/lib/locale";
 import type { UserProfileDetail } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
@@ -77,9 +78,10 @@ interface ProfileMcpPanelProps {
 
 export function ProfileMcpPanel({ profile }: ProfileMcpPanelProps) {
   const navigate = useNavigate();
+  const { locale } = usePreferredLocale();
+  const isEn = locale === "en-US";
   // 安装配置模式：ai（AI 智能配置，发给自己的 AI） | manual（手动配置）
   const [configMode, setConfigMode] = useState<"ai" | "manual">("ai");
-  const [manualClient, setManualClient] = useState<"cursor" | "claude" | "codex" | "antigravity">("cursor");
   const [keys, setKeys] = useState<McpKeyVO[]>([]);
   const [loadingKeys, setLoadingKeys] = useState(false);
   const [copiedId, setCopiedId] = useState<string | null>(null);
@@ -101,7 +103,7 @@ export function ProfileMcpPanel({ profile }: ProfileMcpPanelProps) {
       const data = await listMyMcpKeys();
       setKeys(data);
     } catch (e) {
-      console.warn("加载 MCP 密钥列表失败:", e);
+      console.warn("Failed to load MCP keys:", e);
     } finally {
       setLoadingKeys(false);
     }
@@ -112,17 +114,46 @@ export function ProfileMcpPanel({ profile }: ProfileMcpPanelProps) {
   }, [isMember]);
 
   const handleRevokeKey = async (id: number) => {
-    if (!confirm("确定要吊销该客户端设备的 MCP 凭证吗？吊销后该设备将无法继续访问。")) return;
+    if (
+      !confirm(
+        isEn
+          ? "Revoke this IDE client credential? The device will lose Pro MCP access immediately."
+          : "确定要吊销该客户端设备的 MCP 凭证吗？吊销后该设备将无法继续访问。",
+      )
+    ) {
+      return;
+    }
     try {
       await revokeMcpKey(id);
       await loadKeys();
     } catch (e: any) {
-      alert(e?.message || "吊销失败");
+      alert(e?.message || (isEn ? "Failed to revoke key" : "吊销失败"));
     }
   };
 
   // AI 配置专用提示词（复制直接发给自己的 AI）
-  const aiConfigPrompt = `请帮我配置 OwnAI 的 MCP Server (Model Context Protocol)。
+  const aiConfigPrompt = isEn
+    ? `Please configure the OwnAI Design MCP server (Model Context Protocol) for me:
+
+1. For Claude Code (CLI):
+   Run: claude mcp add ownai-design -- npx -y @ownaii/mcp-bridge
+
+2. For Cursor (~/.cursor/mcp.json or Settings -> MCP) or Claude Desktop:
+   Add under "mcpServers":
+   {
+     "mcpServers": {
+       "ownai-design": {
+         "command": "npx",
+         "args": ["-y", "@ownaii/mcp-bridge"]
+       }
+     }
+   }
+
+3. For OpenAI Codex / Google Antigravity / Windsurf:
+   Add a stdio MCP server with command "npx" and args ["-y", "@ownaii/mcp-bridge"].
+
+It works instantly in Free Preview Mode without login. To connect my OwnAI Pro account and unlock all 1,200+ references & source bundles, run: npx -y @ownaii/mcp-bridge --login`
+    : `请帮我配置 OwnAI 的 MCP Server (Model Context Protocol)。
 
 1. 如果是 Cursor：
    请在全局或工作区 MCP 配置文件（如 ~/.cursor/mcp.json 或 Settings -> MCP）中添加：
@@ -141,7 +172,7 @@ export function ProfileMcpPanel({ profile }: ProfileMcpPanelProps) {
 3. 如果是其他客户端（如 Codex / Antigravity / Windsurf）：
    同样添加 command 为 "npx"，args 为 ["-y", "@ownaii/mcp-bridge"] 的 stdio 服务。
 
-配置完成后，初次启动或调用时会自动在默认浏览器打开授权确认页，点击允许即可在 IDE 中直接召回 1,200+ 视觉参考图与精炼 DESIGN.md 设计规范。`;
+配置后即可零登录直接体验免费模式；如需解锁全站 1,200+ 视觉参考图与完整 DESIGN.md 设计规范，在终端运行一次 npx -y @ownaii/mcp-bridge --login 完成浏览器一键授权即可。`;
 
   // 手动配置 JSON 片段
   const standardConfigJson = JSON.stringify(
@@ -158,28 +189,51 @@ export function ProfileMcpPanel({ profile }: ProfileMcpPanelProps) {
   );
 
   // 测试用例列表：仅展示标题 + 复制按钮
-  const TEST_CASES = [
-    {
-      id: "case-saas-spec",
-      title: "深色 SaaS 落地页 DESIGN.md",
-      prompt: "帮我找一套极简深色风格的 SaaS 落地页视觉参考，调用 get_visual_reference_spec 返回 DESIGN.md 设计规范。",
-    },
-    {
-      id: "case-pricing-spec",
-      title: "浅色定价页与卡片层级规范",
-      prompt: "帮我提取一套克制浅色系 SaaS 定价页的排版层级、阴影与交互 DESIGN.md 规范，直接按规范生成页面。",
-    },
-    {
-      id: "case-mobile-spec",
-      title: "移动端 App 布局与弹簧规范",
-      prompt: "帮我找一套 iOS 极简风移动端 App 视觉参考，返回 390px 布局节奏与触觉弹簧 DESIGN.md 规范。",
-    },
-    {
-      id: "case-browse-refs",
-      title: "先看 5 套参考图再选风格",
-      prompt: "调用 find_design_artworks 帮我推荐 5 套高质感极简官网视觉参考，展示封面图让我挑选后再导出 DESIGN.md。",
-    },
-  ];
+  const TEST_CASES = isEn
+    ? [
+        {
+          id: "case-saas-spec",
+          title: "Dark SaaS Landing Page DESIGN.md",
+          prompt: "Call OwnAI get_visual_reference_spec for a restrained dark SaaS landing page and return its DESIGN.md + cover preview.",
+        },
+        {
+          id: "case-pricing-spec",
+          title: "Light Pricing Card & Elevation Spec",
+          prompt: "Fetch a crisp light-mode SaaS pricing page DESIGN.md spec via OwnAI and build the layout following its exact spacing and shadow guardrails.",
+        },
+        {
+          id: "case-mobile-spec",
+          title: "Mobile App Layout & Spring Physics",
+          prompt: "Use OwnAI get_visual_reference_spec for a minimalist iOS app interface and return its 390px layout tokens and tactile spring motion curves.",
+        },
+        {
+          id: "case-browse-refs",
+          title: "Browse 5 Visual References First",
+          prompt: "Call OwnAI find_design_artworks to show 5 minimalist dark hero references with cover images so I can pick one before exporting DESIGN.md.",
+        },
+      ]
+    : [
+        {
+          id: "case-saas-spec",
+          title: "深色 SaaS 落地页 DESIGN.md",
+          prompt: "帮我找一套极简深色风格的 SaaS 落地页视觉参考，调用 get_visual_reference_spec 返回 DESIGN.md 设计规范。",
+        },
+        {
+          id: "case-pricing-spec",
+          title: "浅色定价页与卡片层级规范",
+          prompt: "帮我提取一套克制浅色系 SaaS 定价页的排版层级、阴影与交互 DESIGN.md 规范，直接按规范生成页面。",
+        },
+        {
+          id: "case-mobile-spec",
+          title: "移动端 App 布局与弹簧规范",
+          prompt: "帮我找一套 iOS 极简风移动端 App 视觉参考，返回 390px 布局节奏与触觉弹簧 DESIGN.md 规范。",
+        },
+        {
+          id: "case-browse-refs",
+          title: "先看 5 套参考图再选风格",
+          prompt: "调用 find_design_artworks 帮我推荐 5 套高质感极简官网视觉参考，展示封面图让我挑选后再导出 DESIGN.md。",
+        },
+      ];
 
   return (
     <div className="max-w-[860px] mx-auto space-y-6 text-[var(--hero-ink)]">
@@ -192,20 +246,30 @@ export function ProfileMcpPanel({ profile }: ProfileMcpPanelProps) {
           <div>
             <div className="flex items-center gap-2">
               <h2 className="text-[14px] font-semibold text-[var(--hero-ink)]">
-                MCP 本地 IDE 助手
+                {isEn ? "Local IDE MCP Assistant" : "MCP 本地 IDE 助手"}
               </h2>
               {isMember ? (
                 <span className="inline-flex items-center rounded-full border border-emerald-500/20 bg-emerald-500/10 px-2 py-0.5 text-[10px] font-medium text-emerald-500">
-                  <span>{isLifetime ? "永久特权已生效" : "会员特权已生效"}</span>
+                  <span>
+                    {isEn
+                      ? isLifetime
+                        ? "Lifetime Pro Active"
+                        : "Pro Active"
+                      : isLifetime
+                        ? "永久特权已生效"
+                        : "会员特权已生效"}
+                  </span>
                 </span>
               ) : (
                 <span className="inline-flex items-center rounded-full border border-[var(--hero-border)] bg-[var(--hero-bg)] px-2 py-0.5 text-[10px] text-[var(--hero-muted)]">
-                  未开通会员
+                  {isEn ? "Free Preview Available" : "可零登录试用免费版"}
                 </span>
               )}
             </div>
             <p className="text-[12px] text-[var(--hero-muted)] mt-0.5">
-              3 步完成配置，在 Cursor / Claude / Codex 中自然语言直调视觉参考图与 DESIGN.md 规范
+              {isEn
+                ? "Works immediately in Free Preview Mode inside Claude Code, Cursor & Codex — run `--login` anytime for full Pro access"
+                : "在 Cursor / Claude / Codex 中零登录即用免费版，运行 --login 一键升级全量 1,200+ 视觉参考与 DESIGN.md"}
             </p>
           </div>
         </div>
@@ -213,11 +277,11 @@ export function ProfileMcpPanel({ profile }: ProfileMcpPanelProps) {
         {!isMember && (
           <button
             type="button"
-            onClick={() => navigate("/pricing")}
+            onClick={() => navigate(isEn ? "/en/pricing" : "/pricing")}
             className="shrink-0 inline-flex items-center justify-center gap-1.5 rounded-[8px] bg-[var(--hero-ink)] px-3.5 py-1.5 text-xs font-medium text-[var(--hero-bg)] transition-opacity hover:opacity-88"
           >
             <Crown className="h-3.5 w-3.5" />
-            <span>开通会员解锁</span>
+            <span>{isEn ? "Upgrade to Pro" : "开通会员解锁"}</span>
           </button>
         )}
       </div>
@@ -227,16 +291,16 @@ export function ProfileMcpPanel({ profile }: ProfileMcpPanelProps) {
         {/* 连接步骤的垂直线条 */}
         <div className="absolute left-[33px] sm:left-[41px] top-10 bottom-12 w-[1px] bg-[var(--hero-border)]" />
 
-        {/* 步骤 01：选择安装配置方式 */}
+        {/* 步骤 1：选择安装配置方式 */}
         <div className="relative flex items-start gap-4">
           <div className="relative z-10 flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-[var(--hero-border)] bg-[var(--hero-bg)] font-mono text-[11px] font-semibold text-[var(--hero-ink)] shadow-xs">
-            01
+            1
           </div>
 
           <div className="flex-1 space-y-3 pt-0.5">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
               <h3 className="text-[14px] font-medium text-[var(--hero-ink)]">
-                选择安装配置方式
+                {isEn ? "Add MCP Server to Your IDE" : "选择安装配置方式"}
               </h3>
 
               {/* 两种方式分段控制器 */}
@@ -252,7 +316,7 @@ export function ProfileMcpPanel({ profile }: ProfileMcpPanelProps) {
                   )}
                 >
                   <Wand2 className="h-3 w-3" />
-                  <span>方式一：AI 自动配置（推荐）</span>
+                  <span>{isEn ? "Auto-Setup Prompt" : "方式一：AI 自动配置（推荐）"}</span>
                 </button>
                 <button
                   type="button"
@@ -265,7 +329,7 @@ export function ProfileMcpPanel({ profile }: ProfileMcpPanelProps) {
                   )}
                 >
                   <Terminal className="h-3 w-3" />
-                  <span>方式二：手动配置</span>
+                  <span>{isEn ? "Manual JSON / CLI" : "方式二：手动配置"}</span>
                 </button>
               </div>
             </div>
@@ -277,7 +341,9 @@ export function ProfileMcpPanel({ profile }: ProfileMcpPanelProps) {
                   <div className="flex items-center gap-2.5 min-w-0">
                     <Bot className="h-4 w-4 text-[var(--hero-ink)] shrink-0" />
                     <span className="text-[12px] text-[var(--hero-muted)]">
-                      复制指令发给你的 AI（Cursor Composer / Claude），即可全自动完成配置
+                      {isEn
+                        ? "Paste this instruction into Claude Code, Cursor, or Codex to auto-configure OwnAI MCP"
+                        : "复制指令发给你的 AI（Cursor Composer / Claude），即可全自动完成配置"}
                     </span>
                   </div>
                   <button
@@ -288,12 +354,12 @@ export function ProfileMcpPanel({ profile }: ProfileMcpPanelProps) {
                     {copiedId === "ai-prompt" ? (
                       <>
                         <Check className="h-3.5 w-3.5 text-emerald-600" />
-                        <span>已复制指令</span>
+                        <span>{isEn ? "Copied" : "已复制指令"}</span>
                       </>
                     ) : (
                       <>
                         <Copy className="h-3.5 w-3.5" />
-                        <span>一键复制 AI 配置指令</span>
+                        <span>{isEn ? "Copy Setup Prompt" : "一键复制 AI 配置指令"}</span>
                       </>
                     )}
                   </button>
@@ -308,7 +374,10 @@ export function ProfileMcpPanel({ profile }: ProfileMcpPanelProps) {
                   <div className="flex items-center gap-2.5 min-w-0">
                     <Terminal className="h-4 w-4 text-[var(--hero-ink)] shrink-0" />
                     <span className="text-[12px] text-[var(--hero-muted)] truncate">
-                      终端测试命令：<code className="font-mono text-[var(--hero-ink)] bg-[var(--hero-surface)] px-1.5 py-0.5 rounded border border-[var(--hero-border)]">npx -y @ownaii/mcp-bridge</code>
+                      {isEn ? "Claude Code / CLI:" : "终端命令："}{" "}
+                      <code className="font-mono text-[var(--hero-ink)] bg-[var(--hero-surface)] px-1.5 py-0.5 rounded border border-[var(--hero-border)]">
+                        npx -y @ownaii/mcp-bridge
+                      </code>
                     </span>
                   </div>
                   <button
@@ -317,13 +386,13 @@ export function ProfileMcpPanel({ profile }: ProfileMcpPanelProps) {
                     className="shrink-0 inline-flex items-center gap-1.5 rounded-[6px] border border-[var(--hero-border)] bg-[var(--hero-surface)] px-3 py-1.5 text-[11px] font-medium text-[var(--hero-ink)] hover:bg-[var(--hero-ink)]/[0.04] transition-colors"
                   >
                     {copiedId === "cmd-only" ? <Check className="h-3.5 w-3.5 text-emerald-500" /> : <Copy className="h-3.5 w-3.5" />}
-                    <span>{copiedId === "cmd-only" ? "已复制" : "复制命令"}</span>
+                    <span>{copiedId === "cmd-only" ? (isEn ? "Copied" : "已复制") : (isEn ? "Copy Command" : "复制命令")}</span>
                   </button>
                 </div>
 
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-[10px] border border-[var(--hero-border)] bg-[var(--hero-bg)] p-3 sm:px-4">
                   <div className="flex items-center gap-2 text-[12px] text-[var(--hero-muted)]">
-                    <span>客户端标准配置文件 (JSON)：</span>
+                    <span>{isEn ? "Standard MCP Config (JSON):" : "客户端标准配置文件 (JSON)："}</span>
                   </div>
                   <button
                     type="button"
@@ -331,7 +400,7 @@ export function ProfileMcpPanel({ profile }: ProfileMcpPanelProps) {
                     className="shrink-0 inline-flex items-center gap-1.5 rounded-[6px] border border-[var(--hero-border)] bg-[var(--hero-surface)] px-3 py-1.5 text-[11px] font-medium text-[var(--hero-ink)] hover:bg-[var(--hero-ink)]/[0.04] transition-colors"
                   >
                     {copiedId === "manual-json" ? <Check className="h-3.5 w-3.5 text-emerald-500" /> : <Copy className="h-3.5 w-3.5" />}
-                    <span>{copiedId === "manual-json" ? "已复制配置" : "复制标准配置文件 JSON"}</span>
+                    <span>{copiedId === "manual-json" ? (isEn ? "Copied JSON" : "已复制配置") : (isEn ? "Copy JSON Config" : "复制标准配置文件 JSON")}</span>
                   </button>
                 </div>
               </div>
@@ -339,35 +408,52 @@ export function ProfileMcpPanel({ profile }: ProfileMcpPanelProps) {
           </div>
         </div>
 
-        {/* 步骤 02：唤起浏览器授权 */}
+        {/* 步骤 2：免费直用 / Pro 一键授权 */}
         <div className="relative flex items-start gap-4">
           <div className="relative z-10 flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-[var(--hero-border)] bg-[var(--hero-bg)] font-mono text-[11px] font-semibold text-[var(--hero-ink)] shadow-xs">
-            02
+            2
           </div>
 
-          <div className="flex-1 space-y-1 pt-0.5">
+          <div className="flex-1 space-y-2 pt-0.5">
             <h3 className="text-[14px] font-medium text-[var(--hero-ink)]">
-              浏览器一键授权
+              {isEn ? "Instant Free Mode or 1-Click Pro Login" : "零登录体验免费版 / 一键授权 Pro"}
             </h3>
             <p className="text-[12px] leading-relaxed text-[var(--hero-muted)]">
-              首次启动或在 IDE 中触发设计调用时，终端会自动调起默认浏览器打开授权页。点击<strong>【确认授权】</strong>后返回 IDE，连接指示灯常亮即代表 5 大检索工具就绪。
+              {isEn
+                ? "Without logging in, OwnAI MCP starts immediately in Free Preview Mode (5 tools). To unlock all 1,200+ Pro references, source slices, and saved favorites, run the login command once in your terminal:"
+                : "不登录即可直接调用 5 个免费设计检索工具；已开通会员后，在终端运行一次下方命令唤起浏览器一键授权，即可解锁全量 1,200+ Pro 资产与私有收藏："}
             </p>
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 rounded-[10px] border border-[var(--hero-border)] bg-[var(--hero-bg)] px-3.5 py-2.5">
+              <code className="font-mono text-[12px] text-[var(--hero-ink)] truncate">
+                npx -y @ownaii/mcp-bridge --login
+              </code>
+              <button
+                type="button"
+                onClick={() => copyToClipboard("npx -y @ownaii/mcp-bridge --login", "login-cmd")}
+                className="shrink-0 inline-flex items-center gap-1 rounded-[6px] border border-[var(--hero-border)] bg-[var(--hero-surface)] px-2.5 py-1 text-[11px] font-medium text-[var(--hero-muted)] hover:text-[var(--hero-ink)] transition-colors"
+              >
+                {copiedId === "login-cmd" ? <Check className="h-3 w-3 text-emerald-500" /> : <Copy className="h-3 w-3" />}
+                <span>{copiedId === "login-cmd" ? (isEn ? "Copied" : "已复制") : (isEn ? "Copy" : "复制")}</span>
+              </button>
+            </div>
           </div>
         </div>
 
-        {/* 步骤 03：安装后测试验证（仅展示标题 + 复制按钮） */}
+        {/* 步骤 3：安装后测试验证（仅展示标题 + 复制按钮） */}
         <div className="relative flex items-start gap-4">
           <div className="relative z-10 flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-[var(--hero-border)] bg-[var(--hero-bg)] font-mono text-[11px] font-semibold text-[var(--hero-ink)] shadow-xs">
-            03
+            3
           </div>
 
           <div className="flex-1 space-y-3 pt-0.5">
             <div>
               <h3 className="text-[14px] font-medium text-[var(--hero-ink)]">
-                安装后测试用例
+                {isEn ? "Verify With Sample Prompts" : "安装后测试用例"}
               </h3>
               <p className="text-[12px] text-[var(--hero-muted)]">
-                在 Cursor Composer 或 Claude 对话框直接粘贴以下任意用例，验证资产召回：
+                {isEn
+                  ? "Paste any prompt below into Claude Code, Cursor, or Codex to test visual spec retrieval:"
+                  : "在 Cursor Composer 或 Claude 对话框直接粘贴以下任意用例，验证资产召回："}
               </p>
             </div>
 
@@ -389,12 +475,12 @@ export function ProfileMcpPanel({ profile }: ProfileMcpPanelProps) {
                     {copiedId === tc.id ? (
                       <>
                         <Check className="h-3 w-3 text-emerald-500" />
-                        <span>已复制</span>
+                        <span>{isEn ? "Copied" : "已复制"}</span>
                       </>
                     ) : (
                       <>
                         <Copy className="h-3 w-3" />
-                        <span>复制指令</span>
+                        <span>{isEn ? "Copy" : "复制指令"}</span>
                       </>
                     )}
                   </button>
@@ -416,7 +502,7 @@ export function ProfileMcpPanel({ profile }: ProfileMcpPanelProps) {
             >
               <KeyRound className="h-4 w-4 text-[var(--hero-muted)]" />
               <span className="text-[13px] font-medium text-[var(--hero-ink)]">
-                已授权的 IDE 客户端设备 ({keys.length})
+                {isEn ? `Authorized IDE Devices (${keys.length})` : `已授权的 IDE 客户端设备 (${keys.length})`}
               </span>
               <ChevronRight
                 className={cn(
@@ -433,7 +519,7 @@ export function ProfileMcpPanel({ profile }: ProfileMcpPanelProps) {
               className="inline-flex items-center gap-1 text-[11px] text-[var(--hero-muted)] hover:text-[var(--hero-ink)] transition"
             >
               <RefreshCw className={cn("h-3 w-3", loadingKeys && "animate-spin")} />
-              <span>刷新</span>
+              <span>{isEn ? "Refresh" : "刷新"}</span>
             </button>
           </div>
 
@@ -442,11 +528,13 @@ export function ProfileMcpPanel({ profile }: ProfileMcpPanelProps) {
               {loadingKeys ? (
                 <div className="py-4 flex justify-center text-xs text-[var(--hero-muted)]">
                   <LoaderCircle className="h-4 w-4 animate-spin text-[var(--hero-ink)] mr-2" />
-                  <span>正在拉取设备…</span>
+                  <span>{isEn ? "Loading devices..." : "正在拉取设备…"}</span>
                 </div>
               ) : keys.length === 0 ? (
                 <p className="text-xs text-[var(--hero-muted)] py-2 text-center">
-                  暂无连接设备，首次在 IDE 使用时完成授权将自动显示。
+                  {isEn
+                    ? 'No Pro devices connected yet. Run "npx -y @ownaii/mcp-bridge --login" to link your IDE.'
+                    : "暂无连接设备，在终端运行 --login 完成授权后将自动显示。"}
                 </p>
               ) : (
                 <div className="divide-y divide-[var(--hero-border)] rounded-[8px] border border-[var(--hero-border)] bg-[var(--hero-bg)] overflow-hidden">
@@ -460,7 +548,7 @@ export function ProfileMcpPanel({ profile }: ProfileMcpPanelProps) {
                           </span>
                         </div>
                         <span className="text-[11px] text-[var(--hero-muted)]">
-                          授权于: {k.createTime}
+                          {isEn ? `Authorized: ${k.createTime}` : `授权于: ${k.createTime}`}
                         </span>
                       </div>
                       <button
@@ -469,7 +557,7 @@ export function ProfileMcpPanel({ profile }: ProfileMcpPanelProps) {
                         className="inline-flex items-center gap-1 rounded px-2 py-0.5 text-[11px] text-rose-400 hover:bg-rose-500/10 transition"
                       >
                         <Trash2 className="h-3 w-3" />
-                        <span>吊销</span>
+                        <span>{isEn ? "Revoke" : "吊销"}</span>
                       </button>
                     </div>
                   ))}

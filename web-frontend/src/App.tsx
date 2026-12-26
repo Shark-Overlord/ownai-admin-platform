@@ -164,6 +164,7 @@ function App() {
       <Route path="/auth/register" element={<RegisterPage />} />
       <Route path="/en/auth/register" element={<RegisterPage />} />
       <Route path="/mcp/auth" element={<McpAuthPage />} />
+      <Route path="/en/mcp/auth" element={<McpAuthPage />} />
       <Route path="*" element={<Navigate to="/" replace />} />
       </Routes></Suspense></RouteLoadBoundary>
       </PromptUnlockProvider>

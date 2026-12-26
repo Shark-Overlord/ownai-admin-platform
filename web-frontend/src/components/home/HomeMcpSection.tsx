@@ -360,8 +360,8 @@ export function HomeMcpSection() {
 
           <p className="mx-auto mt-3 max-w-[660px] text-[14px] leading-7 text-[var(--hero-muted)]">
             {isEn
-              ? "Tired of AI shipping generic, template-looking layouts? Query 1,200+ curated visual references right inside your IDE and pull compact DESIGN.md specs that keep every interface crisp."
-              : "还在忍受 AI 写出的页面满是千篇一律的“AI 味”？在 IDE 中用一句自然语言检索 1,200+ 精选视觉参考，直接返回精炼 DESIGN.md 设计规范，让模型顺着真实审美锚点输出高完成度界面。"}
+              ? "Query 1,200+ curated visual references and compact DESIGN.md specs right inside your IDE. Starts instantly in zero-login Free Mode — upgrade anytime for all Pro bundles."
+              : "在 IDE 中用自然语言检索 1,200+ 精选视觉参考并直出精炼 DESIGN.md 规范。零登录即可直接运行免费模式，随时用 --login 升级全量 Pro 资产。"}
           </p>
 
           <div className="mt-6 flex flex-wrap items-center justify-center gap-2.5">

@@ -15,6 +15,9 @@ public class MemberPaymentCreateRequest implements Serializable {
     /** A UUID generated once by the client for retry-safe checkout creation. */
     private String requestId;
 
+    /** Optional UI locale ("en-US" or "zh-CN") for localized payment return redirects. */
+    private String locale;
+
     /** points for a point recharge; quantity and quote are required for this product. */
     @com.fasterxml.jackson.databind.annotation.JsonDeserialize(using = com.yupi.springbootinit.model.dto.member.RechargeQuantityDeserializer.class)
     private Integer quantity;

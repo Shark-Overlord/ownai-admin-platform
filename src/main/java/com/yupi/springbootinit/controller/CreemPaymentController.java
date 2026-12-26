@@ -2,11 +2,15 @@ package com.yupi.springbootinit.controller;
 
 import com.yupi.springbootinit.common.BaseResponse;
 import com.yupi.springbootinit.common.ResultUtils;
+import com.yupi.springbootinit.model.dto.member.CreemGuestPaymentCreateRequest;
+import com.yupi.springbootinit.model.vo.member.MemberPaymentCreateVO;
 import com.yupi.springbootinit.model.vo.member.MemberPaymentStatusVO;
 import com.yupi.springbootinit.service.CreemMemberPaymentService;
+import com.yupi.springbootinit.utils.NetUtils;
+import jakarta.annotation.Resource;
+import jakarta.servlet.http.HttpServletRequest;
 import java.util.Collections;
 import java.util.Map;
-import jakarta.annotation.Resource;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -18,8 +22,9 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * Creem overseas payment webhook & result status controller.
- * Webhook endpoint intentionally skips user session auth and verifies HMAC-SHA256 `creem-signature` over raw bytes.
+ * Creem overseas payment webhook, guest checkout & result status controller.
+ * Webhook endpoint verifies HMAC-SHA256 `creem-signature` over raw bytes;
+ * guest checkout allows unauthenticated overseas buyers to pay by email with IP rate limiting.
  */
 @RestController
 @RequestMapping("/payment/creem")
@@ -27,6 +32,14 @@ public class CreemPaymentController {
 
     @Resource
     private CreemMemberPaymentService creemMemberPaymentService;
+
+    @PostMapping("/guest/create")
+    public BaseResponse<MemberPaymentCreateVO> createGuestPayment(
+            @RequestBody CreemGuestPaymentCreateRequest createRequest,
+            HttpServletRequest request) {
+        String clientIp = request != null ? NetUtils.getIpAddress(request) : "unknown";
+        return ResultUtils.success(creemMemberPaymentService.createGuestPayment(createRequest, clientIp));
+    }
 
     @PostMapping("/webhook")
     public ResponseEntity<Map<String, Boolean>> handleWebhook(
