@@ -5,6 +5,28 @@ export type AppLocale = "en-US" | "zh-CN";
 const LOCALE_STORAGE_KEY = "ownai:preferred-locale";
 const LOCALE_EVENT = "ownai:locale-changed";
 
+function detectUrlLocale(): AppLocale | null {
+  if (typeof window === "undefined") {
+    return null;
+  }
+  const pathname = window.location.pathname || "";
+  if (pathname === "/en" || pathname.startsWith("/en/")) {
+    return "en-US";
+  }
+  try {
+    const langParam = new URLSearchParams(window.location.search).get("lang")?.trim().toLowerCase();
+    if (langParam === "en" || langParam === "en-us") {
+      return "en-US";
+    }
+    if (langParam === "zh" || langParam === "zh-cn") {
+      return "zh-CN";
+    }
+  } catch {
+    // Ignore malformed query strings.
+  }
+  return null;
+}
+
 function detectBrowserLocale(): AppLocale {
   if (typeof window === "undefined") {
     return "en-US";
@@ -22,6 +44,15 @@ function detectBrowserLocale(): AppLocale {
 }
 
 export function getPreferredLocale(): AppLocale {
+  const urlLocale = detectUrlLocale();
+  if (urlLocale) {
+    try {
+      window.localStorage.setItem(LOCALE_STORAGE_KEY, urlLocale);
+    } catch {
+      // Ignore storage errors.
+    }
+    return urlLocale;
+  }
   if (typeof window !== "undefined") {
     try {
       const saved = window.localStorage.getItem(LOCALE_STORAGE_KEY);
@@ -50,6 +81,44 @@ export function setPreferredLocale(locale: AppLocale) {
     window.localStorage.setItem(LOCALE_STORAGE_KEY, locale);
   } catch {
     // Ignore storage errors.
+  }
+  try {
+    const url = new URL(window.location.href);
+    let changed = false;
+    const EN_PREFIXABLE_PATHS = [
+      "/",
+      "/playground",
+      "/pricing",
+      "/frontend-prompts",
+      "/topics",
+      "/auth/login",
+      "/auth/register",
+    ];
+    if (locale === "zh-CN" && (url.pathname === "/en" || url.pathname.startsWith("/en/"))) {
+      url.pathname = url.pathname === "/en" ? "/" : url.pathname.slice(3) || "/";
+      changed = true;
+    } else if (
+      locale === "en-US" &&
+      url.pathname !== "/en" &&
+      !url.pathname.startsWith("/en/") &&
+      (EN_PREFIXABLE_PATHS.includes(url.pathname) ||
+        url.pathname.startsWith("/topics/") ||
+        url.pathname.startsWith("/prompts/"))
+    ) {
+      url.pathname = url.pathname === "/" ? "/en" : `/en${url.pathname}`;
+      changed = true;
+    }
+    const langParam = url.searchParams.get("lang")?.trim().toLowerCase();
+    if ((locale === "zh-CN" && (langParam === "en" || langParam === "en-us")) ||
+        (locale === "en-US" && (langParam === "zh" || langParam === "zh-cn"))) {
+      url.searchParams.delete("lang");
+      changed = true;
+    }
+    if (changed) {
+      window.history.replaceState(window.history.state, "", `${url.pathname}${url.search}${url.hash}`);
+    }
+  } catch {
+    // Ignore history API errors.
   }
   syncDocumentLang(locale);
   window.dispatchEvent(new CustomEvent<AppLocale>(LOCALE_EVENT, { detail: locale }));

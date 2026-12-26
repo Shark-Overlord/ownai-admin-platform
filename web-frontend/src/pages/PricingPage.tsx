@@ -91,7 +91,7 @@ const PLAN_COPY: Record<
       description: "Built for developers shipping a sprint or evaluating production UI & shader references.",
       tone: "standard",
       features: [
-        "Unlock all 920+ full UI prompts & structural deconstructions",
+        "Unlock all 1,200+ full UI prompts & structural deconstructions",
         "Download runnable React/HTML/Shader source code bundles",
         "Access curated HD loopable video backgrounds & visual assets",
         "Pay once for 30 days — zero recurring subscription risk",
@@ -382,8 +382,8 @@ export function PricingPage() {
       ? "Pricing — 30-Day, 1-Year & Lifetime Passes ($9 / $39 / $79) | OwnAI"
       : "会员定价 — 月费、年费与永久买断方案｜OwnAI",
     isEn
-      ? "One-time passes with no auto-renewal ($9 30-Day, $39 1-Year, $79 Lifetime). Unlock 920+ frontend UI prompts, React/Tailwind/Shader source bundles, and OwnAI Design MCP for Codex, Antigravity, Claude & Cursor."
-      : "一次性开通不自动续费（¥29 月费 / ¥128 年费 / ¥298 永久），解锁全站 920+ 前端 UI 提示词、源码包及适配 Codex、Antigravity、Claude 与 Cursor 的 OwnAI Design MCP。",
+      ? "One-time passes with no auto-renewal ($9 30-Day, $39 1-Year, $79 Lifetime). Unlock 1,200+ frontend UI prompts, React/Tailwind/Shader source bundles, and OwnAI Design MCP for Codex, Antigravity, Claude & Cursor."
+      : "一次性开通不自动续费（¥29 月费 / ¥128 年费 / ¥298 永久），解锁全站 1,200+ 前端 UI 提示词、源码包及适配 Codex、Antigravity、Claude 与 Cursor 的 OwnAI Design MCP。",
     {
       canonical: "https://ownai.icu/pricing",
       image: "https://ownai.icu/images/luminous-dark-membership-crystal.png",
@@ -405,7 +405,7 @@ export function PricingPage() {
             "@id": "https://ownai.icu/pricing#membership",
             name: isEn ? "OwnAI All-Access Membership Pass" : "OwnAI 全站通行会员",
             description: isEn
-              ? "One-time access pass for 920+ frontend UI prompts, React/Tailwind/Shader source code bundles, and OwnAI Design MCP."
+              ? "One-time access pass for 1,200+ frontend UI prompts, React/Tailwind/Shader source code bundles, and OwnAI Design MCP."
               : "一次性买断或按周期开通的 OwnAI 全站 UI 提示词、源码包与 MCP 设计插件访问权限。",
             image: "https://ownai.icu/images/luminous-dark-membership-crystal.png",
             brand: {
@@ -538,7 +538,7 @@ export function PricingPage() {
             </h1>
             <p className="mx-auto mt-4 max-w-[640px] text-[14px] leading-7 text-[var(--hero-muted)]">
               {isEn
-                ? "Instant access to 920+ production-ready frontend UI components, interactive GLSL shaders, VibeCoding prompts, downloadable source archives, and official MCP integration."
+                ? "Instant access to 1,200+ production-ready frontend UI components, interactive GLSL shaders, VibeCoding prompts, downloadable source archives, and official MCP integration."
                 : "解锁全站商业级高阶组件源码、Shader 动态背景、VibeCoding 实战提示词与专属设计插件，告别重复造轮子。"}
             </p>
 

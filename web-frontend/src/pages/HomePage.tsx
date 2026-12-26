@@ -17,13 +17,13 @@ export function HomePage() {
   const isEn = locale === "en-US";
   useDocumentMeta(
     isEn
-      ? "OwnAI | 920+ Frontend UI Prompts, Source Code & Shaders for Codex, Antigravity & Claude"
-      : "OwnAI｜920+ 前端设计提示词、UI 源码与 Shader · 适配 Codex / Antigravity / Claude",
+      ? "OwnAI | 1,200+ Frontend Visual References, Source Code & Shaders for Codex, Antigravity & Claude"
+      : "OwnAI｜1,200+ 前端设计提示词、UI 源码与 Shader · 适配 Codex / Antigravity / Claude",
     isEn
-      ? "920+ production-ready frontend UI prompts, runnable React & Tailwind source bundles, interactive GLSL shaders, and MCP design tools built for Codex, Google Antigravity, Claude Code, and Cursor."
-      : "OwnAI 为设计师和开发者提供 920+ 前端页面、组件、GLSL Shader 与交互提示词，含真实效果封面与源码，深度适配 Codex、Antigravity、Claude 与 Cursor。",
+      ? "1,200+ curated frontend visual references, DESIGN.md specs, runnable React & Tailwind source bundles, interactive GLSL shaders, and MCP tools built for Claude Code, Codex, Cursor, and Antigravity."
+      : "OwnAI 为设计师和开发者提供 1,200+ 前端页面、组件、GLSL Shader 与交互提示词，含真实效果封面与源码，深度适配 Codex、Antigravity、Claude 与 Cursor。",
     {
-      canonical: "https://ownai.icu/",
+      canonical: isEn ? "https://ownai.icu/en" : "https://ownai.icu/",
       image: "https://ownai.icu/images/design-everything-dark-bg.png",
       ogLocale: isEn ? "en_US" : "zh_CN",
       robots: "index, follow",

@@ -272,7 +272,7 @@ export function McpAuthPage() {
             授权接入 OwnAI MCP 服务
           </h1>
           <p className="mt-1 text-[13px] text-zinc-400 leading-normal">
-            连接本地 Agent，实时调用 940+ 视觉参考图与精炼 DESIGN.md 设计规范
+            连接本地 Agent，实时调用 1,200+ 视觉参考图与精炼 DESIGN.md 设计规范
           </p>
         </div>
 

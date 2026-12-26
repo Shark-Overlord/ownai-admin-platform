@@ -303,9 +303,11 @@ function getUserInitial(user: PersistedLoginUser) {
   return getUserDisplayName(user).charAt(0).toUpperCase() || "D";
 }
 
-function getUserMemberLabel(user: PersistedLoginUser) {
+function getUserMemberLabel(user: PersistedLoginUser, isEn = false) {
   const memberLevel = user.memberLevel?.trim().toUpperCase() || "NORMAL";
-
+  if (isEn) {
+    return memberLevel === "MEMBER" ? "Member" : "Free";
+  }
   return MEMBER_LABELS[memberLevel] ?? `${user.memberLevel} 会员`;
 }
 
@@ -520,9 +522,9 @@ function FrontendPromptSidebar({
     () => new Set(),
   );
   const items = [
-    { id: "home" as const, icon: Home, label: "首页" },
-    { id: "library" as const, icon: Layers3, label: "全部资源" },
-    { id: "favorites" as const, icon: Heart, label: "收藏" },
+    { id: "home" as const, icon: Home, label: isEn ? "Home" : "首页" },
+    { id: "library" as const, icon: Layers3, label: isEn ? "All Assets" : "全部资源" },
+    { id: "favorites" as const, icon: Heart, label: isEn ? "Saved" : "收藏" },
   ];
 
   useEffect(() => {
@@ -648,8 +650,8 @@ function FrontendPromptSidebar({
             type="button"
             onClick={onToggleCollapsed}
             className={iconButtonClassName}
-            aria-label="展开导航栏"
-            title="展开导航栏"
+            aria-label={isEn ? "Expand sidebar" : "展开导航栏"}
+            title={isEn ? "Expand sidebar" : "展开导航栏"}
           >
             <PanelLeftOpen className="h-4 w-4" />
           </button>
@@ -703,8 +705,8 @@ function FrontendPromptSidebar({
             <button
               type="button"
               onClick={() => navigate("/auth/login", { state: { redirectTo: "/frontend-prompts" } })}
-              aria-label="登录"
-              title="登录"
+              aria-label={isEn ? "Sign in" : "登录"}
+              title={isEn ? "Sign in" : "登录"}
               className="inline-flex h-9 w-9 cursor-pointer items-center justify-center rounded-[8px] text-[var(--chat-sidebar-text)] transition-colors hover:bg-[var(--chat-sidebar-hover)]"
             >
               <LogIn className="h-4 w-4" />
@@ -763,8 +765,8 @@ function FrontendPromptSidebar({
           type="button"
           onClick={onToggleCollapsed}
           className="inline-flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-[8px] text-[var(--chat-sidebar-muted)] transition-colors hover:bg-[var(--chat-sidebar-hover)] hover:text-[var(--chat-sidebar-text)]"
-          aria-label={variant === "mobile" ? "关闭导航" : isCollapsed ? "展开导航栏" : "收起导航栏"}
-          title={variant === "mobile" ? "关闭导航" : isCollapsed ? "展开导航栏" : "收起导航栏"}
+          aria-label={variant === "mobile" ? (isEn ? "Close menu" : "关闭导航") : isCollapsed ? (isEn ? "Expand sidebar" : "展开导航栏") : (isEn ? "Collapse sidebar" : "收起导航栏")}
+          title={variant === "mobile" ? (isEn ? "Close menu" : "关闭导航") : isCollapsed ? (isEn ? "Expand sidebar" : "展开导航栏") : (isEn ? "Collapse sidebar" : "收起导航栏")}
         >
           {variant === "mobile" ? <X className="h-4 w-4" /> : <PanelLeftClose className="h-4 w-4" />}
         </button>
@@ -809,7 +811,7 @@ function FrontendPromptSidebar({
       <div className="mt-4 flex min-h-0 flex-1 flex-col gap-2 pr-1 max-lg:pr-0">
         <div className="flex h-7 items-center px-2.5">
           <span className="text-[12px] font-semibold text-[var(--chat-sidebar-muted)]">
-            分类
+            {isEn ? "Categories" : "分类"}
           </span>
         </div>
 
@@ -848,7 +850,7 @@ function FrontendPromptSidebar({
                       ? "bg-[var(--chat-sidebar-active)] text-[var(--chat-sidebar-text)]"
                       : "text-[var(--chat-sidebar-muted)] hover:bg-[var(--chat-sidebar-hover)] hover:text-[var(--chat-sidebar-text)]",
                   )}
-                  title={category.description || category.name}
+                  title={isEn ? translateTaxonomyName(category.name, locale) : (category.description || category.name)}
                 >
                   <span className="truncate">{translateTaxonomyName(category.name, locale)}</span>
                   {hasChildren ? (
@@ -878,7 +880,7 @@ function FrontendPromptSidebar({
                               ? "bg-[var(--chat-sidebar-active)] text-[var(--chat-sidebar-text)]"
                               : "text-[var(--chat-sidebar-muted)] hover:bg-[var(--chat-sidebar-hover)] hover:text-[var(--chat-sidebar-text)]",
                           )}
-                          title={child.description || child.name}
+                          title={isEn ? translateTaxonomyName(child.name, locale) : (child.description || child.name)}
                         >
                           <span className="truncate">{translateTaxonomyName(child.name, locale)}</span>
                         </button>
@@ -923,7 +925,7 @@ function FrontendPromptSidebar({
               </p>
             </div>
             <p className="shrink-0 text-right text-[12px] font-semibold leading-4 text-[var(--chat-sidebar-text)]">
-              {getUserMemberLabel(loginUser)}
+              {getUserMemberLabel(loginUser, isEn)}
             </p>
           </div>
         </div>
@@ -935,7 +937,7 @@ function FrontendPromptSidebar({
             className="flex h-9 w-full cursor-pointer items-center gap-3 rounded-[10px] px-2.5 text-left text-[14px] font-medium text-[var(--chat-sidebar-text)] transition-colors hover:bg-[var(--chat-sidebar-hover)]"
           >
             <LogIn className="h-4 w-4" />
-            <span>登录 / 注册</span>
+            <span>{isEn ? "Sign in / Sign up" : "登录 / 注册"}</span>
           </button>
         </div>
       )}
@@ -965,6 +967,8 @@ function ArtworkSourceButton({
   onMessage: (message: string) => void;
   variant: "card" | "section";
 }) {
+  const { locale } = usePreferredLocale();
+  const isEn = locale === "en-US";
   const navigate = useNavigate();
   const requestUnlock = usePromptUnlock();
   const [isDownloading, setIsDownloading] = useState(false);
@@ -1009,7 +1013,7 @@ function ArtworkSourceButton({
         error instanceof RequestError &&
         (error.status === 404 || error.code === 40400)
       ) {
-        onMessage("该作品暂未提供源码");
+        onMessage(isEn ? "Source bundle unavailable for this item" : "该作品暂未提供源码");
         return;
       }
 
@@ -1027,7 +1031,7 @@ function ArtworkSourceButton({
       }
 
       onMessage(
-        error instanceof RequestError ? error.message : "源码下载失败",
+        error instanceof RequestError ? error.message : (isEn ? "Source download failed" : "源码下载失败"),
       );
     } finally {
       setIsDownloading(false);
@@ -1035,10 +1039,10 @@ function ArtworkSourceButton({
   };
 
   const label = isDownloading
-    ? "下载中"
+    ? (isEn ? "Downloading" : "下载中")
     : isSourceLocked
-      ? "解锁源码"
-      : "下载源码";
+      ? (isEn ? "Unlock Source" : "解锁源码")
+      : (isEn ? "Download Source" : "下载源码");
   const Icon = isDownloading
     ? LoaderCircle
     : isSourceLocked
@@ -1055,7 +1059,7 @@ function ArtworkSourceButton({
       >
         <span className="inline-flex items-center gap-2">
           <Code2 className="h-4 w-4 text-[var(--chat-muted)]" />
-          源码
+          {isEn ? "Source" : "源码"}
         </span>
         <span className="inline-flex items-center gap-1.5 text-[12px] text-[var(--chat-muted)]">
           <Icon
@@ -1091,6 +1095,8 @@ function ArtworkDeconstructionButton({
   item: SiteItem;
   variant: "card" | "section";
 }) {
+  const { locale } = usePreferredLocale();
+  const isEn = locale === "en-US";
   const requestUnlock = usePromptUnlock();
   const isAvailable =
     item.sourceType === "artwork" && item.isDeconstructed === true;
@@ -1122,11 +1128,11 @@ function ArtworkDeconstructionButton({
       >
         <span className="inline-flex items-center gap-2">
           <Layers3 className="h-4 w-4 text-[var(--chat-muted)]" />
-          作品解构
+          {isEn ? "Deconstruction" : "作品解构"}
         </span>
         <span className="inline-flex items-center gap-1.5 text-[12px] text-[var(--chat-muted)]">
           {isLocked ? <Lock className="h-3.5 w-3.5" /> : <ChevronRight className="h-3.5 w-3.5" />}
-          {isLocked ? "解锁查看" : "查看解构"}
+          {isLocked ? (isEn ? "Unlock to View" : "解锁查看") : (isEn ? "View Breakdown" : "查看解构")}
         </span>
       </button>
     );
@@ -1140,10 +1146,10 @@ function ArtworkDeconstructionButton({
         void openDeconstruction();
       }}
       className="group/card-action relative inline-flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-[8px] border border-[var(--frontend-prompt-card-border)] bg-[var(--frontend-prompt-card-control-bg)] text-[var(--frontend-prompt-card-control-text)] transition-colors hover:border-[var(--frontend-prompt-card-border-hover)] hover:bg-[var(--frontend-prompt-card-control-hover)] hover:text-[var(--frontend-prompt-card-text)]"
-      aria-label={isLocked ? "解锁后查看作品解构" : "查看作品解构"}
+      aria-label={isLocked ? (isEn ? "Unlock breakdown" : "解锁后查看作品解构") : (isEn ? "View breakdown" : "查看作品解构")}
     >
       {isLocked ? <Lock className="h-3.5 w-3.5" /> : <Layers3 className="h-3.5 w-3.5" />}
-      <CardActionTooltip label={isLocked ? "解锁后查看作品解构" : "查看作品解构"} />
+      <CardActionTooltip label={isLocked ? (isEn ? "Unlock breakdown" : "解锁后查看作品解构") : (isEn ? "View breakdown" : "查看作品解构")} />
     </button>
   );
 }
@@ -1449,12 +1455,12 @@ export function PromptCard({
             "absolute right-2.5 top-2.5 z-20 inline-flex h-8 w-8 items-center justify-center rounded-[8px] border border-[var(--frontend-prompt-card-border)] bg-[var(--frontend-prompt-favorite-bg)] text-[var(--frontend-prompt-card-muted)] opacity-0 shadow-[0_12px_28px_rgba(0,0,0,0.14)] backdrop-blur-md transition-[background-color,border-color,color,opacity] group-hover:opacity-100 focus-visible:opacity-100 hover:border-[var(--frontend-prompt-card-border-hover)] hover:bg-[var(--frontend-prompt-favorite-hover-bg)] hover:text-[var(--frontend-prompt-card-text)] disabled:cursor-not-allowed disabled:opacity-70",
             isFavorited && "text-amber-500 opacity-100",
           )}
-          aria-label={isFavorited ? "取消收藏" : "收藏"}
+          aria-label={isFavorited ? (isEn ? "Remove from saved" : "取消收藏") : (isEn ? "Save" : "收藏")}
           aria-pressed={hasFavoriteApi ? isFavorited : undefined}
           title={
             hasFavoriteApi
-              ? `${isFavorited ? "取消收藏" : "收藏"} (${favoriteCount})`
-              : "收藏"
+              ? `${isFavorited ? (isEn ? "Remove from saved" : "取消收藏") : (isEn ? "Save" : "收藏")} (${favoriteCount})`
+              : (isEn ? "Save" : "收藏")
           }
         >
           {isFavoriteLoading ? (
@@ -1581,20 +1587,22 @@ export function PromptCardSkeleton({ index }: { index: number }) {
 
 function EmptyState({
   message,
-  title = "暂无前端提示词",
+  title,
   action,
 }: {
   message: string;
   title?: string;
   action?: React.ReactNode;
 }) {
+  const { locale } = usePreferredLocale();
+  const resolvedTitle = title ?? (locale === "en-US" ? "No references found" : "暂无前端提示词");
   return (
     <div className="flex min-h-[320px] flex-col items-center justify-center rounded-[24px] border border-dashed border-[var(--chat-border)] bg-[var(--chat-panel-bg)] px-6 py-12 text-center">
       <div className="inline-flex h-12 w-12 items-center justify-center rounded-[16px] bg-[var(--chat-control-soft)] text-[var(--chat-muted)]">
         <FileText className="h-5 w-5" />
       </div>
       <h3 className="mt-4 text-[17px] font-semibold text-[var(--chat-ink)]">
-        {title}
+        {resolvedTitle}
       </h3>
       <p className="mt-2 max-w-[420px] text-[13px] leading-6 text-[var(--chat-muted)]">
         {message}
@@ -1905,9 +1913,9 @@ export function PromptDetailDialog({
                 "mt-7 inline-flex items-center gap-2 self-start text-[14px] text-[var(--chat-muted)] transition-colors hover:text-[var(--chat-ink)] disabled:cursor-not-allowed disabled:opacity-70",
                 isFavorited && "text-amber-500",
               )}
-              aria-label={isFavorited ? "取消收藏" : "收藏"}
+              aria-label={isFavorited ? (isEn ? "Remove from saved" : "取消收藏") : (isEn ? "Save" : "收藏")}
               aria-pressed={hasFavoriteApi ? isFavorited : undefined}
-              title={hasFavoriteApi ? (isFavorited ? "取消收藏" : "收藏") : "收藏"}
+              title={hasFavoriteApi ? (isFavorited ? (isEn ? "Remove from saved" : "取消收藏") : (isEn ? "Save" : "收藏")) : (isEn ? "Save" : "收藏")}
             >
               {isFavoriteLoading ? (
                 <LoaderCircle className="h-4 w-4 animate-spin" />
@@ -1995,7 +2003,7 @@ export function PromptDetailDialog({
                       ) : (
                         <Code2 className="h-4 w-4 text-[var(--chat-muted)]" />
                       )}
-                      {detail.item.permanentlyUnlocked ? "已永久解锁" : isLocked ? "受限提示词" : "Prompt"}
+                      {detail.item.permanentlyUnlocked ? (isEn ? "Unlocked" : "已永久解锁") : isLocked ? (isEn ? "Member Prompt" : "受限提示词") : "Prompt"}
                     </span>
                     <button
                       type="button"
@@ -2007,7 +2015,7 @@ export function PromptDetailDialog({
                       ) : (
                         <Copy className="h-3.5 w-3.5" />
                       )}
-                      {isLocked ? "解锁" : "Copy"}
+                      {isLocked ? (isEn ? "Unlock" : "解锁") : "Copy"}
                     </button>
                   </div>
                 )}
@@ -2048,8 +2056,8 @@ export function PromptDetailDialog({
             <button
               type="button"
               className="absolute right-4 top-4 inline-flex h-10 w-10 items-center justify-center rounded-[10px] border border-[var(--chat-border)] bg-[var(--frontend-prompt-preview-close-bg)] text-[var(--chat-muted)] shadow-[0_14px_34px_rgba(0,0,0,0.12)] backdrop-blur-md transition-colors hover:border-[var(--chat-border-strong)] hover:bg-[var(--frontend-prompt-preview-close-hover)] hover:text-[var(--chat-ink)] sm:right-5 sm:top-5 dark:shadow-[0_14px_34px_rgba(0,0,0,0.34)]"
-              aria-label="关闭提示词详情"
-              title="关闭"
+              aria-label={isEn ? "Close details" : "关闭提示词详情"}
+              title={isEn ? "Close" : "关闭"}
             >
               <X className="h-5 w-5" />
             </button>
@@ -2130,43 +2138,52 @@ function FrontendPromptHomeView({
   onRetry: () => void;
   onBrowse: () => void;
 }) {
+  const { locale } = usePreferredLocale();
+  const isEn = locale === "en-US";
   const navigate = useNavigate();
   const hasRecentUpdates = recentThreeDaysCount > 0;
+  const countFmt = isEn ? "en-US" : "zh-CN";
   const stats = [
     {
-      label: "当前组件数量",
-      value: totalCount.toLocaleString("zh-CN"),
-      description: "当前系统已收录的前端组件数量",
+      label: isEn ? "Total Visual References" : "当前组件数量",
+      value: totalCount.toLocaleString(countFmt),
+      description: isEn
+        ? "Curated frontend pages, components, and GLSL shaders"
+        : "当前系统已收录的前端组件数量",
       tone: "bg-[var(--chat-stat-green-bg)]",
     },
     hasRecentUpdates
       ? {
-          label: "近 3 天更新",
-          value: recentThreeDaysCount.toLocaleString("zh-CN"),
-          description: "最近三天新发布或更新的组件数量",
+          label: isEn ? "Updated in 3 Days" : "近 3 天更新",
+          value: recentThreeDaysCount.toLocaleString(countFmt),
+          description: isEn
+            ? "Fresh visual references added or refined in the past 72 hours"
+            : "最近三天新发布或更新的组件数量",
           tone: "bg-[var(--chat-stat-blue-bg)]",
         }
       : {
-          label: "本期精选展示",
-          value: (items.length || 20).toLocaleString("zh-CN"),
-          description: "支持悬停预览动效、一键复制提示词与下载源码",
+          label: isEn ? "Featured Showcase" : "本期精选展示",
+          value: (items.length || 20).toLocaleString(countFmt),
+          description: isEn
+            ? "Hover for 60fps previews, copy DESIGN.md specs, or download source"
+            : "支持悬停预览动效、一键复制提示词与下载源码",
           tone: "bg-[var(--chat-stat-blue-bg)]",
         },
   ];
   const sectionTitle =
     hotDays === 7
-      ? "近 7 天热门组件"
+      ? (isEn ? "Trending (7 Days)" : "近 7 天热门组件")
       : hotDays === 30
-        ? "近 30 天热门组件"
+        ? (isEn ? "Trending (30 Days)" : "近 30 天热门组件")
         : hasRecentUpdates
-          ? "最近更新组件"
-          : "最新上架组件";
+          ? (isEn ? "Recently Updated" : "最近更新组件")
+          : (isEn ? "Latest Drops" : "最新上架组件");
   const sectionSubtitle =
     hotDays > 0
-      ? "按全站真实复制、收藏与浏览热度实时排序"
+      ? (isEn ? "Ranked by real copy, save, and preview engagement" : "按全站真实复制、收藏与浏览热度实时排序")
       : hasRecentUpdates
-        ? "最近更新的组件和对应提示词会优先展示在这里"
-        : "展示最新发布的组件与提示词，可切换热门榜单或浏览全部资源";
+        ? (isEn ? "Most recently updated components and DESIGN.md specs" : "最近更新的组件和对应提示词会优先展示在这里")
+        : (isEn ? "Newest visual references — switch trending charts or browse the full library" : "展示最新发布的组件与提示词，可切换热门榜单或浏览全部资源");
 
   return (
     <section
@@ -2177,7 +2194,7 @@ function FrontendPromptHomeView({
         <div className="flex h-14 shrink-0 items-center justify-between border-b border-transparent px-5 sm:px-6">
           <div className="flex h-full items-center gap-6 text-[15px] font-semibold text-[var(--chat-ink)]">
             <span className="relative flex h-full items-center">
-              首页概览
+              {isEn ? "Overview" : "首页概览"}
               <span className="absolute bottom-0 left-1/2 h-[2px] w-6 -translate-x-1/2 rounded-full bg-[var(--chat-ink)]" />
             </span>
           </div>
@@ -2186,7 +2203,7 @@ function FrontendPromptHomeView({
             onClick={onBrowse}
             className="inline-flex h-8 cursor-pointer items-center gap-1 rounded-[8px] border border-[var(--chat-border)] bg-[var(--chat-control-soft)] px-3 text-[12px] font-semibold text-[var(--chat-ink)] transition-colors hover:bg-[var(--chat-control-hover)]"
           >
-            <span>浏览全部资源</span>
+            <span>{isEn ? "Browse All" : "浏览全部资源"}</span>
             <ChevronRight className="h-3.5 w-3.5" />
           </button>
         </div>
@@ -2228,17 +2245,21 @@ function FrontendPromptHomeView({
                   </span>
                 </div>
                 <h2 className="mt-3 max-w-[660px] text-[23px] font-semibold leading-tight tracking-[-0.025em] text-white sm:text-[30px]">
-                  一键复制任意网站中你喜欢的界面和组件UI设计
+                  {isEn
+                    ? "Copy any website UI & component design in one click"
+                    : "一键复制任意网站中你喜欢的界面和组件UI设计"}
                 </h2>
                 <p className="mt-2 max-w-[650px] text-[13px] leading-6 text-white/68 sm:text-[14px]">
-                  悬停并选中网页元素，快速生成可交给 Claude、Cursor、Lovable 或 Gemini 的复刻提示。
+                  {isEn
+                    ? "Hover and pick any DOM section to generate clean, structured prompts ready for Claude, Cursor, Codex, or Lovable."
+                    : "悬停并选中网页元素，快速生成可交给 Claude、Cursor、Lovable 或 Gemini 的复刻提示。"}
                 </p>
                 <button
                   type="button"
                   onClick={() => navigate("/ownai-design")}
                   className="mt-4 inline-flex h-9 items-center gap-2 rounded-full bg-white px-5 text-[13px] font-semibold text-[#111318] shadow-[0_8px_24px_rgba(0,0,0,0.2)] transition-transform hover:-translate-y-0.5"
                 >
-                  <span>立即试用</span>
+                  <span>{isEn ? "Try Now" : "立即试用"}</span>
                   <ChevronRight className="h-4 w-4" />
                 </button>
               </div>
@@ -2281,9 +2302,9 @@ function FrontendPromptHomeView({
               </div>
               <div className="flex flex-wrap items-center gap-1.5 self-start sm:self-auto">
                 {[
-                  { value: 0, label: hasRecentUpdates ? "最近更新" : "最新上架" },
-                  { value: 7, label: "7天热门" },
-                  { value: 30, label: "30天热门" },
+                  { value: 0, label: hasRecentUpdates ? (isEn ? "Recent" : "最近更新") : (isEn ? "Latest" : "最新上架") },
+                  { value: 7, label: isEn ? "7d Hot" : "7天热门" },
+                  { value: 30, label: isEn ? "30d Hot" : "30天热门" },
                 ].map((tab) => (
                   <button
                     key={tab.value}
@@ -2336,14 +2357,20 @@ function FrontendPromptHomeView({
                       className="inline-flex h-10 cursor-pointer items-center gap-2 rounded-[10px] border border-[var(--chat-border)] bg-[var(--chat-control-bg)] px-5 text-[13px] font-semibold text-[var(--chat-control-text)] transition-colors hover:bg-[var(--chat-control-hover)]"
                     >
                       <span>
-                        浏览全部 {totalCount > 0 ? `${totalCount.toLocaleString("zh-CN")} 个` : ""}组件资源
+                        {isEn
+                          ? `Browse all ${totalCount > 0 ? totalCount.toLocaleString("en-US") : ""} assets`
+                          : `浏览全部 ${totalCount > 0 ? `${totalCount.toLocaleString("zh-CN")} 个` : ""}组件资源`}
                       </span>
                       <ChevronRight className="h-4 w-4" />
                     </button>
                   </div>
                 </>
               ) : (
-                <EmptyState title={error ? "概览暂时无法加载" : totalCount ? "最近暂无更新" : "资源正在准备中"} message={error || (totalCount ? "已收录的资源仍可正常浏览，去看看全部内容吧" : "新资源上架后，会展示在这里")} action={<button type="button" className="mt-4 h-9 rounded-md border border-[var(--chat-border)] px-4 text-[13px] text-[var(--chat-ink)]" onClick={error ? onRetry : onBrowse}>{error ? "重新加载" : "浏览全部资源"}</button>} />
+                <EmptyState
+                  title={error ? (isEn ? "Unable to load overview" : "概览暂时无法加载") : totalCount ? (isEn ? "No recent updates" : "最近暂无更新") : (isEn ? "Preparing library" : "资源正在准备中")}
+                  message={error || (totalCount ? (isEn ? "Explore the full catalog to view all published references." : "已收录的资源仍可正常浏览，去看看全部内容吧") : (isEn ? "New references will appear here once published." : "新资源上架后，会展示在这里"))}
+                  action={<button type="button" className="mt-4 h-9 rounded-md border border-[var(--chat-border)] px-4 text-[13px] text-[var(--chat-ink)]" onClick={error ? onRetry : onBrowse}>{error ? (isEn ? "Retry" : "重新加载") : (isEn ? "Browse All" : "浏览全部资源")}</button>}
+                />
               )}
             </div>
           </section>
@@ -2408,7 +2435,7 @@ export function FrontendPromptLibraryPage() {
         ? `${routedArtwork.titleEn || routedArtwork.title} — Frontend UI Prompt & Live Preview | OwnAI`
         : `${routedArtwork.titleEn ? `${routedArtwork.titleEn} (${routedArtwork.title})` : routedArtwork.title} · 前端提示词 · OwnAI`
       : isEn
-        ? "Frontend UI Prompt Library — 920+ Landing Pages, SaaS Dashboards, Components & Shaders | OwnAI"
+        ? "Frontend UI Prompt Library — 1,200+ Landing Pages, SaaS Dashboards, Components & Shaders | OwnAI"
         : "前端提示词库｜网页 UI、组件与交互提示词 · OwnAI",
     routedArtwork
       ? (isEn
@@ -2418,7 +2445,7 @@ export function FrontendPromptLibraryPage() {
           ? "Curated frontend UI prompt with live preview and React/Tailwind code specs for Codex, Google Antigravity, Claude Code & Cursor."
           : "附真实渲染效果的前端 UI 提示词与设计规范，深度适配 Codex、Antigravity、Claude 与 Cursor。")
       : (isEn
-        ? "Browse 920+ production-ready frontend UI prompts, React/Tailwind source bundles, and GLSL shaders for Codex, Google Antigravity, Claude Code, and Cursor with live visual previews."
+        ? "Browse 1,200+ production-ready frontend UI prompts, React/Tailwind source bundles, and GLSL shaders for Codex, Google Antigravity, Claude Code, and Cursor with live visual previews."
         : "按页面类型与风格浏览 OwnAI 前端提示词，全面适配 Codex、Antigravity、Claude 与 Cursor，每条附真实渲染效果；免费提示词可直接复制全文。"),
     {
       canonical: routedArtwork
@@ -2902,15 +2929,19 @@ export function FrontendPromptLibraryPage() {
     setActiveView(view);
   };
 
-  const mobileHeaderTitle = activeView === "favorites" ? "我的收藏" : "前端提示词库";
+  const mobileHeaderTitle = activeView === "favorites"
+    ? (isEn ? "Saved" : "我的收藏")
+    : (isEn ? "Frontend Visual Library" : "前端提示词库");
   const mobileHeaderDescription =
     activeView === "favorites"
-      ? "已收藏的前端提示词"
-      : "按分类浏览可复用的前端 UI 提示词";
+      ? (isEn ? "Your saved visual references and prompts" : "已收藏的前端提示词")
+      : (isEn ? "Browse reusable UI references & DESIGN.md specs by category" : "按分类浏览可复用的前端 UI 提示词");
   const activeLibraryCategory = activeCategory
     ? findCategoryById(categories, activeCategory)
     : null;
-  const activeLibraryTitle = activeLibraryCategory?.name || "全部资源";
+  const activeLibraryTitle = activeLibraryCategory
+    ? translateTaxonomyName(activeLibraryCategory.name, locale)
+    : (isEn ? "All Assets" : "全部资源");
 
   const renderPromptList = (
     promptItems: SiteItem[],
@@ -2960,7 +2991,7 @@ export function FrontendPromptLibraryPage() {
                 {isFetchingMore ? (
                   <LoaderCircle className="h-4 w-4 animate-spin" />
                 ) : null}
-                <span>{isFetchingMore ? "加载中" : "加载更多"}</span>
+                <span>{isFetchingMore ? (isEn ? "Loading..." : "加载中") : (isEn ? "Load More" : "加载更多")}</span>
               </button>
             </div>
           ) : null}
@@ -3028,7 +3059,9 @@ export function FrontendPromptLibraryPage() {
                   {activeLibraryTitle}
                 </h1>
                 <p className="mt-0.5 hidden text-[12px] text-[var(--chat-muted)] sm:block">
-                  浏览作品预览，复制提示词，下载源码或查看深度解构
+                  {isEn
+                    ? "Preview UI references, copy prompts & DESIGN.md specs, download source, or inspect deconstructions"
+                    : "浏览作品预览，复制提示词，下载源码或查看深度解构"}
                 </p>
               </div>
               <label className="flex h-9 w-full min-w-0 items-center gap-2 rounded-[9px] bg-[var(--chat-control-soft)] px-3 text-[var(--chat-muted)] sm:max-w-[380px] sm:flex-[1.4]">
@@ -3036,8 +3069,8 @@ export function FrontendPromptLibraryPage() {
                 <input
                   value={categorySearchText}
                   onChange={(event) => setCategorySearchText(event.target.value)}
-                  aria-label={activeCategory ? "搜索当前分类提示词" : "搜索全部提示词"}
-                  placeholder={activeCategory ? "搜索当前分类提示词" : "搜索全部提示词"}
+                  aria-label={activeCategory ? (isEn ? "Search in this category" : "搜索当前分类提示词") : (isEn ? "Search all prompts" : "搜索全部提示词")}
+                  placeholder={activeCategory ? (isEn ? "Search in this category..." : "搜索当前分类提示词") : (isEn ? "Search all references & prompts..." : "搜索全部提示词")}
                   className="h-full min-w-0 flex-1 bg-transparent text-[13px] text-[var(--chat-ink)] placeholder:text-[var(--chat-input-placeholder)] focus:outline-none"
                 />
               </label>
@@ -3045,7 +3078,7 @@ export function FrontendPromptLibraryPage() {
             <div className="flex flex-wrap items-center gap-2 border-b border-[var(--chat-border)] px-4 py-2.5 sm:px-5">
               <span className="inline-flex items-center gap-1.5 text-[12px] text-[var(--chat-muted)]">
                 <SlidersHorizontal className="h-3.5 w-3.5" />
-                筛选
+                {isEn ? "Filter" : "筛选"}
               </span>
               <button
                 type="button"
@@ -3057,7 +3090,7 @@ export function FrontendPromptLibraryPage() {
                     : "text-[var(--chat-muted)] hover:bg-[var(--chat-control-soft)]",
                 )}
               >
-                全部
+                {isEn ? "All" : "全部"}
               </button>
               <button
                 type="button"
@@ -3069,7 +3102,7 @@ export function FrontendPromptLibraryPage() {
                     : "text-[var(--chat-muted)] hover:bg-[var(--chat-control-soft)]",
                 )}
               >
-                免费
+                {isEn ? "Free" : "免费"}
               </button>
               <button
                 type="button"
@@ -3095,7 +3128,9 @@ export function FrontendPromptLibraryPage() {
               <ResourceHotSort value={hotDays} onChange={setHotDays} appearance="panel" />
             </div>
             {renderPromptList(items, {
-              emptyMessage: categorySearchText ? "没有找到匹配内容，试试其他关键词" : "这个分类暂时没有资源，可以选择其他分类看看",
+              emptyMessage: categorySearchText
+                ? (isEn ? "No matching references found. Try another keyword." : "没有找到匹配内容，试试其他关键词")
+                : (isEn ? "No references in this category yet." : "这个分类暂时没有资源，可以选择其他分类看看"),
               isBusy: isLoading,
               showLoadMore: true,
             })}
@@ -3105,10 +3140,10 @@ export function FrontendPromptLibraryPage() {
             <div className="flex h-14 shrink-0 items-center justify-between border-b border-[var(--chat-border)] px-5 sm:px-6">
               <div className="flex h-full items-center gap-6 text-[14px] font-semibold text-[var(--chat-ink)]">
                 {[
-                  { key: "artwork", label: "完整作品" },
-                  { key: "prompt", label: "提示词" },
-                  { key: "component", label: "组件" },
-                  { key: "icon", label: "图片视频图标素材" },
+                  { key: "artwork", label: isEn ? "Full Works" : "完整作品" },
+                  { key: "prompt", label: isEn ? "Prompts" : "提示词" },
+                  { key: "component", label: isEn ? "Components" : "组件" },
+                  { key: "icon", label: isEn ? "Media & Icons" : "图片视频图标素材" },
                 ].map((tab) => (
                   <button
                     key={tab.key}
@@ -3132,7 +3167,7 @@ export function FrontendPromptLibraryPage() {
 
             {favoriteSubTab === "artwork" ? (
               renderPromptList(favoriteItems, {
-                emptyMessage: "你还没有收藏完整作品。",
+                emptyMessage: isEn ? "You haven't saved any full works yet." : "你还没有收藏完整作品。",
                 isBusy: isFavoriteLoading,
               })
             ) : (

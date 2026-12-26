@@ -163,7 +163,7 @@ export function PricingPaymentResultPage() {
                   </p>
                   <p className="mt-1 text-[13px] leading-5 text-[var(--hero-muted)]">
                     {isEn
-                      ? `All 920+ UI prompts, shaders, and source bundles are now unlocked. Need assistance? Email ${contactContent.email}.`
+                      ? `All 1,200+ UI prompts, shaders, and source bundles are now unlocked. Need assistance? Email ${contactContent.email}.`
                       : "添加站长微信（备注「已开通会员」），凭订单号进入【OwnAI 核心会员专属微信群】，第一时间获取最新源码与提示词更新。"}
                   </p>
                 </div>

@@ -585,7 +585,7 @@ function buildShowcaseHtml(groups, totalCount) {
       </div>
       <h1 class="geo-title">前端精选设计与交互提示词库</h1>
       <p class="geo-desc">
-        面向前端工程师与 UI 设计师的高保真 Prompt 索引库。收录 920+ 款科技落地页、SaaS 管理看板、移动端 App 界面及高频交互原子组件，附带生产级提示词与设计规范，全面适配 Codex、Google Antigravity、Claude Code、Cursor 与 v0。
+        面向前端工程师与 UI 设计师的高保真 Prompt 索引库。收录 1,200+ 款科技落地页、SaaS 管理看板、移动端 App 界面及高频交互原子组件，附带生产级提示词与设计规范，全面适配 Codex、Google Antigravity、Claude Code、Cursor 与 v0。
       </p>
 
       <div class="geo-spec-grid">
@@ -722,7 +722,7 @@ function buildShowcaseHtml(groups, totalCount) {
             <span class="geo-icon" style="color: #60a5fa;">${LUCIDE_ICONS.helpCircle}</span>
             <span>什么是 OwnAI 前端提示词库？</span>
           </h3>
-          <p class="geo-faq-a">OwnAI 提示词库精选 700+ 款现代前端设计与交互范式，覆盖深色科技落地页、SaaS 管理看板、移动端 App、组件及动效设计。每个作品均提供结构化设计说明与可运行的 Prompt，帮助开发者快速生成生产级页面。</p>
+          <p class="geo-faq-a">OwnAI 提示词库精选 1,200+ 款现代前端设计与交互范式，覆盖深色科技落地页、SaaS 管理看板、移动端 App、组件及动效设计。每个作品均提供结构化设计说明与可运行的 Prompt，帮助开发者快速生成生产级页面。</p>
         </div>
         <div class="geo-faq-box">
           <h3 class="geo-faq-q">
@@ -873,9 +873,9 @@ async function main() {
   let outputHtml = templateHtml;
 
   // 1. Title & Description
-  const title = "OwnAI 精品前端提示词库｜920+ 网页设计、SaaS看板、GLSL Shader 与组件提示词";
+  const title = "OwnAI 精品前端提示词库｜1,200+ 网页设计、SaaS看板、GLSL Shader 与组件提示词";
   const desc =
-    "OwnAI 聚合 920+ 前端界面与交互提示词，涵盖深色科技落地页、SaaS后台看板、移动端界面、GLSL Shader 与高频UI组件。附真实渲染效果与可运行代码。";
+    "OwnAI 聚合 1,200+ 前端界面与交互提示词，涵盖深色科技落地页、SaaS后台看板、移动端界面、GLSL Shader 与高频UI组件。附真实渲染效果与可运行代码。";
 
   outputHtml = outputHtml.replace(/<title>[\s\S]*?<\/title>/i, `<title>${esc(title)}</title>`);
   outputHtml = outputHtml.replace(
@@ -917,6 +917,105 @@ async function main() {
   const llmsContent = buildLlmsTxt(groups, totalCount);
   await writeFile(targetLlmsPath, llmsContent, "utf8");
   console.log(`[GEO] Successfully generated ${targetLlmsPath} (${llmsContent.length} bytes)`);
+
+  // Write pure-English static HTML entrypoints for social share previews (X/Reddit/HN/Discord) & Google EN indexing
+  const enPages = [
+    {
+      relDir: "en",
+      canonical: `${siteUrl}/en`,
+      zhAlternate: `${siteUrl}/`,
+      title: "OwnAI | 1,200+ Frontend Visual References, GLSL Shaders & DESIGN.md for Claude Code, Codex & Cursor",
+      desc: "Stop letting AI coding agents ship generic purple-gradient UI. Feed Claude Code, Codex, Cursor, and Antigravity curated visual references, 60fps demos, and compact DESIGN.md specs.",
+      image: `${siteUrl}/images/design-everything-dark-bg.png`,
+      h1: "OwnAI — 1,200+ Frontend Visual References, Shaders & DESIGN.md Specs for AI Coding Agents",
+      body: `<main class="ownai-geo-root" data-ssr-fallback=""><div class="geo-wrapper" style="padding-top:48px"><h1 class="geo-title">1,200+ Frontend Visual References &amp; DESIGN.md Specs</h1><p class="geo-desc">Curated UI layouts, interactive GLSL shaders, runnable source bundles, and MCP visual reference tools built for Claude Code, Codex, Cursor, and Antigravity.</p><p><a class="geo-btn-primary" href="/en/frontend-prompts">Explore Visual Library</a> <a class="geo-btn-sub" href="/en/playground">Open Free Playground</a> <a class="geo-btn-sub" href="/en/pricing">Pricing ($9 / $39 / $79)</a></p></div></main>`,
+    },
+    {
+      relDir: "playground",
+      canonical: `${siteUrl}/playground`,
+      zhAlternate: `${siteUrl}/playground`,
+      title: "OwnAI Visual Playground | Live Monochrome Shader, Spring Physics & DESIGN.md Generator",
+      desc: "Free no-login visual workbench: tune monochrome shaders, spring physics, and surface elevation tokens in real time, then copy a production-ready DESIGN.md spec for Claude Code, Codex, or Cursor.",
+      image: `${siteUrl}/images/design-everything-dark-bg.png`,
+      h1: "OwnAI Visual & Motion Playground — Live Shader, Spring Physics & DESIGN.md Generator",
+      body: `<main class="ownai-geo-root" data-ssr-fallback=""><div class="geo-wrapper" style="padding-top:48px"><h1 class="geo-title">Visual &amp; Motion Parameter Playground</h1><p class="geo-desc">Free no-login workbench to dial in monochrome shaders, spring micro-interactions, and surface elevation tokens, then export a clean DESIGN.md for Claude Code, Codex, or Cursor.</p></div></main>`,
+    },
+    {
+      relDir: path.join("en", "playground"),
+      canonical: `${siteUrl}/en/playground`,
+      zhAlternate: `${siteUrl}/playground`,
+      title: "OwnAI Visual Playground | Live Monochrome Shader, Spring Physics & DESIGN.md Generator",
+      desc: "Free no-login visual workbench: tune monochrome shaders, spring physics, and surface elevation tokens in real time, then copy a production-ready DESIGN.md spec for Claude Code, Codex, or Cursor.",
+      image: `${siteUrl}/images/design-everything-dark-bg.png`,
+      h1: "OwnAI Visual & Motion Playground — Live Shader, Spring Physics & DESIGN.md Generator",
+      body: `<main class="ownai-geo-root" data-ssr-fallback=""><div class="geo-wrapper" style="padding-top:48px"><h1 class="geo-title">Visual &amp; Motion Parameter Playground</h1><p class="geo-desc">Free no-login workbench to dial in monochrome shaders, spring micro-interactions, and surface elevation tokens, then export a clean DESIGN.md for Claude Code, Codex, or Cursor.</p></div></main>`,
+    },
+    {
+      relDir: "pricing",
+      canonical: `${siteUrl}/pricing`,
+      zhAlternate: `${siteUrl}/pricing`,
+      title: "OwnAI Pricing | One-Time Passes ($9 / $39 / $79) — 1,200+ UI Visual References & MCP",
+      desc: "Simple one-time passes with zero auto-renewal ($9 30-Day, $39 1-Year, $79 Lifetime). Unlock 1,200+ frontend UI visual references, runnable source bundles, shaders, and OwnAI MCP.",
+      image: `${siteUrl}/images/luminous-dark-membership-crystal.png`,
+      h1: "OwnAI Pricing — One-Time Passes ($9 30-Day / $39 1-Year / $79 Lifetime)",
+      body: `<main class="ownai-geo-root" data-ssr-fallback=""><div class="geo-wrapper" style="padding-top:48px"><h1 class="geo-title">OwnAI All-Access Passes ($9 / $39 / $79)</h1><p class="geo-desc">One-time payment, zero subscription trap. Full access to 1,200+ curated UI visual references, DESIGN.md specs, downloadable source code, and official MCP integration.</p></div></main>`,
+    },
+    {
+      relDir: path.join("en", "pricing"),
+      canonical: `${siteUrl}/en/pricing`,
+      zhAlternate: `${siteUrl}/pricing`,
+      title: "OwnAI Pricing | One-Time Passes ($9 / $39 / $79) — 1,200+ UI Visual References & MCP",
+      desc: "Simple one-time passes with zero auto-renewal ($9 30-Day, $39 1-Year, $79 Lifetime). Unlock 1,200+ frontend UI visual references, runnable source bundles, shaders, and OwnAI MCP.",
+      image: `${siteUrl}/images/luminous-dark-membership-crystal.png`,
+      h1: "OwnAI Pricing — One-Time Passes ($9 30-Day / $39 1-Year / $79 Lifetime)",
+      body: `<main class="ownai-geo-root" data-ssr-fallback=""><div class="geo-wrapper" style="padding-top:48px"><h1 class="geo-title">OwnAI All-Access Passes ($9 / $39 / $79)</h1><p class="geo-desc">One-time payment, zero subscription trap. Full access to 1,200+ curated UI visual references, DESIGN.md specs, downloadable source code, and official MCP integration.</p></div></main>`,
+    },
+    {
+      relDir: path.join("en", "frontend-prompts"),
+      canonical: `${siteUrl}/en/frontend-prompts`,
+      zhAlternate: `${siteUrl}/frontend-prompts`,
+      title: `OwnAI Frontend UI Visual Library | ${totalCount}+ Prompts, Shaders & DESIGN.md Specs`,
+      desc: `Browse ${totalCount}+ curated frontend UI visual references, SaaS dashboards, landing pages, mobile apps, and GLSL shaders with structured DESIGN.md specs for Claude Code, Codex, and Cursor.`,
+      image: `${siteUrl}/images/design-everything-dark-bg.png`,
+      h1: `OwnAI Frontend UI Visual Library — ${totalCount}+ Prompts, Shaders & DESIGN.md Specs`,
+      body: (() => {
+        const itemsHtml = artworks
+          .slice(0, 36)
+          .map((item) => {
+            const t = esc(item.titleEn || item.title);
+            const s = esc(item.summaryEn || item.summary || t);
+            return `<article class="geo-card">${item.coverUrl ? `<div class="geo-card-media"><img class="geo-card-img" src="${esc(item.coverUrl)}" alt="${t}" loading="lazy" /></div>` : ""}<h3 class="geo-card-title"><a href="/en/prompts/${esc(item.id)}">${t}</a></h3><p class="geo-card-desc">${s}</p></article>`;
+          })
+          .join("");
+        return `<main class="ownai-geo-root" data-ssr-fallback=""><div class="geo-wrapper" style="padding-top:36px"><h1 class="geo-title">${totalCount}+ Frontend Visual References &amp; DESIGN.md Specs</h1><p class="geo-desc">Curated dark &amp; light SaaS landing pages, dashboards, mobile interfaces, interactive components, and GLSL shaders built for Claude Code, Codex, Cursor, and Antigravity.</p><div class="geo-grid">${itemsHtml}</div></div></main>`;
+      })(),
+    },
+  ];
+
+  for (const page of enPages) {
+    let enHtml = templateHtml;
+    enHtml = enHtml.replace(/<html\s+lang=["'][^"']*["']/i, '<html lang="en"');
+    enHtml = enHtml.replace(/<title>[\s\S]*?<\/title>/i, `<title>${esc(page.title)}</title>`);
+    enHtml = enHtml.replace(/<meta\s+name=["']description["'][\s\S]*?>/i, `<meta name="description" content="${esc(page.desc)}" />`);
+    enHtml = enHtml.replace(/<link\s+rel=["']canonical["'][\s\S]*?>/i, `<link rel="canonical" href="${esc(page.canonical)}" />`);
+    enHtml = enHtml.replace(/<meta\s+property=["']og:locale["'][\s\S]*?>/i, '<meta property="og:locale" content="en_US" />');
+    enHtml = enHtml.replace(/<meta\s+property=["']og:title["'][\s\S]*?>/i, `<meta property="og:title" content="${esc(page.title)}" />`);
+    enHtml = enHtml.replace(/<meta\s+property=["']og:description["'][\s\S]*?>/i, `<meta property="og:description" content="${esc(page.desc)}" />`);
+    enHtml = enHtml.replace(/<meta\s+property=["']og:url["'][\s\S]*?>/i, `<meta property="og:url" content="${esc(page.canonical)}" />`);
+    enHtml = enHtml.replace(/<meta\s+property=["']og:image["'][\s\S]*?>/i, `<meta property="og:image" content="${esc(page.image)}" />`);
+    enHtml = enHtml.replace(/<meta\s+name=["']twitter:title["'][\s\S]*?>/i, `<meta name="twitter:title" content="${esc(page.title)}" />`);
+    enHtml = enHtml.replace(/<meta\s+name=["']twitter:description["'][\s\S]*?>/i, `<meta name="twitter:description" content="${esc(page.desc)}" />`);
+    enHtml = enHtml.replace(/<meta\s+name=["']twitter:image["'][\s\S]*?>/i, `<meta name="twitter:image" content="${esc(page.image)}" />`);
+    enHtml = enHtml.replace(/<h1\s+style="position:absolute[\s\S]*?<\/h1>/i, `<h1 style="position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0">${esc(page.h1)}</h1>`);
+    enHtml = enHtml.replace("</head>", `${buildShowcaseCss()}\n</head>`);
+    enHtml = enHtml.replace('<div id="root"></div>', `<div id="root">${page.body}</div>`);
+
+    const outDir = path.join(distDir, page.relDir);
+    const outFile = path.join(outDir, "index.html");
+    await mkdir(outDir, { recursive: true });
+    await writeFile(outFile, enHtml, "utf8");
+    console.log(`[GEO] Successfully generated English static entry ${outFile} (${enHtml.length} bytes)`);
+  }
 }
 
 main().catch((err) => {

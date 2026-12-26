@@ -1,12 +1,12 @@
 import { useEffect, useState, type ReactNode } from "react";
-import { ArrowLeft, ArrowRight } from "lucide-react";
+import { ArrowLeft } from "lucide-react";
 import { Link } from "react-router-dom";
 import { DiagonalVideoGallery } from "@/components/home/HomeLandingSections";
 import {
   getHomeContent,
-  DEFAULT_HOME_CONTENT,
   type HomeVideoItem,
 } from "@/lib/home-content";
+import { usePreferredLocale } from "@/lib/locale";
 
 interface AuthShellProps {
   switchLabel: string;
@@ -20,84 +20,84 @@ const STATIC_AUTH_COVERS: HomeVideoItem[] = [
     id: "hero-video-1",
     videoUrl: "https://bead-master-1316504135.cos.ap-guangzhou.myqcloud.com/artwork_video/1/zJgmZZw4-ownai-ecovolta-v2-hero.mp4",
     posterUrl: "https://bead-master-1316504135.cos.ap-guangzhou.myqcloud.com/artwork_cover/1/L3mHf2tM-ownai-ecovolta-v2-hero.png",
-    alt: "前端界面演示 1",
+    alt: "Frontend UI Preview 1",
     sort: 1,
   },
   {
     id: "hero-video-2",
     videoUrl: "https://bead-master-1316504135.cos.ap-guangzhou.myqcloud.com/artwork_video/1/hEMk8maf-ownai-lumina-bloom.mp4",
     posterUrl: "https://bead-master-1316504135.cos.ap-guangzhou.myqcloud.com/artwork_cover/1/nxN8xBVQ-cover.png",
-    alt: "前端界面演示 2",
+    alt: "Frontend UI Preview 2",
     sort: 2,
   },
   {
     id: "hero-video-3",
     videoUrl: "https://bead-master-1316504135.cos.ap-guangzhou.myqcloud.com/artwork_video/1/t3r8Whg4-ownai-commerce-pulse.mp4",
     posterUrl: "https://bead-master-1316504135.cos.ap-guangzhou.myqcloud.com/artwork_cover/1/FTVqI28w-cover.png",
-    alt: "前端界面演示 3",
+    alt: "Frontend UI Preview 3",
     sort: 3,
   },
   {
     id: "hero-video-4",
     videoUrl: "https://bead-master-1316504135.cos.ap-guangzhou.myqcloud.com/artwork_video/1/3GDV3VYs-sea-serenade.mp4",
     posterUrl: "https://bead-master-1316504135.cos.ap-guangzhou.myqcloud.com/artwork_cover/1/Zb0Nzz2h-sea-serenade.jpg",
-    alt: "前端界面演示 4",
+    alt: "Frontend UI Preview 4",
     sort: 4,
   },
   {
     id: "hero-video-5",
     videoUrl: "https://bead-master-1316504135.cos.ap-guangzhou.myqcloud.com/artwork_video/1/ZM8BhgQo-prompt-hero.mp4",
     posterUrl: "https://bead-master-1316504135.cos.ap-guangzhou.myqcloud.com/artwork_cover/1/j6yfwlCz-prompt-hero.jpg",
-    alt: "前端界面演示 5",
+    alt: "Frontend UI Preview 5",
     sort: 5,
   },
   {
     id: "hero-video-6",
     videoUrl: "https://bead-master-1316504135.cos.ap-guangzhou.myqcloud.com/artwork_video/1/GWpxBRBO-mythic-vpn.mp4",
     posterUrl: "https://bead-master-1316504135.cos.ap-guangzhou.myqcloud.com/artwork_cover/1/tSV0snaj-mythic-vpn.jpg",
-    alt: "前端界面演示 6",
+    alt: "Frontend UI Preview 6",
     sort: 6,
   },
   {
     id: "hero-video-7",
     videoUrl: "https://bead-master-1316504135.cos.ap-guangzhou.myqcloud.com/artwork_video/1/6a6UBNqi-ownai-qixi-romance-static.mp4",
     posterUrl: "https://bead-master-1316504135.cos.ap-guangzhou.myqcloud.com/artwork_cover/1/zaOsgkeD-ownai-qixi-romance-static.png",
-    alt: "前端界面演示 7",
+    alt: "Frontend UI Preview 7",
     sort: 7,
   },
   {
     id: "hero-video-8",
     videoUrl: "https://bead-master-1316504135.cos.ap-guangzhou.myqcloud.com/artwork_video/1/9tRjOg39-PixPin_2026-08-07_19-35-53.mp4",
     posterUrl: "https://bead-master-1316504135.cos.ap-guangzhou.myqcloud.com/artwork_cover/1/R9EsuRSb-PixPin_2026-08-07_20-05-37.png",
-    alt: "前端界面演示 8",
+    alt: "Frontend UI Preview 8",
     sort: 8,
   },
   {
     id: "hero-video-9",
     videoUrl: "https://bead-master-1316504135.cos.ap-guangzhou.myqcloud.com/artwork_video/1/w2pKJsKU-fun-404-page.mp4",
     posterUrl: "https://bead-master-1316504135.cos.ap-guangzhou.myqcloud.com/artwork_cover/1/vbWMSO2r-fun-404-page.jpg",
-    alt: "前端界面演示 9",
+    alt: "Frontend UI Preview 9",
     sort: 9,
   },
   {
     id: "hero-video-10",
     videoUrl: "https://bead-master-1316504135.cos.ap-guangzhou.myqcloud.com/artwork_video/1/OSnIuGG6-performance-run.mp4",
     posterUrl: "https://bead-master-1316504135.cos.ap-guangzhou.myqcloud.com/artwork_cover/1/8loYy4o7-performance-run.jpg",
-    alt: "前端界面演示 10",
+    alt: "Frontend UI Preview 10",
     sort: 10,
   },
   {
     id: "hero-video-11",
     videoUrl: "https://bead-master-1316504135.cos.ap-guangzhou.myqcloud.com/artwork_video/1/5tERukoI-pixel-muse.mp4",
     posterUrl: "https://bead-master-1316504135.cos.ap-guangzhou.myqcloud.com/artwork_cover/1/j9TUBvuJ-pixel-muse.jpg",
-    alt: "前端界面演示 11",
+    alt: "Frontend UI Preview 11",
     sort: 11,
   },
   {
     id: "hero-video-12",
     videoUrl: "https://bead-master-1316504135.cos.ap-guangzhou.myqcloud.com/artwork_video/1/GrCxqMq3-oyla.mp4",
     posterUrl: "https://bead-master-1316504135.cos.ap-guangzhou.myqcloud.com/artwork_cover/1/hKtw95OO-oyla.jpg",
-    alt: "前端界面演示 12",
+    alt: "Frontend UI Preview 12",
     sort: 12,
   },
   {
@@ -248,6 +248,8 @@ export function AuthShell({
   switchTo,
   children,
 }: AuthShellProps) {
+  const { locale, toggleLocale } = usePreferredLocale();
+  const isEn = locale === "en-US";
   // 丰富视频库池：默认 32 个真实高清视频与封面，4 轨正交轮播，永不相邻重复
   const [videos, setVideos] = useState<HomeVideoItem[]>(STATIC_AUTH_COVERS);
 
@@ -292,12 +294,11 @@ export function AuthShell({
             className="pointer-events-none absolute inset-0 z-[1] bg-[radial-gradient(ellipse_at_center,transparent_45%,rgba(0,0,0,0.55)_100%)]"
           />
 
-          {/* 左上角品牌 Logo 与 OwnAI 标识（无磨砂底色，32*32 大图标，首页同款连笔字） */}
           <div className="absolute top-8 xl:top-10 left-8 xl:left-10 z-10">
             <Link
               to="/"
               className="inline-flex items-center gap-2.5 transition-opacity hover:opacity-85 focus-visible:outline-none drop-shadow-[0_4px_16px_rgba(0,0,0,0.8)]"
-              aria-label="返回首页"
+              aria-label={isEn ? "Back to home" : "返回首页"}
             >
               <img
                 src="/images/ownai-logo.webp"
@@ -312,18 +313,19 @@ export function AuthShell({
             </Link>
           </div>
 
-          {/* 居中文案（大幅加大字号，气势磅礴，立体投影确保对比度） */}
           <div className="relative z-[2] mx-auto flex w-full max-w-[800px] flex-col items-center text-center drop-shadow-[0_4px_24px_rgba(0,0,0,0.95)] px-6">
             <p className="font-semibold tracking-[0.2em] uppercase text-white/90 text-[16px] xl:text-[19px]">
-              制作 · 收集 · 整理
+              {isEn ? "CURATED · DECONSTRUCTED · AI-READY" : "制作 · 收集 · 整理"}
             </p>
 
             <h1 className="mt-5 text-center text-[44px] xl:text-[58px] 2xl:text-[68px] font-extrabold leading-[1.08] tracking-[-0.03em] text-white">
-              500+ 精美前端提示词
+              {isEn ? "1,200+ Frontend Visual References" : "1,200+ 精美前端提示词"}
             </h1>
 
             <p className="mt-5 max-w-[660px] text-center text-[17px] xl:text-[21px] leading-relaxed font-normal tracking-[0.02em] text-white/90">
-              覆盖页面、组件与动效交互，为界面复刻与产品开发提供创作起点
+              {isEn
+                ? "Production UI layouts, shaders, and DESIGN.md specs built for Claude Code, Cursor & Codex."
+                : "覆盖页面、组件与动效交互，为界面复刻与产品开发提供创作起点"}
             </p>
           </div>
         </aside>
@@ -356,21 +358,29 @@ export function AuthShell({
                 className="inline-flex items-center gap-1.5 text-[13px] text-zinc-400 hover:text-white transition-colors"
               >
                 <ArrowLeft className="h-3.5 w-3.5" />
-                <span>返回首页</span>
+                <span>{isEn ? "Back to Home" : "返回首页"}</span>
               </Link>
             </div>
 
-            {/* 极简切换链接：自然融入排版，不单独用突兀高亮色块 */}
-            <div className="flex items-center gap-1.5 text-[13px]">
-              <span className="hidden sm:inline text-zinc-400">
-                {switchLabel}
-              </span>
-              <Link
-                to={switchTo}
-                className="font-medium text-white underline underline-offset-4 transition-opacity hover:opacity-80"
+            <div className="flex items-center gap-3 text-[13px]">
+              <button
+                type="button"
+                onClick={toggleLocale}
+                className="rounded-full border border-white/15 px-2.5 py-0.5 text-[11px] font-medium text-zinc-300 transition-colors hover:border-white/35 hover:text-white"
               >
-                {switchCta}
-              </Link>
+                {isEn ? "中文" : "EN"}
+              </button>
+              <div className="flex items-center gap-1.5">
+                <span className="hidden sm:inline text-zinc-400">
+                  {switchLabel}
+                </span>
+                <Link
+                  to={switchTo}
+                  className="font-medium text-white underline underline-offset-4 transition-opacity hover:opacity-80"
+                >
+                  {switchCta}
+                </Link>
+              </div>
             </div>
           </header>
 
@@ -381,7 +391,11 @@ export function AuthShell({
 
           {/* 底部极简声明 */}
           <footer className="w-full max-w-[400px] mx-auto pt-4 text-center text-[11px] text-zinc-500">
-            <span>© OwnAI · 工业级前端工程与设计解构平台</span>
+            <span>
+              {isEn
+                ? "© OwnAI · Frontend Visual References & DESIGN.md Library"
+                : "© OwnAI · 工业级前端工程与设计解构平台"}
+            </span>
           </footer>
         </div>
       </div>

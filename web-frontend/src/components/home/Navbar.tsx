@@ -84,13 +84,13 @@ const NAV_COPY = {
   "en-US": {
     home: "Home",
     frontendPrompts: "Frontend Prompts",
-    imageStudio: "Image Prompt Library",
+    imageStudio: "Image Prompts",
     videoBackground: "Motion Backgrounds",
     playground: "Visual Playground",
-    promptLibrary: "Prompt Library",
-    tutorials: "VibeCoding Tutorials",
-    profile: "Community News",
-    contact: "Contact Us",
+    promptLibrary: "Prompts",
+    tutorials: "Tutorials",
+    profile: "Community",
+    contact: "Contact",
     pricing: "Pricing",
     login: "Log in",
     signup: "Sign up",
@@ -165,7 +165,7 @@ function getUserInitial(user: PersistedLoginUser) {
   return getUserDisplayName(user).charAt(0).toUpperCase() || "D";
 }
 
-function PromoCountdown() {
+function PromoCountdown({ locale }: { locale: "en-US" | "zh-CN" }) {
   const [countdown, setCountdown] = useState<{
     days: number;
     hours: number;
@@ -196,9 +196,15 @@ function PromoCountdown() {
     return () => window.clearInterval(timer);
   }, []);
 
+  const hh = String(countdown.hours).padStart(2, "0");
+  const mm = String(countdown.minutes).padStart(2, "0");
+  const ss = String(countdown.seconds).padStart(2, "0");
+
   return (
     <span className="rounded bg-black/30 px-1.5 py-0.5 font-bold text-white tracking-wider">
-      {countdown.days}天 {String(countdown.hours).padStart(2, "0")}时{String(countdown.minutes).padStart(2, "0")}分{String(countdown.seconds).padStart(2, "0")}秒
+      {locale === "en-US"
+        ? `${countdown.days}d ${hh}h ${mm}m ${ss}s`
+        : `${countdown.days}天 ${hh}时${mm}分${ss}秒`}
     </span>
   );
 }
@@ -208,7 +214,13 @@ export function Navbar({ banner }: { banner?: ReactNode } = {}) {
   const navigate = useNavigate();
   const { locale, toggleLocale } = usePreferredLocale();
   const { theme, toggleTheme } = useTheme();
-  const isAuthRoute = location.pathname.startsWith("/auth/");
+  const normalizedPath =
+    location.pathname === "/en"
+      ? "/"
+      : location.pathname.startsWith("/en/")
+        ? location.pathname.slice(3)
+        : location.pathname;
+  const isAuthRoute = normalizedPath.startsWith("/auth/");
   const [activeId, setActiveId] = useState<string>("home");
   const [hoveredId, setHoveredId] = useState<string | null>(null);
   const [isPromptMenuOpen, setIsPromptMenuOpen] = useState(false);
@@ -370,47 +382,47 @@ export function Navbar({ banner }: { banner?: ReactNode } = {}) {
   }, [loginUser?.id]);
 
   useEffect(() => {
-    if (location.pathname === "/profile" || location.pathname === "/projects") {
+    if (normalizedPath === "/profile" || normalizedPath === "/projects") {
       setActiveId("profile");
       return;
     }
 
-    if (location.pathname === "/pricing") {
+    if (normalizedPath === "/pricing") {
       setActiveId("pricing");
       return;
     }
 
-    if (location.pathname === "/frontend-prompts") {
+    if (normalizedPath === "/frontend-prompts") {
       setActiveId("frontendPrompts");
       return;
     }
 
-    if (location.pathname === "/image-studio" || location.pathname === "/image-studio-2") {
+    if (normalizedPath === "/image-studio" || normalizedPath === "/image-studio-2") {
       setActiveId("imageStudio");
       return;
     }
 
-    if (location.pathname === "/video-backgrounds") {
+    if (normalizedPath === "/video-backgrounds") {
       setActiveId("videoBackground");
       return;
     }
 
-    if (location.pathname === "/playground") {
+    if (normalizedPath === "/playground") {
       setActiveId("playground");
       return;
     }
 
-    if (location.pathname.startsWith("/tutorials")) {
+    if (normalizedPath.startsWith("/tutorials")) {
       setActiveId("tutorials");
       return;
     }
 
-    if (location.pathname === "/codex-reset" || location.pathname === "/traffic-tags") {
+    if (normalizedPath === "/codex-reset" || normalizedPath === "/traffic-tags") {
       setActiveId("profile");
       return;
     }
 
-    if (location.pathname === "/contact") {
+    if (normalizedPath === "/contact") {
       setActiveId("contact");
       return;
     }
@@ -420,13 +432,13 @@ export function Navbar({ banner }: { banner?: ReactNode } = {}) {
       return;
     }
 
-    if (location.pathname === "/") {
+    if (normalizedPath === "/") {
       setActiveId("home");
       return;
     }
 
     setActiveId("");
-  }, [isAuthRoute, location.pathname]);
+  }, [isAuthRoute, normalizedPath]);
 
   const highlightedId = hoveredId;
 
@@ -777,7 +789,7 @@ export function Navbar({ banner }: { banner?: ReactNode } = {}) {
 
   const defaultBanner = (
     <aside
-      aria-label="会员限时优惠"
+      aria-label={locale === "en-US" ? "Limited-time early bird offer" : "会员限时优惠"}
       onClick={() => navigate("/pricing")}
       className="group relative flex min-h-[36px] w-full cursor-pointer items-center justify-center overflow-hidden border-b border-white/20 bg-[linear-gradient(100deg,#7047eb_0%,#4d5ff0_38%,#2479e8_70%,#169ed8_100%)] px-3 py-1 text-center text-[12px] font-medium tracking-[0.02em] text-white shadow-[0_8px_30px_-14px_rgba(70,105,240,0.95)] transition-opacity hover:opacity-95 sm:text-[13px]"
     >
@@ -801,7 +813,7 @@ export function Navbar({ banner }: { banner?: ReactNode } = {}) {
         )}
         <span className="hidden sm:inline text-white/40">|</span>
         <span className="inline-flex items-center font-mono text-[12px] text-amber-200">
-          <PromoCountdown />
+          <PromoCountdown locale={locale} />
         </span>
         <span className="hidden md:inline-flex items-center gap-0.5 text-[11px] text-white/90 underline decoration-white/50 group-hover:text-white">
           {locale === "en-US" ? "View Plans" : "立即查看"} &rarr;
@@ -818,7 +830,7 @@ export function Navbar({ banner }: { banner?: ReactNode } = {}) {
 
   return (
     <>
-      {location.pathname !== "/" ? (
+      {normalizedPath !== "/" ? (
         <div className={cn("w-full shrink-0", activeBanner ? "h-[102px] sm:h-[100px]" : "h-16")} aria-hidden="true" />
       ) : (
         <div className={cn("w-full shrink-0", activeBanner ? "h-[36px]" : "h-0")} aria-hidden="true" />
@@ -846,7 +858,7 @@ export function Navbar({ banner }: { banner?: ReactNode } = {}) {
           </button>
 
           <nav
-            className="absolute left-1/2 top-1/2 hidden -translate-x-1/2 -translate-y-1/2 items-center justify-center lg:flex"
+            className="hidden min-w-0 flex-1 items-center justify-center lg:flex"
             onMouseLeave={() => setHoveredId(null)}
           >
             <div className="inline-flex items-center gap-1 rounded-full border border-[var(--hero-ink)]/6 bg-[var(--hero-surface)]/66 p-1 backdrop-blur-[10px]">
@@ -865,7 +877,7 @@ export function Navbar({ banner }: { banner?: ReactNode } = {}) {
                     onMouseEnter={() => setHoveredId(item.id)}
                     aria-current={isActive ? "page" : undefined}
                     className={cn(
-                      "relative inline-flex shrink-0 items-center gap-1.5 rounded-full px-3 py-1.5 font-medium transition-[color,transform] duration-[180ms] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--hero-ink)]/15",
+                      "relative inline-flex shrink-0 items-center gap-1.5 rounded-full px-2.5 py-1.5 font-medium transition-[color,transform] duration-[180ms] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--hero-ink)]/15 xl:px-3",
                       isHighlighted || isActive
                         ? "text-[var(--hero-ink)]"
                         : "text-[var(--hero-muted)]",
@@ -901,7 +913,7 @@ export function Navbar({ banner }: { banner?: ReactNode } = {}) {
             </div>
           </nav>
 
-          <div className="flex shrink-0 items-center gap-2.5">
+          <div className="flex shrink-0 items-center gap-2 xl:gap-2.5">
             {desktopContactItem ? (
               <button
                 type="button"
@@ -1130,7 +1142,7 @@ export function Navbar({ banner }: { banner?: ReactNode } = {}) {
                       >
                         <span className="flex items-center gap-2">
                           <Sparkles className="h-3.5 w-3.5 opacity-80" />
-                          <span>MCP 助手</span>
+                          <span>{locale === "en-US" ? "MCP Assistant" : "MCP 助手"}</span>
                         </span>
                         <span className="rounded-full bg-[var(--hero-ink)] px-1.5 py-[1px] font-mono text-[9px] font-medium text-[var(--hero-bg)] uppercase">
                           NEW

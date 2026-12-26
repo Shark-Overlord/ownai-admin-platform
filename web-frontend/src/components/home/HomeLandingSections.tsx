@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { ArrowRight, ChevronRight, Database, FileText, GraduationCap, ImageOff } from "lucide-react";
 import { Link } from "react-router-dom";
 import type { HomeContentVO, HomeVideoItem } from "@/lib/home-content";
+import { usePreferredLocale } from "@/lib/locale";
 import { getArtworkHomeOverview, getArtworkPromptContent, getPromptAssetPromptContent, listHomeArtworks } from "@/lib/artwork";
 import { getArtworkAccessState } from "@/lib/artwork-display-rules";
 import { subscribeArtworkFavoriteChange } from "@/lib/favorite";
@@ -100,6 +101,8 @@ export function DiagonalVideoGallery({
   /** 禁用视频播放，只渲染封面图（避免产生大量 COS 视频下行流量） */
   disableVideo?: boolean;
 }) {
+  const { locale } = usePreferredLocale();
+  const isEn = locale === "en-US";
   // 1. 每次进入随机洗牌封面顺序，打破固定死板的排布
   const [shuffledVideos, setShuffledVideos] = useState<HomeVideoItem[]>(() =>
     shuffleArray(videos),
@@ -208,12 +211,17 @@ export function DiagonalVideoGallery({
                             Boolean(cover.videoUrl) &&
                             itemIndex === activeVideoPerLane[laneIndex] % Math.max(1, laneLength);
 
+                          const localizedLabel =
+                            isEn && /[\u4e00-\u9fff]/.test(cover.alt)
+                              ? `Frontend UI Preview ${cover.sort || itemIndex + 1}`
+                              : cover.alt;
+
                           return (
                             <LoopMediaCard
                               key={`${group}-${laneIndex}-${cover.id}-${itemIndex}`}
                               videoUrl={shouldPlayVideo ? cover.videoUrl : undefined}
                               poster={cover.posterUrl}
-                              label={cover.alt}
+                              label={localizedLabel}
                               priority={hero && group === 0 && laneIndex < 2 && itemIndex === 0}
                               onVideoEnded={() => rotateLaneVideo(laneIndex, laneLength)}
                             />
@@ -305,6 +313,8 @@ function LoopMediaCard({
 const HOME_SHOWCASE_COUNT = 10;
 
 function HomePromptShowcaseSection() {
+  const { locale } = usePreferredLocale();
+  const isEn = locale === "en-US";
   const requestUnlock = usePromptUnlock();
   const [items, setItems] = useState<SiteItem[]>([]);
   const [totalCount, setTotalCount] = useState(0);
@@ -428,7 +438,7 @@ function HomePromptShowcaseSection() {
         });
         return true;
       }
-      setMessage(error instanceof RequestError ? error.message : "提示词加载失败");
+      setMessage(error instanceof RequestError ? error.message : (isEn ? "Failed to load prompt" : "提示词加载失败"));
       return false;
     }
   };
@@ -455,7 +465,7 @@ function HomePromptShowcaseSection() {
       ) {
         await requestUnlock(item.id);
       } else {
-        setMessage(error instanceof RequestError ? error.message : "提示词复制失败");
+        setMessage(error instanceof RequestError ? error.message : (isEn ? "Failed to copy prompt" : "提示词复制失败"));
       }
       return false;
     }
@@ -467,10 +477,12 @@ function HomePromptShowcaseSection() {
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <div>
             <h2 className="text-[20px] font-semibold tracking-[-0.02em] text-[var(--chat-ink)] sm:text-[22px]">
-              最新上架组件
+              {isEn ? "Latest Visual References" : "最新上架组件"}
             </h2>
             <p className="mt-1 text-[13px] text-[var(--chat-muted)]">
-              最新发布的组件和对应提示词会优先展示在这里
+              {isEn
+                ? "Freshly shipped UI components, shaders, and DESIGN.md specs ready for AI coding tools"
+                : "最新发布的组件和对应提示词会优先展示在这里"}
             </p>
           </div>
 
@@ -478,7 +490,7 @@ function HomePromptShowcaseSection() {
             to="/frontend-prompts"
             className="inline-flex h-8 shrink-0 items-center gap-1 self-start rounded-[8px] border border-[var(--chat-control-border)] bg-[var(--chat-control-soft)] px-3 text-[12px] font-semibold text-[var(--chat-ink)] transition-colors hover:border-[var(--chat-control-border-strong)] hover:bg-[var(--chat-control-hover)] sm:self-auto"
           >
-            <span>浏览全部资源</span>
+            <span>{isEn ? "Browse All Assets" : "浏览全部资源"}</span>
             <ChevronRight className="h-3.5 w-3.5" aria-hidden="true" />
           </Link>
         </div>
@@ -519,7 +531,9 @@ function HomePromptShowcaseSection() {
                   className="inline-flex h-10 cursor-pointer items-center gap-2 rounded-[10px] border border-[var(--chat-control-border)] bg-[var(--chat-control-soft)] px-5 text-[13px] font-semibold text-[var(--chat-ink)] transition-colors hover:border-[var(--chat-control-border-strong)] hover:bg-[var(--chat-control-hover)]"
                 >
                   <span>
-                    浏览全部 {totalCount > 0 ? `${totalCount.toLocaleString("zh-CN")} 个` : ""}组件资源
+                    {isEn
+                      ? `Browse all ${totalCount > 0 ? totalCount.toLocaleString("en-US") : "1,200+"} visual references`
+                      : `浏览全部 ${totalCount > 0 ? `${totalCount.toLocaleString("zh-CN")} 个` : ""}组件资源`}
                   </span>
                   <ChevronRight className="h-4 w-4" aria-hidden="true" />
                 </Link>
@@ -533,6 +547,11 @@ function HomePromptShowcaseSection() {
         <RequestErrorToast
           message={message}
           onClose={() => setMessage(null)}
+          tone={
+            message.includes("已复制") || message.toLowerCase().includes("copied")
+              ? "success"
+              : "error"
+          }
           variant="chat"
         />
       ) : null}
@@ -549,7 +568,49 @@ function HomePromptShowcaseSection() {
 }
 
 export function HomeLandingSections({ content }: { content: HomeContentVO }) {
+  const { locale } = usePreferredLocale();
+  const isEn = locale === "en-US";
   const { design, course } = content;
+
+  const designTitle = isEn ? "Copy any website UI design in one click" : design.title;
+  const designDescription = isEn
+    ? "From full landing pages to individual micro-interactions, see how OwnAI Design turns live websites into faithful, structured prompts for AI coding tools."
+    : design.description;
+  const designCtaText = isEn ? "Explore OwnAI Design" : design.ctaText;
+
+  const courseEyebrow = isEn ? "SYSTEM COURSES" : course.eyebrow;
+  const courseTitle = isEn ? "From visual taste to shipped AI products" : course.title;
+  const courseDescription = isEn
+    ? "Practical engineering tracks covering modern UI architecture, tactile motion systems, and production AI agent workflows."
+    : course.description;
+  const courseCtaText = isEn ? "Browse Guides" : course.ctaText;
+  const courseFooterTitle = isEn ? "Continuously updated with real-world walkthroughs" : course.footerTitle;
+  const courseFooterDescription = isEn
+    ? "Architecture breakdowns, code samples, and live visual references"
+    : course.footerDescription;
+
+  const localizeCourseItem = (item: HomeContentVO["course"]["itemList"][number], index: number) => {
+    if (!isEn) {
+      return item;
+    }
+    const rawTitle = `${item.id} ${item.title}`.toLowerCase();
+    if (rawTitle.includes("agent") || rawTitle.includes("智能体") || index === 1) {
+      return {
+        ...item,
+        title: "AI Agent Engineering",
+        description: "Master tool calling, MCP context routing, and production agent workflows.",
+        coverAlt: "AI Agent Engineering cover",
+        statusText: item.statusText ? "Live" : "",
+      };
+    }
+    return {
+      ...item,
+      title: "Frontend UI Engineering",
+      description: "Master modern interface craft, component architecture, motion physics, and responsive design.",
+      coverAlt: "Frontend UI Engineering cover",
+      statusText: item.statusText ? "Live" : "",
+    };
+  };
 
   return (
     <>
@@ -557,18 +618,19 @@ export function HomeLandingSections({ content }: { content: HomeContentVO }) {
 
       <VisualReferenceComparison />
 
+      {!isEn ? (
       <section className="border-y border-[var(--hero-border)] px-4 py-12 sm:px-6 sm:py-14 lg:px-8 lg:py-16">
         <div className="mx-auto max-w-[1120px]">
           <div className="mx-auto max-w-[760px] text-center">
-            <h2 className="text-[30px] font-semibold tracking-[-0.045em] sm:text-[40px]">{design.title}</h2>
+            <h2 className="text-[30px] font-semibold tracking-[-0.045em] sm:text-[40px]">{designTitle}</h2>
             <p className="mx-auto mt-4 text-[14px] leading-7 text-[var(--hero-muted)]">
-              {design.description}
+              {designDescription}
             </p>
             <SmartNavLink
               href={design.ctaPath}
               className="mt-5 inline-flex h-8 items-center gap-1.5 rounded-full bg-[var(--hero-ink)] px-3.5 text-[12px] font-medium text-[var(--hero-bg)] transition-opacity hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--hero-ink)]/35"
             >
-              {design.ctaText}
+              {designCtaText}
               <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
             </SmartNavLink>
           </div>
@@ -595,29 +657,33 @@ export function HomeLandingSections({ content }: { content: HomeContentVO }) {
           </div>
         </div>
       </section>
+      ) : null}
 
       <HomeMcpSection />
 
+      {!isEn ? (
       <section className="px-4 py-12 sm:px-6 sm:py-14 lg:px-8 lg:py-16">
         <div className="mx-auto max-w-[1120px]">
           <div className="grid gap-8 lg:grid-cols-[0.72fr_1.28fr] lg:gap-14">
             <div>
-              <p className="text-[11px] font-medium tracking-[0.16em] text-[var(--hero-muted)]">{course.eyebrow}</p>
-              <h2 className="mt-3 text-[30px] font-semibold tracking-[-0.045em] sm:text-[40px]">{course.title}</h2>
+              <p className="text-[11px] font-medium tracking-[0.16em] text-[var(--hero-muted)]">{courseEyebrow}</p>
+              <h2 className="mt-3 text-[30px] font-semibold tracking-[-0.045em] sm:text-[40px]">{courseTitle}</h2>
               <p className="mt-4 max-w-[440px] text-[14px] leading-7 text-[var(--hero-muted)]">
-                {course.description}
+                {courseDescription}
               </p>
               <SmartNavLink
                 href={course.ctaPath}
                 className="mt-6 inline-flex h-9 items-center gap-2 rounded-[9px] bg-[var(--hero-ink)] px-3.5 text-[12px] font-medium text-[var(--hero-bg)] transition-opacity hover:opacity-86 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--hero-ink)]/20"
               >
-                {course.ctaText}
+                {courseCtaText}
                 <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
               </SmartNavLink>
             </div>
 
             <div className="border-t border-[var(--hero-border)]">
-              {course.itemList.map((item, index) => (
+              {course.itemList.map((rawItem, index) => {
+                const item = localizeCourseItem(rawItem, index);
+                return (
                 <SmartNavLink
                   key={item.id}
                   href={item.targetPath}
@@ -646,7 +712,8 @@ export function HomeLandingSections({ content }: { content: HomeContentVO }) {
                     <span className="text-[11px] font-medium tracking-[0.12em] text-[var(--hero-muted)]">0{index + 1}</span>
                   </span>
                 </SmartNavLink>
-              ))}
+                );
+              })}
             </div>
           </div>
 
@@ -656,8 +723,8 @@ export function HomeLandingSections({ content }: { content: HomeContentVO }) {
                 <GraduationCap className="h-4 w-4" aria-hidden="true" />
               </span>
               <div>
-                <p className="text-[14px] font-medium">{course.footerTitle}</p>
-                <p className="mt-1 text-[12px] text-[var(--hero-muted)]">{course.footerDescription}</p>
+                <p className="text-[14px] font-medium">{courseFooterTitle}</p>
+                <p className="mt-1 text-[12px] text-[var(--hero-muted)]">{courseFooterDescription}</p>
               </div>
             </div>
             <div className="flex items-center gap-5 text-[11px] text-[var(--hero-muted)]">
@@ -667,6 +734,7 @@ export function HomeLandingSections({ content }: { content: HomeContentVO }) {
           </div>
         </div>
       </section>
+      ) : null}
     </>
   );
 }

@@ -110,7 +110,7 @@ function TopicsDirectoryView({ locale }: { locale: AppLocale }) {
         <header className="max-w-[780px] space-y-4">
           <div className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/5 px-3 py-1 text-[12px] font-medium text-[var(--hero-muted)]">
             <Sparkles className="h-3.5 w-3.5" />
-            <span>{isEn ? "26 Programmatic UI Collections · 920+ Prompts" : "26 个精选专题词库 · 920+ 前端提示词与源码"}</span>
+            <span>{isEn ? "26 Programmatic UI Collections · 1,200+ Prompts" : "26 个精选专题词库 · 1,200+ 前端提示词与源码"}</span>
           </div>
           <h1 className="text-[32px] font-semibold leading-[1.15] tracking-[-0.03em] sm:text-[42px]">
             {isEn

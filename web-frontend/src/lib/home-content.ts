@@ -56,7 +56,7 @@ export interface HomeContentVO {
 export const DEFAULT_HOME_CONTENT: HomeContentVO = {
   hero: {
     eyebrow: "制作 · 收集 · 整理",
-    title: "800+ 精美前端提示词与源码",
+    title: "1,200+ 精美前端提示词与源码",
     description: "覆盖页面、组件与交互场景，为界面复刻与产品开发提供可直接使用的创作起点",
     videoList: [],
   },
@@ -121,7 +121,7 @@ function normalizeVideoList(videoList: HomeVideoItem[] | undefined) {
       ...item,
       videoUrl: isNonEmptyString(item.videoUrl) ? item.videoUrl.trim() : undefined,
       posterUrl: item.posterUrl.trim(),
-      alt: isNonEmptyString(item.alt) ? item.alt : `前端界面演示 ${index + 1}`,
+      alt: isNonEmptyString(item.alt) ? item.alt : `Frontend UI Preview ${index + 1}`,
       sort: Number.isFinite(item.sort) ? item.sort : index + 1,
     }))
     .sort((left, right) => left.sort - right.sort);
@@ -155,11 +155,24 @@ function normalizeCourseList(itemList: HomeCourseItem[] | undefined) {
   return normalized.length > 0 ? normalized : DEFAULT_HOME_CONTENT.course.itemList;
 }
 
+const LEGACY_HERO_TITLE_PATTERN = /^(?:500|600|700|800|920|940)\+\s*精美前端提示词与源码$/;
+
+function normalizeHeroTitle(title: unknown): string {
+  if (!isNonEmptyString(title)) {
+    return DEFAULT_HOME_CONTENT.hero.title;
+  }
+  const trimmed = title.trim();
+  return LEGACY_HERO_TITLE_PATTERN.test(trimmed)
+    ? DEFAULT_HOME_CONTENT.hero.title
+    : trimmed;
+}
+
 export function normalizeHomeContent(content: HomeContentVO): HomeContentVO {
   return {
     hero: {
       ...DEFAULT_HOME_CONTENT.hero,
       ...content.hero,
+      title: normalizeHeroTitle(content.hero?.title),
       videoList: normalizeVideoList(content.hero?.videoList),
     },
     design: {
